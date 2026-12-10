@@ -69,10 +69,12 @@ git config core.hooksPath .githooks
 
 W wyjątkowej sytuacji hook można pominąć: `git commit --no-verify`.
 
-## Uruchomienie docelowe (serwer)
+## Wdrożenie na serwer domowy
+
+Aplikacja działa na serwerze domowym pod http://192.168.1.12:8080 (tylko sieć domowa). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
 
 ```sh
-APP_SECRET=<stały-losowy-ciąg> docker compose -f compose.yaml up -d --build
+powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 ```
 
-Obraz `prod` zawiera kod i zależności; przy starcie wykonuje migracje. Dane są na wolumenie `db_data`.
+Skrypt buduje lokalnie obraz `prod` z bieżącego katalogu roboczego (także niezacommitowane zmiany), przesyła go przez SSH (alias `serwer` z `~/.ssh/config`) i uruchamia w `~/batchbook` na serwerze. Obraz `prod` zawiera kod i zależności, a przy starcie wykonuje migracje. Dane są na wolumenie `batchbook_db_data` i przetrwają kolejne wdrożenia. `APP_SECRET` jest tylko w `~/batchbook/.env` na serwerze: skrypt tworzy go przy pierwszym wdrożeniu i potem nie zmienia.
