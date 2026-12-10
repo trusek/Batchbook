@@ -9,31 +9,26 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Stan dialogu „Zgłoś uwagę” (templates/feedback/_dialog.html.twig) w pasku bocznym każdej strony.
- * Domyślnie pusty formularz ze ścieżką bieżącej strony; po wysłaniu FeedbackController
- * przekazuje do szablonu wysłany formularz i wynik zgłoszenia (zmienna `feedback`).
+ * Tworzy pusty formularz „Zgłoś uwagę” (FeedbackFormType) wysyłany do FeedbackController,
+ * z ukrytym polem ścieżki strony, z której się zgłasza.
  */
-final class FeedbackDialog
+final class FeedbackFormFactory
 {
     public function __construct(
-        private readonly Feedback $feedback,
         private readonly FormFactoryInterface $formFactory,
         private readonly RequestStack $requests,
         private readonly UrlGeneratorInterface $urls,
     ) {
     }
 
-    public function isConfigured(): bool
-    {
-        return $this->feedback->isConfigured();
-    }
-
     /**
+     * @param string|null $path ścieżka strony zgłoszenia; domyślnie ścieżka bieżącego żądania
+     *
      * @return FormInterface<array{title: ?string, description: ?string, path: ?string}>
      */
-    public function form(): FormInterface
+    public function create(?string $path = null): FormInterface
     {
-        $path = $this->requests->getMainRequest()?->getPathInfo() ?? '/';
+        $path ??= $this->requests->getMainRequest()?->getPathInfo() ?? '/';
 
         return $this->formFactory->create(FeedbackFormType::class, ['title' => null, 'description' => null, 'path' => $path], [
             'action' => $this->urls->generate('feedback_report'),

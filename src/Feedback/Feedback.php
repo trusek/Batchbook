@@ -54,20 +54,19 @@ final class Feedback
             ]);
 
             $status = $response->getStatusCode();
-            if (201 === $status) {
-                $issue = $response->toArray();
-                if (\is_int($issue['number'] ?? null) && \is_string($issue['html_url'] ?? null)) {
-                    return FeedbackResult::created($issue['number'], $issue['html_url']);
-                }
+            $issue = 201 === $status ? $response->toArray() : [];
+
+            if (\is_int($issue['number'] ?? null) && \is_string($issue['html_url'] ?? null)) {
+                return FeedbackResult::created($issue['number'], $issue['html_url']);
             }
+
+            return FeedbackResult::failed(match ($status) {
+                401 => FeedbackFailure::InvalidToken,
+                403, 404 => FeedbackFailure::NoPermission,
+                default => FeedbackFailure::GitHubUnavailable,
+            });
         } catch (ExceptionInterface) {
             return FeedbackResult::failed(FeedbackFailure::GitHubUnavailable);
         }
-
-        return FeedbackResult::failed(match ($status) {
-            401 => FeedbackFailure::InvalidToken,
-            403, 404 => FeedbackFailure::NoPermission,
-            default => FeedbackFailure::GitHubUnavailable,
-        });
     }
 }

@@ -14,7 +14,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  */
 final class GitHubApi
 {
-    public const DEFAULT_ISSUE_NUMBER = 101;
+    private const DEFAULT_ISSUE_NUMBER = 101;
 
     private static ?MockResponse $nextResponse = null;
 
@@ -50,7 +50,7 @@ final class GitHubApi
         return self::$nextResponse ?? self::issueCreated(self::DEFAULT_ISSUE_NUMBER);
     }
 
-    public static function issueCreated(int $number): MockResponse
+    private static function issueCreated(int $number): MockResponse
     {
         return new MockResponse(
             json_encode([

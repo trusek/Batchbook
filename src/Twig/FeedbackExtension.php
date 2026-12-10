@@ -2,7 +2,8 @@
 
 namespace App\Twig;
 
-use App\Feedback\FeedbackDialog;
+use App\Feedback\Feedback;
+use App\Feedback\FeedbackFormFactory;
 use Symfony\Component\Form\FormView;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
@@ -13,20 +14,22 @@ use Twig\TwigFunction;
  */
 final class FeedbackExtension extends AbstractExtension
 {
-    public function __construct(private readonly FeedbackDialog $dialog)
-    {
+    public function __construct(
+        private readonly Feedback $feedback,
+        private readonly FeedbackFormFactory $forms,
+    ) {
     }
 
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('feedback_configured', $this->dialog->isConfigured(...)),
+            new TwigFunction('feedback_configured', $this->feedback->isConfigured(...)),
             new TwigFunction('feedback_form', $this->form(...)),
         ];
     }
 
     public function form(): FormView
     {
-        return $this->dialog->form()->createView();
+        return $this->forms->create()->createView();
     }
 }

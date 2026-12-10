@@ -68,7 +68,7 @@ final class FeedbackTest extends AppWebTestCase
         $dialog = $this->feedbackDialog($page);
         self::assertStringContainsString('Zgłoszono uwagę #101', $dialog->text());
         self::assertSame('https://github.com/trusek/Batchbook/issues/101', $dialog->selectLink('#101')->attr('href'));
-        self::assertCount(0, $dialog->filter('form[action="/uwagi"]'));
+        self::assertCount($dialog->filter('form')->count(), $dialog->filter('[hidden] form'), 'Po sukcesie formularz jest ukryty.');
 
         $requests = $this->gitHubRequests();
         self::assertCount(1, $requests);
@@ -83,6 +83,19 @@ final class FeedbackTest extends AppWebTestCase
         self::assertIsArray($headers);
         self::assertSame(['Authorization: Bearer test-token'], $headers['authorization'] ?? null);
         self::assertSame(['Accept: application/vnd.github+json'], $headers['accept'] ?? null);
+    }
+
+    public function testAfterSuccessDialogHoldsEmptyFormForNextReport(): void
+    {
+        $page = $this->reportFeedback('Brakuje sortowania', 'Chcę sortować nastawy po dacie.', '/nastawy/nowy');
+
+        $blank = $this->feedbackDialog($page)->filter('[data-feedback-form]');
+        self::assertCount(1, $blank, 'Po zamknięciu dialogu kontroler pokazuje ten pusty formularz.');
+        self::assertNotNull($blank->attr('hidden'));
+        self::assertSame('', (string) $blank->filter('#feedback_title')->attr('value'));
+        self::assertSame('', $blank->filter('#feedback_description')->text());
+        self::assertSame('/nastawy/nowy', $blank->filter('[name="feedback[path]"]')->attr('value'));
+        self::assertCount(1, $blank->selectButton('Wyślij zgłoszenie'));
     }
 
     public function testFooterHasPathOfReportingPageWithoutBatchData(): void

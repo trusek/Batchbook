@@ -3,46 +3,54 @@
     (kontroler Stimulus "feedback"). Zawartość jest w ramce Turbo "feedback": odpowiedź na wysłanie formularza
     (FeedbackController) podmienia tylko ją. Bez GITHUB_TOKEN dialog zamiast formularza mówi, czego brakuje.
 
-    Parametry: state (opcjonalnie, po wysłaniu: {form: wysłany formularz, result: FeedbackResult|null});
+    Parametry: state (opcjonalnie, po wysłaniu: {form: formularz, result: FeedbackResult|null});
     bez niego pusty formularz ze ścieżką bieżącej strony. Po wysłaniu dialog jest otwarty od razu (strona bez JS).
+    Po sukcesie form to pusty formularz, ukryty ([data-feedback-form]): kontroler pokazuje go po zamknięciu dialogu.
+    Po odpowiedzi kontroler przenosi fokus na pierwsze błędne pole albo na komunikat [data-feedback-focus].
 #}
 {% set form = state ? state.form : (feedback_configured() ? feedback_form() : null) %}
 {% set result = state ? state.result : null %}
+{% set done = result and result.isCreated() %}
 <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-dialog-title" data-feedback-dialog
         data-feedback-target="dialog" data-action="close->feedback#reset"{% if state %} open{% endif %}>
     <article>
         <h2 id="feedback-dialog-title">Zgłoś uwagę</h2>
-        <turbo-frame id="feedback" data-feedback-target="frame">
+        <turbo-frame id="feedback" data-feedback-target="frame" data-action="turbo:frame-render->feedback#focusOutcome">
             {% if not feedback_configured() %}
-                <p data-feedback-message>
-                    Zgłaszanie nie jest skonfigurowane: brak <code>GITHUB_TOKEN</code> w <code>.env</code>, patrz README.
-                </p>
-                <footer class="form-actions">
-                    <button type="button" data-action="feedback#close">Zamknij</button>
-                </footer>
-            {% elseif result and result.isCreated() %}
-                <p role="status" data-feedback-message data-feedback-done>
-                    Zgłoszono uwagę <a href="{{ result.issueUrl }}" target="_blank" rel="noopener">#{{ result.issueNumber }}</a>.
-                    Trafi do triage w GitHubie.
+                <p data-feedback-message data-feedback-focus tabindex="-1">
+                    {{ constant('App\\Feedback\\FeedbackFailure::NotConfigured').message }}
                 </p>
                 <footer class="form-actions">
                     <button type="button" data-action="feedback#close">Zamknij</button>
                 </footer>
             {% else %}
-                <p class="muted">Uwaga trafi jako issue do publicznego repozytorium {{ constant('App\\Feedback\\Feedback::REPOSITORY') }}, razem ze ścieżką tej strony.</p>
-                {% if result %}
-                    <p role="alert" class="feedback-error" data-feedback-message>{{ result.failure.message }}</p>
+                {% if done %}
+                    <div data-feedback-done>
+                        <p role="status" data-feedback-message data-feedback-focus tabindex="-1">
+                            Zgłoszono uwagę <a href="{{ result.issueUrl }}" target="_blank" rel="noopener">#{{ result.issueNumber }}</a>.
+                            Trafi do triage w GitHubie.
+                        </p>
+                        <footer class="form-actions">
+                            <button type="button" data-action="feedback#close">Zamknij</button>
+                        </footer>
+                    </div>
                 {% endif %}
-                {{ form_start(form) }}
-                    {{ form_errors(form) }}
-                    {{ form_row(form.title) }}
-                    {{ form_row(form.description) }}
-                    {{ form_rest(form) }}
-                    <footer class="form-actions">
-                        <button type="submit">Wyślij zgłoszenie</button>
-                        <button type="button" class="secondary" data-action="feedback#close">Anuluj</button>
-                    </footer>
-                {{ form_end(form) }}
+                <div data-feedback-form{% if done %} hidden{% endif %}>
+                    <p class="muted">Uwaga trafi jako issue do publicznego repozytorium {{ constant('App\\Feedback\\Feedback::REPOSITORY') }}, razem ze ścieżką tej strony.</p>
+                    {% if result and not done %}
+                        <p role="alert" class="feedback-error" data-feedback-message data-feedback-focus tabindex="-1">{{ result.failure.message }}</p>
+                    {% endif %}
+                    {{ form_start(form) }}
+                        {{ form_errors(form) }}
+                        {{ form_row(form.title) }}
+                        {{ form_row(form.description) }}
+                        {{ form_rest(form) }}
+                        <footer class="form-actions">
+                            <button type="submit">Wyślij zgłoszenie</button>
+                            <button type="button" class="secondary" data-action="feedback#close">Anuluj</button>
+                        </footer>
+                    {{ form_end(form) }}
+                </div>
             {% endif %}
         </turbo-frame>
     </article>

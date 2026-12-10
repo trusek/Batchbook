@@ -23,8 +23,8 @@ use Symfony\Component\DomCrawler\Crawler;
  *   editEntry(), deleteEntry(); odczyt widoków: batchRows(), lastEntryDates(), sidebar(), journal(),
  *   entryWithNote().
  * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego:
- *   reportFeedback() wysyła formularz z dialogu „Zgłoś uwagę”, gitHubRequests() zwraca wysłane żądania,
- *   withoutGitHubToken() symuluje brak konfiguracji.
+ *   reportFeedback() wysyła formularz z dialogu „Zgłoś uwagę”, feedbackDialog() zwraca ten dialog ze strony,
+ *   gitHubRequests() zwraca wysłane żądania, withoutGitHubToken() symuluje brak konfiguracji.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -65,7 +65,8 @@ abstract class AppWebTestCase extends WebTestCase
 
     /**
      * Otwiera stronę $from i wysyła formularz z dialogu „Zgłoś uwagę” w pasku bocznym.
-     * Zwraca odpowiedź (sukces 200, błąd walidacji 422, błąd GitHuba 502).
+     * Zwraca odpowiedź (sukces 200, błąd walidacji 422, błąd GitHuba 502, brak konfiguracji 503;
+     * 503 tylko gdy token zniknie po otwarciu strony, bo bez niego dialog nie ma formularza).
      *
      * @param array<string, string> $values dodatkowe pola, np. ['feedback[_token]' => 'zly-token']
      */
