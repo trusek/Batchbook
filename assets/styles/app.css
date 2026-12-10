@@ -108,6 +108,16 @@ h1 .icon-link { font-size: 1rem; }
 .sidebar nav a[aria-current] .plan-text { color: inherit; }
 .sidebar nav small { display: block; color: var(--pico-muted-color); font-size: .75rem; }
 
+/* „Zgłoś uwagę” na dole paska bocznego. */
+.sidebar { display: flex; flex-direction: column; }
+.sidebar-footer { margin-top: auto; padding-top: 1rem; }
+.sidebar-footer > button { width: 100%; margin: 0; padding: .35rem .6rem; font-size: .85rem; }
+.feedback-dialog article { width: min(36rem, 100%); }
+.feedback-dialog h2 { font-size: 1.2rem; margin-bottom: .75rem; }
+.feedback-dialog .muted { font-size: .85rem; }
+.feedback-dialog footer { margin-top: 0; }
+.feedback-error { color: var(--pico-del-color); font-weight: 600; }
+
 /* ---------- Pulpit ---------- */
 .blank { padding: 4rem 0; text-align: center; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
@@ -176,6 +186,7 @@ h1 .icon-link { font-size: 1rem; }
 @media (max-width: 800px) {
     .shell { grid-template-columns: 1fr; }
     .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+    .sidebar-footer { margin-top: .75rem; padding-top: 0; }
     .sidebar nav ul { display: flex; overflow-x: auto; gap: .25rem; }
     .sidebar nav a { white-space: nowrap; }
     .content { padding: 1rem; }

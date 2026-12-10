@@ -3,6 +3,7 @@
 namespace App\Tests;
 
 use App\Kernel;
+use App\Tests\Fake\GitHubApi;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
@@ -21,6 +22,9 @@ use Symfony\Component\DomCrawler\Crawler;
  * - Wspólne akcje: addBatch(), openBatch(), openBatchEdit(), deleteBatch(), addEntry(), openEntryEdit(),
  *   editEntry(), deleteEntry(); odczyt widoków: batchRows(), lastEntryDates(), sidebar(), journal(),
  *   entryWithNote().
+ * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego:
+ *   reportFeedback() wysyła formularz z dialogu „Zgłoś uwagę”, feedbackDialog() zwraca ten dialog ze strony,
+ *   gitHubRequests() zwraca wysłane żądania, withoutGitHubToken() symuluje brak konfiguracji.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -30,12 +34,71 @@ abstract class AppWebTestCase extends WebTestCase
 
     protected KernelBrowser $client;
 
+    private ?string $savedGitHubToken = null;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->client = static::createClient();
         $this->setNow(self::DEFAULT_NOW);
+        GitHubApi::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        if (null !== $this->savedGitHubToken) {
+            $_ENV['GITHUB_TOKEN'] = $_SERVER['GITHUB_TOKEN'] = $this->savedGitHubToken;
+        }
+
+        parent::tearDown();
+    }
+
+    /**
+     * Aplikacja widzi pusty GITHUB_TOKEN (zgłaszanie nie jest skonfigurowane). Działa od następnego żądania.
+     */
+    protected function withoutGitHubToken(): void
+    {
+        $this->savedGitHubToken ??= (string) ($_ENV['GITHUB_TOKEN'] ?? $_SERVER['GITHUB_TOKEN'] ?? '');
+        $_ENV['GITHUB_TOKEN'] = $_SERVER['GITHUB_TOKEN'] = '';
+    }
+
+    /**
+     * Otwiera stronę $from i wysyła formularz z dialogu „Zgłoś uwagę” w pasku bocznym.
+     * Zwraca odpowiedź (sukces 200, błąd walidacji 422, błąd GitHuba 502, brak konfiguracji 503;
+     * 503 tylko gdy token zniknie po otwarciu strony, bo bez niego dialog nie ma formularza).
+     *
+     * @param array<string, string> $values dodatkowe pola, np. ['feedback[_token]' => 'zly-token']
+     */
+    protected function reportFeedback(string $title, string $description = '', string $from = '/', array $values = []): Crawler
+    {
+        $this->client->request('GET', $from);
+
+        return $this->client->submitForm('Wyślij zgłoszenie', [
+            'feedback[title]' => $title,
+            'feedback[description]' => $description,
+        ] + $values);
+    }
+
+    /**
+     * Dialog „Zgłoś uwagę” (element <dialog>, wspólny dla wszystkich stron).
+     */
+    protected function feedbackDialog(Crawler $page): Crawler
+    {
+        $dialog = $page->filter('dialog[data-feedback-dialog]');
+        self::assertCount(1, $dialog, 'Brak dialogu „Zgłoś uwagę”.');
+
+        return $dialog;
+    }
+
+    /**
+     * Żądania wysłane do API GitHuba w tym teście.
+     *
+     * @return list<array{method: string, url: string, options: array<string, mixed>}>
+     */
+    protected function gitHubRequests(): array
+    {
+        return GitHubApi::requests();
     }
 
     /**

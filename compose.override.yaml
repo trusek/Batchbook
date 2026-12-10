@@ -7,6 +7,9 @@ services:
     build:
       target: dev
     restart: "no"
+    # Bez zmiennych z compose.yaml: APP_SECRET i GITHUB_TOKEN biorą się z plików .env
+    # (.env.dev, .env.dev.local, w testach .env.test). Pusta zmienna z Compose przesłoniłaby te pliki.
+    environment: !reset {}
     volumes:
       - ./:/app
       - db_data:/app/var/data

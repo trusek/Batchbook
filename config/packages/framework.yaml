@@ -8,9 +8,25 @@ framework:
     #esi: true
     #fragments: true
 
+    http_client:
+        scoped_clients:
+            # API GitHuba do zgłaszania uwag (App\Feedback\Feedback). Token dokłada Feedback.
+            github.client:
+                base_uri: 'https://api.github.com'
+                headers:
+                    Accept: 'application/vnd.github+json'
+                    X-GitHub-Api-Version: '2022-11-28'
+                    User-Agent: 'Batchbook'
+                # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
+                timeout: 10
+                max_duration: 10
+
 when@test:
     framework:
         test: true
+        # Testy nigdy nie wysyłają żądań do prawdziwego GitHuba.
+        http_client:
+            mock_response_factory: App\Tests\Fake\GitHubApi
         session:
             storage_factory_id: session.storage.factory.mock_file
         # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma
