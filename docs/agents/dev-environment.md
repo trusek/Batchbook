@@ -8,6 +8,7 @@ Polecenia uruchamiania i testów są w [`README.md`](../../README.md). Tu są ty
 
 ## Docker na Windows
 
+- **`dockerDesktopLinuxEngine … cannot find the file`** oznacza, że Docker Desktop nie działa. Poproś właściciela o uruchomienie go i poczekaj.
 - **Uruchamiaj Dockera z PowerShella, nie z Git Basha.** `docker compose run` z bind mountem zawiesza się, gdy wywołuje go Git Bash. Z PowerShella działa. Wyjątek: hook pre-commit wywołuje `docker compose run -T` (bez TTY) z Git Basha i to działało przy wdrażaniu #10. Czy `-T` wystarcza zawsze, sprawdza #13.
 - **Każda kopia robocza ma osobny projekt Compose.** Nazwa projektu to nazwa katalogu, więc kontenery i wolumeny kopii (np. worktree agenta) nie kolidują. Serwer dev drugiej kopii uruchom na wolnym porcie: `$env:HTTP_PORT=8081; docker compose up`.
 

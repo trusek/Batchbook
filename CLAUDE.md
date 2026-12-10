@@ -1,4 +1,5 @@
 Uruchamianie, testy i pułapki Dockera na Windows: `docs/agents/dev-environment.md`.
+Serwer domowy (wdrożenie, logi, baza produkcyjna, sudo): `docs/agents/server.md`.
 
 ## Agent skills
 

@@ -13,3 +13,11 @@ when@test:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
+        # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma
+        # te oczekiwane wyjątki poza wyjściem PHPUnit, więc [error] w
+        # composer check oznacza prawdziwy problem.
+        exceptions:
+            Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
+                log_level: debug
+            Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException:
+                log_level: debug
