@@ -1,5 +1,5 @@
 # Konfiguracja docelowa: jeden kontener FrankenPHP, baza SQLite na wolumenie.
-# Na serwerze: docker compose -f compose.yaml up -d --build
+# Na serwer trafia przez bin/deploy.ps1 (obraz budowany lokalnie, patrz README).
 # Lokalnie compose.override.yaml przełącza obraz na development z kodem z hosta.
 services:
   app:
