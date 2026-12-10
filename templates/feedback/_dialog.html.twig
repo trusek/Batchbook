@@ -1,0 +1,49 @@
+{#
+    Dialog „Zgłoś uwagę” (ADR 0001): zakłada issue w trusek/Batchbook. Otwiera go przycisk na dole paska bocznego
+    (kontroler Stimulus "feedback"). Zawartość jest w ramce Turbo "feedback": odpowiedź na wysłanie formularza
+    (FeedbackController) podmienia tylko ją. Bez GITHUB_TOKEN dialog zamiast formularza mówi, czego brakuje.
+
+    Parametry: state (opcjonalnie, po wysłaniu: {form: wysłany formularz, result: FeedbackResult|null});
+    bez niego pusty formularz ze ścieżką bieżącej strony. Po wysłaniu dialog jest otwarty od razu (strona bez JS).
+#}
+{% set form = state ? state.form : (feedback_configured() ? feedback_form() : null) %}
+{% set result = state ? state.result : null %}
+<dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-dialog-title" data-feedback-dialog
+        data-feedback-target="dialog" data-action="close->feedback#reset"{% if state %} open{% endif %}>
+    <article>
+        <h2 id="feedback-dialog-title">Zgłoś uwagę</h2>
+        <turbo-frame id="feedback" data-feedback-target="frame">
+            {% if not feedback_configured() %}
+                <p data-feedback-message>
+                    Zgłaszanie nie jest skonfigurowane: brak <code>GITHUB_TOKEN</code> w <code>.env</code>, patrz README.
+                </p>
+                <footer class="form-actions">
+                    <button type="button" data-action="feedback#close">Zamknij</button>
+                </footer>
+            {% elseif result and result.isCreated() %}
+                <p role="status" data-feedback-message data-feedback-done>
+                    Zgłoszono uwagę <a href="{{ result.issueUrl }}" target="_blank" rel="noopener">#{{ result.issueNumber }}</a>.
+                    Trafi do triage w GitHubie.
+                </p>
+                <footer class="form-actions">
+                    <button type="button" data-action="feedback#close">Zamknij</button>
+                </footer>
+            {% else %}
+                <p class="muted">Uwaga trafi jako issue do publicznego repozytorium {{ constant('App\\Feedback\\Feedback::REPOSITORY') }}, razem ze ścieżką tej strony.</p>
+                {% if result %}
+                    <p role="alert" class="feedback-error" data-feedback-message>{{ result.failure.message }}</p>
+                {% endif %}
+                {{ form_start(form) }}
+                    {{ form_errors(form) }}
+                    {{ form_row(form.title) }}
+                    {{ form_row(form.description) }}
+                    {{ form_rest(form) }}
+                    <footer class="form-actions">
+                        <button type="submit">Wyślij zgłoszenie</button>
+                        <button type="button" class="secondary" data-action="feedback#close">Anuluj</button>
+                    </footer>
+                {{ form_end(form) }}
+            {% endif %}
+        </turbo-frame>
+    </article>
+</dialog>

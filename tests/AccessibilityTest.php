@@ -2,11 +2,13 @@
 
 namespace App\Tests;
 
+use App\Tests\Fake\GitHubApi;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Wymagania WCAG 2.2 AA sprawdzalne w HTML-u: etykiety pól, powiązanie błędów z polami,
- * link pomijający pasek boczny, nazwy dostępne ikon.
+ * link pomijający pasek boczny, nazwy dostępne ikon i dialogu „Zgłoś uwagę”.
  */
 final class AccessibilityTest extends AppWebTestCase
 {
@@ -61,6 +63,30 @@ final class AccessibilityTest extends AppWebTestCase
         $this->addBatch(' ');
         self::assertResponseStatusCodeSame(422);
         $this->assertInvalidWithError($this->client->getCrawler(), 'batch_name', 'Podaj nazwę nastawu.');
+
+        $page = $this->reportFeedback(' ');
+        self::assertResponseStatusCodeSame(422);
+        $this->assertInvalidWithError($page, 'feedback_title', 'Wpisz tytuł zgłoszenia.');
+    }
+
+    public function testFeedbackDialogIsNamedAndAnnouncesOutcome(): void
+    {
+        $page = $this->client->request('GET', '/');
+
+        $dialog = $page->filter('dialog[data-feedback-dialog]');
+        self::assertSame('Zgłoś uwagę', trim($page->filter('#'.$dialog->attr('aria-labelledby'))->text()));
+        $opener = $page->filter(sprintf('button[aria-controls="%s"]', $dialog->attr('id')));
+        self::assertSame('Zgłoś uwagę', trim($opener->text()));
+        self::assertSame('dialog', $opener->attr('aria-haspopup'));
+        self::assertSame('Tytuł', trim($dialog->filter('label[for="feedback_title"]')->text()));
+        self::assertCount(1, $dialog->selectButton('Anuluj'));
+
+        $page = $this->reportFeedback('Brakuje sortowania');
+        self::assertStringContainsString('Zgłoszono uwagę #101', $page->filter('dialog [role="status"]')->text());
+
+        GitHubApi::respondWith(new MockResponse('', ['http_code' => 500]));
+        $page = $this->reportFeedback('Brakuje sortowania');
+        self::assertStringContainsString('GitHub nie odpowiada', $page->filter('dialog [role="alert"]')->text());
     }
 
     public function testSkipLinkPrecedesSidebarAndTargetsMainContent(): void

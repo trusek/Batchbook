@@ -1,0 +1,12 @@
+{#
+    Odpowiedź na wysłanie „Zgłoś uwagę” (FeedbackController). Z Turbo liczy się tylko ramka "feedback"
+    w dialogu paska bocznego (stan przekazany w `feedback`); bez JS to strona z otwartym dialogiem.
+#}
+{% extends 'base.html.twig' %}
+
+{% block title %}Zgłoś uwagę{% endblock %}
+
+{% block body %}
+    <h1>Zgłoś uwagę</h1>
+    <p><a href="{{ path('dashboard') }}">Wróć do pulpitu</a></p>
+{% endblock %}

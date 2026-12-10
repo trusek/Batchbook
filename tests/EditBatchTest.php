@@ -51,7 +51,7 @@ final class EditBatchTest extends AppWebTestCase
         $this->client->submitForm('Zapisz', ['batch[name]' => '   ']);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('form', 'Podaj nazwę nastawu.');
+        self::assertSelectorTextContains('main form', 'Podaj nazwę nastawu.');
 
         $list = $this->client->request('GET', '/');
         self::assertSame('Miód z lipy', $this->batchRows($list)[0][0]);

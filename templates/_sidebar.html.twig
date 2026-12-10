@@ -4,7 +4,10 @@
     pełna data jest w atrybutach datetime i title elementu <time>.
     Kropka typu jest ozdobna (aria-hidden), bo typ jest też napisany słowem (WCAG 1.4.1).
 
-    Parametry: current (opcjonalnie: nastaw otwartej strony, oznaczony aria-current).
+    Na dole przycisk „Zgłoś uwagę” z dialogiem (feedback/_dialog.html.twig), widoczny zawsze, także bez konfiguracji.
+
+    Parametry: current (opcjonalnie: nastaw otwartej strony, oznaczony aria-current),
+    feedback (opcjonalnie: stan dialogu po wysłaniu zgłoszenia, z FeedbackController).
 #}
 <aside class="sidebar">
     <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
@@ -44,4 +47,8 @@
             {% endfor %}
         </ul>
     </nav>
+    <div class="sidebar-footer" data-controller="feedback">
+        <button type="button" class="secondary outline" aria-haspopup="dialog" aria-controls="feedback-dialog" data-action="feedback#open">Zgłoś uwagę</button>
+        {{ include('feedback/_dialog.html.twig', {state: feedback ?? null}, with_context = false) }}
+    </div>
 </aside>
