@@ -41,11 +41,15 @@ final class BatchController extends AbstractController
     /**
      * Strona nastawu: dane nastawu, formularz szybkiego wpisu (czas domyślnie „teraz”) i dziennik.
      * Formularz wysyła się do EntryController::new.
+     * Nieistniejący lub usunięty nastaw: strona „Nie ma takiego nastawu” ze statusem 404.
      */
     #[Route('/nastawy/{id}', name: 'batch_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id, BatchPage $page): Response
     {
-        $batch = $this->batches->findVisible($id) ?? throw $this->createNotFoundException();
+        $batch = $this->batches->findVisible($id);
+        if (null === $batch) {
+            return $this->render('batch/not_found.html.twig', response: new Response(status: Response::HTTP_NOT_FOUND));
+        }
 
         return $this->render(BatchPage::TEMPLATE, $page->parameters($batch));
     }
