@@ -2,7 +2,6 @@
 
 namespace App\Health;
 
-use App\Entity\ServiceStatus;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -36,7 +35,7 @@ final class HealthMessage
 
         $lines = [sprintf('**Stan usług: nie działa %d z %d**', \count($failing), \count($statuses))];
         foreach ($failing as $status) {
-            $lines[] = sprintf('• %s: %s', $status->getService()->label(), $status->getDetail());
+            $lines[] = sprintf('• %s: %s', $status->service->label(), $status->detail);
         }
         $appUrl = rtrim(trim($this->appUrl), '/');
         if ('' !== $appUrl) {

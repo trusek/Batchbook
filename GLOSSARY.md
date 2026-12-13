@@ -25,7 +25,7 @@ Poranna wiadomość na Discordzie z listą wpisów przyszłych, do których dnia
 _Unikaj_: powiadomienie, alert, notyfikacja
 
 **Stan usług** (kod: `ServiceHealth`):
-Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba) i Discorda. Każda usługa działa albo nie, z opisem, co poprawić. Pokazywany kropką w pasku bocznym i na stronie stanu usług; o problemach pisze raz dziennie na Discorda.
+Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba) i Discorda. Każda usługa działa albo nie, z opisem, co poprawić. Pokazywany kropką w pasku bocznym, komunikatem na pulpicie (gdy nie wszystko działa) i na stronie stanu usług; o problemach pisze raz dziennie na Discorda.
 _Unikaj_: health check, monitoring (w UI)
 
 **Krok** (kod: `Step`):

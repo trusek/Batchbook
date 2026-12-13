@@ -59,7 +59,8 @@ Jak działa: [README: Stan usług](../../README.md#stan-usług). Linijkę crona 
 ```sh
 ssh serwer "tail -n 20 batchbook/health.log"
 ssh serwer "docker exec batchbook-app-1 cat var/data/backup-status"
+ssh serwer "docker exec batchbook-app-1 cat var/data/service-status.json"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:health:check --dry-run"
 ```
 
-Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela, jeśli coś nie działa. `--dry-run` też zapisuje wynik (kropka na stronie się odświeży), to jest nieszkodliwe.
+Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela, jeśli coś nie działa. `--dry-run` też zapisuje wynik do `var/data/service-status.json` (kropka na stronie się odświeży), to jest nieszkodliwe: plik leży poza bazą, więc nie zmienia jej i nie wywołuje nowej kopii.

@@ -2,10 +2,8 @@
 
 namespace App\Health;
 
-use App\Entity\ServiceStatus;
-
 /**
- * Ostatnio zapisany stan usług do pokazania (kropka w pasku bocznym, strona stanu usług).
+ * Ostatnio zapisany stan usług do pokazania (kropka w pasku bocznym, komunikat na pulpicie, strona stanu usług).
  */
 final readonly class HealthSummary
 {
@@ -48,7 +46,7 @@ final readonly class HealthSummary
      */
     public function checkedAt(): ?\DateTimeImmutable
     {
-        $times = array_map(static fn (ServiceStatus $s): \DateTimeImmutable => $s->getCheckedAt(), $this->statuses);
+        $times = array_map(static fn (ServiceStatus $s): \DateTimeImmutable => $s->checkedAt, $this->statuses);
 
         return [] === $times ? null : min($times);
     }
@@ -59,5 +57,24 @@ final readonly class HealthSummary
     public function failing(): array
     {
         return ServiceStatus::failing($this->statuses);
+    }
+
+    /**
+     * Pulpit pokazuje komunikat o stanie usług, gdy nie wszystkie wiadomo, że działają.
+     */
+    public function needsNotice(): bool
+    {
+        return HealthLevel::AllWorking !== $this->level();
+    }
+
+    /**
+     * Usługi, które według aktualnego sprawdzenia nie działają; pusta lista, gdy wszystkie działają
+     * albo stan jest nieznany (nie sprawdzano albo sprawdzenie nieaktualne).
+     *
+     * @return list<ServiceStatus>
+     */
+    public function knownFailing(): array
+    {
+        return $this->isStale() ? [] : $this->failing();
     }
 }

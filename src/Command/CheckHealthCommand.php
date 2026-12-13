@@ -2,9 +2,9 @@
 
 namespace App\Command;
 
-use App\Entity\ServiceStatus;
 use App\Health\HealthMessage;
 use App\Health\ServiceHealth;
+use App\Health\ServiceStatus;
 use App\Reminder\DiscordWebhook;
 use App\Reminder\MessageNotSent;
 use Psr\Clock\ClockInterface;
@@ -61,7 +61,7 @@ final class CheckHealthCommand extends Command
         }
 
         $failing = implode(', ', array_map(
-            static fn (ServiceStatus $s): string => $s->getService()->label(),
+            static fn (ServiceStatus $s): string => $s->service->label(),
             ServiceStatus::failing($statuses),
         ));
 

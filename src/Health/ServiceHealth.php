@@ -2,11 +2,9 @@
 
 namespace App\Health;
 
-use App\Entity\ServiceStatus;
 use App\Feedback\Feedback;
 use App\Kernel;
 use App\Reminder\DiscordWebhook;
-use App\Repository\ServiceStatusRepository;
 
 /**
  * Stan usług (GLOSSARY): sprawdza usługi wokół aplikacji (Service) i zapisuje ostatni wynik każdej.
@@ -22,7 +20,7 @@ final class ServiceHealth
         private readonly BackupCheck $backups,
         private readonly Feedback $feedback,
         private readonly DiscordWebhook $discord,
-        private readonly ServiceStatusRepository $statuses,
+        private readonly ServiceStatusFile $statusFile,
     ) {
     }
 
@@ -33,20 +31,13 @@ final class ServiceHealth
      */
     public function check(\DateTimeImmutable $now): array
     {
-        $saved = [];
-        foreach (Service::cases() as $service) {
-            $result = $this->checkService($service, $now);
-            $status = $this->statuses->findOneByService($service);
-            if (null === $status) {
-                $status = new ServiceStatus($service, $result, $now);
-            } else {
-                $status->update($result, $now);
-            }
-            $saved[] = $status;
-        }
-        $this->statuses->save(...$saved);
+        $statuses = array_map(
+            fn (Service $service): ServiceStatus => ServiceStatus::of($service, $this->checkService($service, $now), $now),
+            Service::cases(),
+        );
+        $this->statusFile->save($statuses);
 
-        return $saved;
+        return $statuses;
     }
 
     /**
@@ -54,7 +45,7 @@ final class ServiceHealth
      */
     public function summary(\DateTimeImmutable $now): HealthSummary
     {
-        return new HealthSummary($this->statuses->findAllInOrder(), $now);
+        return new HealthSummary($this->statusFile->load(), $now);
     }
 
     private function checkService(Service $service, \DateTimeImmutable $now): CheckResult

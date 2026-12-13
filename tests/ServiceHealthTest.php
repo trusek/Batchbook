@@ -273,6 +273,48 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame([], $this->gitHubRequests());
     }
 
+    public function testDashboardNamesFailingServicesAndLeadsToStatusPage(): void
+    {
+        $this->withoutGitHubToken();
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame('Nie działa: Zgłaszanie uwag (GitHub).', $this->healthNotice($page));
+        $page = $this->client->click($page->selectLink('Zobacz, co poprawić')->link());
+        self::assertSame('Stan usług', trim($page->filter('h1')->text()));
+    }
+
+    public function testDashboardSaysWhenServicesWereNotCheckedRecently(): void
+    {
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame('Stan usług: nieznany (brak aktualnego sprawdzenia).', $this->healthNotice($page));
+        self::assertCount(1, $page->selectLink('Sprawdź stan usług'));
+    }
+
+    public function testDashboardHasNoNoticeWhenAllServicesWork(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/');
+
+        self::assertCount(0, $page->filter('[data-health-notice]'));
+    }
+
+    /**
+     * Komunikat o stanie usług na pulpicie, bez linku do szczegółów.
+     */
+    private function healthNotice(Crawler $page): string
+    {
+        $notice = $page->filter('main [data-health-notice] [data-health-notice-text]');
+        self::assertCount(1, $notice, 'Brak komunikatu o stanie usług na pulpicie.');
+
+        return trim($notice->text());
+    }
+
     /**
      * Kropka stanu usług w pasku bocznym: stan (data-health-dot) i nazwa dostępna (aria-label).
      *

@@ -54,12 +54,12 @@ abstract class AppWebTestCase extends WebTestCase
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
         DiscordWebhook::reset();
-        $this->removeBackupStatus();
+        $this->removeStatusFiles();
     }
 
     protected function tearDown(): void
     {
-        $this->removeBackupStatus();
+        $this->removeStatusFiles();
         foreach ($this->savedEnv as $name => $value) {
             $_ENV[$name] = $_SERVER[$name] = $value;
         }
@@ -175,16 +175,26 @@ abstract class AppWebTestCase extends WebTestCase
         file_put_contents($this->backupStatusFile(), $content);
     }
 
-    private function removeBackupStatus(): void
+    /**
+     * Pliki stanu kopii i stanu usług leżą poza bazą, więc nie cofa ich transakcja testu.
+     */
+    private function removeStatusFiles(): void
     {
-        if (is_file($this->backupStatusFile())) {
-            unlink($this->backupStatusFile());
+        foreach ([$this->backupStatusFile(), $this->serviceStatusFile()] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
     }
 
     private function backupStatusFile(): string
     {
         return static::getContainer()->getParameter('app.backup_status_file');
+    }
+
+    private function serviceStatusFile(): string
+    {
+        return static::getContainer()->getParameter('app.service_status_file');
     }
 
     /**
