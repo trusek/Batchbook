@@ -24,9 +24,9 @@ framework:
 when@test:
     framework:
         test: true
-        # Testy nigdy nie wysyłają żądań do prawdziwego GitHuba.
+        # Testy nigdy nie wysyłają żądań do prawdziwych usług (GitHub, Discord): kieruje je ExternalHttp.
         http_client:
-            mock_response_factory: App\Tests\Fake\GitHubApi
+            mock_response_factory: App\Tests\Fake\ExternalHttp
         session:
             storage_factory_id: session.storage.factory.mock_file
         # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma

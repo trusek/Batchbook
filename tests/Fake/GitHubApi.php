@@ -6,14 +6,16 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Udawane API GitHuba w środowisku test (framework.http_client.mock_response_factory):
- * żaden test nie wysyła żądań do prawdziwego GitHuba.
+ * Udawane API GitHuba w środowisku test: ExternalHttp kieruje tu żądania do HOST,
+ * więc żaden test nie wysyła żądań do prawdziwego GitHuba.
  *
  * Stan jest statyczny, bo klient testowy przebudowuje kontener przed każdym żądaniem.
  * AppWebTestCase czyści go przed każdym testem. Domyślna odpowiedź to 201 z issue #101.
  */
 final class GitHubApi
 {
+    public const HOST = 'api.github.com';
+
     private const DEFAULT_ISSUE_NUMBER = 101;
 
     private static ?MockResponse $nextResponse = null;
