@@ -1,0 +1,36 @@
+# To samo sprawdzenie co hook pre-commit (README: „Sprawdzenia przed commitem”),
+# w tym samym kontenerze dev, więc wynik zgadza się z lokalnym `composer check`.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  composer-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Composera
+        uses: actions/cache@v4
+        with:
+          path: .composer-cache
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Obraz dev
+        run: docker compose build app
+
+      # vendor/ i assets/vendor/ nie są w repo; post-install-cmd robi też importmap:install.
+      - name: composer install
+        run: docker compose run --rm -T -e COMPOSER_CACHE_DIR=/app/.composer-cache app composer install --prefer-dist --no-progress --no-interaction
+
+      - name: composer check
+        run: docker compose run --rm -T app composer check

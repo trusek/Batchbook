@@ -53,6 +53,8 @@ Jedno polecenie uruchamia sprawdzenia plików (`bin/check-source-files`), linter
 docker compose run --rm -T app composer check
 ```
 
+To samo polecenie uruchamia GitHub Actions dla każdego pull requesta i pushu do `main` (`.github/workflows/check.yml`).
+
 Reguły projektu sprawdzane automatycznie (każda ma test w `tests/Tools/`):
 
 - „Teraz” wyłącznie z `ClockInterface`: PHPStan zgłasza funkcje i konstruktory, które same czytają bieżący czas (`tools/PHPStan/NoImplicitNowRule.php`).
