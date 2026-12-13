@@ -8,7 +8,8 @@
 # leżą compose.yaml (nadpisywany przy każdym wdrożeniu) i .env z APP_SECRET
 # (tworzony raz, potem nieruszany). Dane są na wolumenie batchbook_db_data.
 # Skrypt instaluje też w crontabie użytkownika linijki z przypomnieniami
-# (README: "Przypomnienia") i kopią bazy (README: "Kopie zapasowe bazy"): usuwa
+# (README: "Przypomnienia"), kopią bazy (README: "Kopie zapasowe bazy") i stanem
+# usług (README: "Stan usług"): usuwa
 # poprzednie z tymi samymi znacznikami i dopisuje aktualne, więc kolejne
 # wdrożenia ich nie dublują. Gdy nowy obraz ma migracje do wykonania, przed
 # podmianą kontenera robi kopię bazy (bin/backup-db.sh); nieudana kopia
@@ -33,12 +34,15 @@ $BackupScript = Join-Path $PSScriptRoot 'backup-db.sh'
 # Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
 # wyjscie dopisywane tam tez, zeby bylo widac bledy, ktorych skrypt nie zaloguje
 # (brak skryptu, brak docker w PATH). Skrypt wtedy nie dubluje swoich linii.
+# Stan uslug codziennie o 7:05 czasu hosta (po kopii i przypomnieniach), wyjscie do health.log.
 # Znacznik na koncu linijki (komentarz powloki) pozwala ja podmienic przy wdrozeniu.
 $CronMarker = 'batchbook-reminders'
 $BackupCronMarker = 'batchbook-backup'
+$HealthCronMarker = 'batchbook-health'
 $CronLines = @(
     "0 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:reminders:send >> ~/$RemoteDir/reminders.log 2>&1 # $CronMarker"
     "0 3 * * * sh ~/$RemoteDir/backup-db.sh >> ~/$RemoteDir/backup.log 2>&1 # $BackupCronMarker"
+    "5 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:health:check >> ~/$RemoteDir/health.log 2>&1 # $HealthCronMarker"
 )
 $CronFileName = 'batchbook.cron'
 $DataVolume = "${RemoteDir}_db_data"
@@ -74,7 +78,7 @@ $RemoteScript = @(
     'docker compose up -d --no-build --force-recreate'
     'docker image prune -f > /dev/null'
     # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
-    "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker || true; cat $CronFileName) | crontab -"
+    "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
     "rm $CronFileName"
     'docker compose ps'
 ) -join '; '

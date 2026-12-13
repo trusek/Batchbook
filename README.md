@@ -105,7 +105,7 @@ Kopie bazy leżą na pendrivie w serwerze: `/mnt/backup/batchbook/app-RRRRMMDD-G
 
 Skrypt robi spójną kopię z działającego kontenera (`VACUUM INTO`, potem `docker cp`) i zapisuje ją tylko wtedy, gdy różni się od najnowszej kopii. Starych kopii nie kasuje. Pisze tylko do katalogu z plikiem-znacznikiem `.batchbook-backup` (montowanie pendrive'a: #41); bez znacznika kończy się błędem i niczego nie tworzy, żeby kopie nie trafiały na dysk systemowy. Kod wyjścia 0 = zapisano albo bez zmian, 1 = błąd.
 
-Każdy przebieg dopisuje jedną linię do `~/batchbook/backup.log`: `zapisano app-….db`, `bez zmian (najnowsza kopia app-….db)` albo `błąd: <powód>`. Cron dopisuje tam też wyjście uruchomienia, więc widać błędy, których skrypt sam nie zapisze (np. brak skryptu). Przebiegi z crona i z wdrożenia nie nakładają się: drugi czeka na pierwszy (`flock`).
+Każdy przebieg zapisuje też w kontenerze aplikacji plik stanu `var/data/backup-status` (wynik, czas, komunikat), z którego korzysta [stan usług](#stan-usług). Każdy przebieg dopisuje jedną linię do `~/batchbook/backup.log`: `zapisano app-….db`, `bez zmian (najnowsza kopia app-….db)` albo `błąd: <powód>`. Cron dopisuje tam też wyjście uruchomienia, więc widać błędy, których skrypt sam nie zapisze (np. brak skryptu). Przebiegi z crona i z wdrożenia nie nakładają się: drugi czeka na pierwszy (`flock`).
 
 ```sh
 ssh serwer "tail -n 20 batchbook/backup.log"
@@ -168,3 +168,22 @@ Konfiguracja w zmiennych środowiskowych (na serwerze w `~/batchbook/.env`, pote
 Na serwerze polecenie uruchamia cron użytkownika `wojtek` codziennie o 7:00 czasu hosta (UTC, czyli 8:00 zimą i 9:00 latem). Linijkę crona instaluje `bin/deploy.ps1` przy każdym wdrożeniu (podmienia poprzednią po znaczniku `# batchbook-reminders`). Wyjście trafia do `~/batchbook/reminders.log`, patrz [`docs/agents/server.md`](docs/agents/server.md).
 
 Testy nigdy nie wysyłają prawdziwej wiadomości: żądania do Discorda przejmuje udawany webhook (`tests/Fake/DiscordWebhook.php`).
+
+## Stan usług
+
+Aplikacja sprawdza usługi, od których zależy, a których awarii nie widać od razu ([`GLOSSARY.md`](GLOSSARY.md)):
+
+- **Kopie zapasowe bazy**: plik stanu zapisany przez `backup-db.sh`. Nie działają, gdy ostatni przebieg się nie udał (np. pendrive niezamontowany), był ponad 26 godzin temu (cron kopii nie działa, wystarczy jedna pominięta kopia) albo pliku stanu nie ma.
+- **Zgłaszanie uwag (GitHub)**: odczyt repozytorium z `GITHUB_TOKEN`, bez zakładania issue. Nie działa przy braku tokena, tokenie odrzuconym lub wygasłym, niedostępnym GitHubie i gdy token wygasa w ciągu 14 dni. Uprawnień tokena (dostęp do repozytorium, zapis issue) nie sprawdza: repozytorium jest publiczne, więc odczyt udaje się każdym ważnym tokenem, a zapisu nie da się sprawdzić bez zakładania issue.
+- **Discord (przypomnienia)**: odczyt webhooka (`GET` na `DISCORD_WEBHOOK_URL`), bez wysyłania wiadomości.
+
+Kropka obok nazwy aplikacji w pasku bocznym pokazuje ostatni wynik: zielona, gdy wszystko działa, pomarańczowa, gdy część usług nie działa, czerwona, gdy żadna, szara, gdy jeszcze nie sprawdzano albo ostatnie sprawdzenie jest starsze niż 48 godzin. Prowadzi do strony `/stan-uslug` z opisem, co poprawić, i przyciskiem „Sprawdź teraz” (bez wiadomości na Discorda).
+
+Na serwerze sprawdzenie uruchamia cron użytkownika `wojtek` codziennie o 7:05 czasu hosta (UTC), po kopii i przypomnieniach. Linijkę ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`. Gdy coś nie działa, na kanał przypomnień przychodzi jedna wiadomość z listą problemów i linkiem do strony stanu (z `APP_URL`); gdy wszystko działa, nic nie przychodzi. Wyjście trafia do `~/batchbook/health.log`.
+
+```sh
+php bin/console app:health:check            # sprawdza, zapisuje wynik, o problemach pisze na Discorda
+php bin/console app:health:check --dry-run  # sprawdza i zapisuje, ale treść wiadomości tylko wypisuje
+```
+
+Gdy nie działa sam Discord, wiadomość nie dojdzie: wtedy widać to tylko po kropce. Testy nie łączą się z GitHubem ani Discordem (`tests/Fake/`), a plik stanu kopii zapisują same (`AppWebTestCase::backupRan()`).

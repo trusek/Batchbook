@@ -5,6 +5,7 @@ namespace App\Feedback;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * Zgłaszanie uwag do aplikacji jako issue w GitHubie (ADR 0001): issue w REPOSITORY z etykietą LABEL,
@@ -29,6 +30,50 @@ final class Feedback
     public function isConfigured(): bool
     {
         return '' !== trim($this->token);
+    }
+
+    /**
+     * Sprawdza token bez zakładania issue (stan usług, #42): odczyt repozytorium REPOSITORY.
+     * Wykrywa brak tokena, token odrzucony lub wygasły (401) i niedostępność GitHuba. Uprawnień tokena
+     * nie sprawdza: repozytorium jest publiczne, więc odczyt udaje się każdym ważnym tokenem, a zapisu issue
+     * nie da się sprawdzić bez zapisu. 403/404 (np. repozytorium zmienione na prywatne) to brak uprawnień.
+     */
+    public function checkToken(): TokenCheck
+    {
+        if (!$this->isConfigured()) {
+            return new TokenCheck(FeedbackFailure::NotConfigured);
+        }
+
+        try {
+            $response = $this->github->request('GET', sprintf('/repos/%s', self::REPOSITORY), [
+                'auth_bearer' => trim($this->token),
+            ]);
+            $status = $response->getStatusCode();
+            if ($status >= 200 && $status < 300) {
+                return new TokenCheck(null, self::expiration($response->getHeaders(false)));
+            }
+
+            return new TokenCheck(self::failureFor($response));
+        } catch (ExceptionInterface) {
+            return new TokenCheck(FeedbackFailure::GitHubUnavailable);
+        }
+    }
+
+    /**
+     * Data wygaśnięcia z nagłówka GitHuba, np. „2026-04-22 06:31:31 UTC”; null dla tokenów bez daty.
+     *
+     * @param array<string, list<string>> $headers
+     */
+    private static function expiration(array $headers): ?\DateTimeImmutable
+    {
+        $value = $headers['github-authentication-token-expiration'][0] ?? null;
+        if (null === $value) {
+            return null;
+        }
+        $expiresAt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s T', trim($value))
+            ?: \DateTimeImmutable::createFromFormat('Y-m-d H:i:s O', trim($value));
+
+        return false === $expiresAt ? null : $expiresAt;
     }
 
     /**
@@ -60,13 +105,26 @@ final class Feedback
                 return FeedbackResult::created($issue['number'], $issue['html_url']);
             }
 
-            return FeedbackResult::failed(match ($status) {
-                401 => FeedbackFailure::InvalidToken,
-                403, 404 => FeedbackFailure::NoPermission,
-                default => FeedbackFailure::GitHubUnavailable,
-            });
+            return FeedbackResult::failed(self::failureFor($response));
         } catch (ExceptionInterface) {
             return FeedbackResult::failed(FeedbackFailure::GitHubUnavailable);
         }
+    }
+
+    /**
+     * Niepowodzenie dla odpowiedzi GitHuba innej niż oczekiwana. 403 z wyczerpanym limitem zapytań
+     * (x-ratelimit-remaining: 0) to chwilowa niedostępność, nie brak uprawnień.
+     */
+    private static function failureFor(ResponseInterface $response): FeedbackFailure
+    {
+        $status = $response->getStatusCode();
+        $rateLimited = '0' === ($response->getHeaders(false)['x-ratelimit-remaining'][0] ?? null);
+
+        return match (true) {
+            401 === $status => FeedbackFailure::InvalidToken,
+            403 === $status && $rateLimited => FeedbackFailure::GitHubUnavailable,
+            403 === $status, 404 === $status => FeedbackFailure::NoPermission,
+            default => FeedbackFailure::GitHubUnavailable,
+        };
     }
 }

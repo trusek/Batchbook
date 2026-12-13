@@ -10,3 +10,4 @@ framework:
             - authenticate
             - logout
             - !php/const App\Controller\DeleteForm::TOKEN_ID
+            - !php/const App\Controller\HealthController::TOKEN_ID

@@ -203,6 +203,24 @@ h1 .icon-link { font-size: 1rem; }
     .form-row-name, .form-row-date { grid-template-columns: 1fr; }
 }
 
+/* Stan usług: kropka przy nazwie aplikacji (link do strony stanu, cel 24×24 px, 2.5.8) i na stronie stanu.
+   Stan jest też słowami (aria-label/title, tekst na stronie), nigdy sam kolor (1.4.1). */
+.brand-row { display: flex; align-items: center; gap: .25rem; margin-bottom: 1rem; }
+.brand-row .brand { margin-bottom: 0; }
+.health-dot { --health-color: var(--pico-muted-color); display: inline-grid; place-items: center; flex: none; }
+.health-dot::before {
+    content: ""; width: .65rem; height: .65rem; border-radius: 50%; background: var(--health-color);
+}
+a.health-dot { width: 24px; height: 24px; border-radius: 50%; }
+a.health-dot:hover { background: var(--pico-muted-border-color); }
+.health-ok { --health-color: #2e9d4c; }
+.health-partial { --health-color: #e8890c; }
+.health-down { --health-color: #d93a2b; }
+.health-list { list-style: none; padding: 0; }
+.health-list li { display: flex; gap: .5rem; align-items: flex-start; }
+.health-list .health-dot { margin-top: .4rem; }
+.health-list p { margin: .2rem 0 0; }
+
 /* Widoczny fokus (2.4.7, 2.4.11), także na przyciskach z `all: unset` (np. .danger button):
    na końcu pliku, żeby przy równej specyficzności wygrywał z regułami wyżej. */
 :is(a, button, summary):focus-visible {

@@ -31,6 +31,9 @@ use Symfony\Component\DomCrawler\Crawler;
  * - Polecenia konsoli uruchamia console(). Przypomnienia trafiają do udawanego webhooka Discorda
  *   (Fake\DiscordWebhook): discordRequests() zwraca wysłane żądania, withoutDiscordWebhook() i withoutAppUrl()
  *   symulują brak konfiguracji.
+ * - Stan usług: backupRan() zapisuje plik stanu kopii zapasowych tak, jak robi to skrypt kopii na serwerze
+ *   (bez wywołania pliku nie ma, jak przed pierwszą kopią); discordMessages() zwraca treści wiadomości
+ *   wysłanych na Discorda (bez żądań sprawdzających webhook).
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -51,10 +54,12 @@ abstract class AppWebTestCase extends WebTestCase
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
         DiscordWebhook::reset();
+        $this->removeBackupStatus();
     }
 
     protected function tearDown(): void
     {
+        $this->removeBackupStatus();
         foreach ($this->savedEnv as $name => $value) {
             $_ENV[$name] = $_SERVER[$name] = $value;
         }
@@ -126,6 +131,60 @@ abstract class AppWebTestCase extends WebTestCase
     protected function discordRequests(): array
     {
         return DiscordWebhook::requests();
+    }
+
+    /**
+     * Treści wiadomości wysłanych na Discorda w tym teście (POST z {"content": …}).
+     *
+     * @return list<string>
+     */
+    protected function discordMessages(): array
+    {
+        $messages = [];
+        foreach ($this->discordRequests() as $request) {
+            if ('POST' !== $request['method']) {
+                continue;
+            }
+            $body = $request['options']['body'] ?? '';
+            self::assertIsString($body);
+            $json = json_decode($body, true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($json);
+            self::assertIsString($json['content'] ?? null);
+            $messages[] = $json['content'];
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Zapisuje plik stanu kopii zapasowych, tak jak skrypt kopii (bin/backup-db.sh) po przebiegu.
+     *
+     * @param string $at     czas przebiegu w formacie skryptu, np. '2026-03-15T03:00:00+0000'
+     * @param string $result 'ok' albo 'error'
+     */
+    protected function backupRan(string $at, string $result, string $message): void
+    {
+        file_put_contents($this->backupStatusFile(), sprintf("result=%s\nat=%s\nmessage=%s\n", $result, $at, $message));
+    }
+
+    /**
+     * Zapisuje plik stanu kopii o dowolnej treści (np. uszkodzony).
+     */
+    protected function writeBackupStatus(string $content): void
+    {
+        file_put_contents($this->backupStatusFile(), $content);
+    }
+
+    private function removeBackupStatus(): void
+    {
+        if (is_file($this->backupStatusFile())) {
+            unlink($this->backupStatusFile());
+        }
+    }
+
+    private function backupStatusFile(): string
+    {
+        return static::getContainer()->getParameter('app.backup_status_file');
     }
 
     /**

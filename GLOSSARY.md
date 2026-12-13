@@ -24,6 +24,10 @@ _Unikaj_: historia, timeline
 Poranna wiadomość na Discordzie z listą wpisów przyszłych, do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Najwyżej jedna dziennie; gdy nie ma takich wpisów, nie powstaje. Przypomina o wpisach, niczego w nich nie zmienia.
 _Unikaj_: powiadomienie, alert, notyfikacja
 
+**Stan usług** (kod: `ServiceHealth`):
+Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba) i Discorda. Każda usługa działa albo nie, z opisem, co poprawić. Pokazywany kropką w pasku bocznym i na stronie stanu usług; o problemach pisze raz dziennie na Discorda.
+_Unikaj_: health check, monitoring (w UI)
+
 **Krok** (kod: `Step`):
 Zarezerwowane na etap planowania. Oznacza zaplanowaną czynność w nastawie ze statusem (zaplanowany, wykonany, pominięty). Wykonanie kroku tworzy wpis. W MVP nie występuje.
 _Unikaj_: zadanie, todo
