@@ -30,15 +30,18 @@ $Tar = Join-Path $env:TEMP 'dziennik-nastawow.tar'
 $BackupScript = Join-Path $PSScriptRoot 'backup-db.sh'
 
 # Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
-# Kopia bazy codziennie o 3:00 UTC; skrypt sam pisze linie do ~/batchbook/backup.log.
+# Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
+# wyjscie dopisywane tam tez, zeby bylo widac bledy, ktorych skrypt nie zaloguje
+# (brak skryptu, brak docker w PATH). Skrypt wtedy nie dubluje swoich linii.
 # Znacznik na koncu linijki (komentarz powloki) pozwala ja podmienic przy wdrozeniu.
 $CronMarker = 'batchbook-reminders'
 $BackupCronMarker = 'batchbook-backup'
 $CronLines = @(
     "0 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:reminders:send >> ~/$RemoteDir/reminders.log 2>&1 # $CronMarker"
-    "0 3 * * * sh ~/$RemoteDir/backup-db.sh > /dev/null 2>&1 # $BackupCronMarker"
+    "0 3 * * * sh ~/$RemoteDir/backup-db.sh >> ~/$RemoteDir/backup.log 2>&1 # $BackupCronMarker"
 )
 $CronFileName = 'batchbook.cron'
+$DataVolume = "${RemoteDir}_db_data"
 $CronFile = Join-Path $env:TEMP $CronFileName
 
 # PowerShell 5.1 nie przerywa skryptu, gdy program zewnętrzny zwróci błąd.
@@ -55,13 +58,18 @@ function Invoke-Native {
 $RemoteScript = @(
     'set -e'
     "cd $RemoteDir"
+    # Wolumen z danymi bez dzialajacego kontenera: kopii przed migracjami nie da
+    # sie zrobic. Przerywamy przed docker load, zeby tag wskazywal stary obraz
+    # i docker compose up -d uruchomil stara wersje.
+    "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old version on the server: cd ~/$RemoteDir, docker compose up -d. Then deploy again.; exit 1; fi"
     'docker load -i dziennik-nastawow.tar'
     'rm dziennik-nastawow.tar'
     'test -f .env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > .env)'
     # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
-    # Bez dzialajacego kontenera (pierwsze wdrozenie) nie ma czego kopiowac.
+    # Bez dzialajacego kontenera jest tu tylko pierwsze wdrozenie (brak wolumenu,
+    # sprawdzone wyzej), wiec nie ma czego kopiowac.
     # Nieudana kopia konczy skrypt (set -e) przed podmiana kontenera.
-    'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo No running app container, no backup; fi'
+    'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo First deploy, no backup; fi'
     # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
     'docker compose up -d --no-build --force-recreate'
     'docker image prune -f > /dev/null'
