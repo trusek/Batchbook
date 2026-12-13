@@ -17,19 +17,20 @@ set -u
 
 container=${BATCHBOOK_CONTAINER:-batchbook-app-1}
 dir=${BATCHBOOK_BACKUP_DIR:-/mnt/backup/batchbook}
-log=${BATCHBOOK_BACKUP_LOG:-$HOME/batchbook/backup.log}
+log_file=${BATCHBOOK_BACKUP_LOG:-$HOME/batchbook/backup.log}
 marker=.batchbook-backup
 inner=/tmp/batchbook-backup.db
 tmp=$dir/.app-new.db.tmp
 
+# Linia z czasem do logu i bez czasu na wyjście. Cron kieruje wyjście do tego
+# samego logu (żeby było widać błędy spoza skryptu), więc wtedy jej nie dublujemy.
 log() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$log"
-    echo "$1"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$log_file"
+    [ /dev/stdout -ef "$log_file" ] || echo "$1"
 }
 
 fail() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') błąd: $1" >> "$log"
-    echo "backup-db: błąd: $1" >&2
+    log "błąd: $1" >&2
     exit 1
 }
 
@@ -40,7 +41,14 @@ if [ ! -f "$dir/$marker" ]; then
     fail "brak znacznika $dir/$marker (pendrive niezamontowany?)"
 fi
 
-trap 'rm -f "$tmp"' EXIT
+# Cron i wdrożenie mogą trafić na siebie: drugi przebieg czeka na pierwszy.
+# Blokada na znaczniku, więc stałe nazwy plików tymczasowych nie kolidują.
+# Bez -w, bo BusyBox (kontener testu) go nie ma.
+exec 9< "$dir/$marker"
+flock 9 || fail "blokada $dir/$marker"
+
+trap 'rm -f "$tmp"; docker exec "$container" rm -f "$inner" > /dev/null 2>&1' EXIT
+trap 'exit 1' HUP INT TERM
 
 docker exec "$container" rm -f "$inner" > /dev/null 2>&1
 if ! out=$(docker exec "$container" php bin/console dbal:run-sql "VACUUM INTO '$inner'" 2>&1); then
@@ -49,7 +57,6 @@ fi
 if ! out=$(docker cp "$container:$inner" "$tmp" 2>&1); then
     fail "docker cp: $(echo "$out" | one_line)"
 fi
-docker exec "$container" rm -f "$inner" > /dev/null 2>&1
 
 latest=$(ls "$dir" | grep '^app-[0-9]\{8\}-[0-9]\{6\}\.db$' | sort | tail -n 1)
 if [ -n "$latest" ] && cmp -s "$tmp" "$dir/$latest"; then
