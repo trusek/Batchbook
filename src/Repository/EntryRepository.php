@@ -29,18 +29,12 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu.
+     * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu (warunek dodaje SoftDeleteFilter).
+     * Nie find(): ten zwraca wpis z mapy tożsamości z pominięciem filtra.
      */
     public function findVisible(int $id): ?Entry
     {
-        return $this->createQueryBuilder('e')
-            ->join('e.batch', 'b')
-            ->where('e.id = :id')
-            ->andWhere('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL')
-            ->setParameter('id', $id)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['id' => $id]);
     }
 
     /**
@@ -73,7 +67,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findUpcoming(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->visibleWithBatch()
+        return $this->withBatch()
             ->andWhere('e.occurredAt > :now')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->orderBy('e.occurredAt', 'ASC')
@@ -92,7 +86,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findRecent(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->visibleWithBatch()
+        return $this->withBatch()
             ->andWhere('e.occurredAt <= :now')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->orderBy('e.occurredAt', 'DESC')
@@ -104,15 +98,13 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nieusunięte wpisy nieusuniętych nastawów, z nastawem ładowanym w tym samym zapytaniu.
+     * Wpisy z nastawem ładowanym w tym samym zapytaniu (usunięte pomija SoftDeleteFilter).
      */
-    private function visibleWithBatch(): QueryBuilder
+    private function withBatch(): QueryBuilder
     {
         return $this->createQueryBuilder('e')
             ->addSelect('b')
-            ->join('e.batch', 'b')
-            ->where('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL');
+            ->join('e.batch', 'b');
     }
 
     /**
@@ -126,10 +118,7 @@ class EntryRepository extends ServiceEntityRepository
     {
         $rows = $this->createQueryBuilder('e')
             ->select('IDENTITY(e.batch) AS batchId', $aggregate.'(e.occurredAt) AS entryDate')
-            ->join('e.batch', 'b')
-            ->where('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL')
-            ->andWhere($condition)
+            ->where($condition)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->groupBy('e.batch')
             ->getQuery()
@@ -153,7 +142,6 @@ class EntryRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('e')
             ->where('e.batch = :batch')
-            ->andWhere('e.deletedAt IS NULL')
             ->setParameter('batch', $batch)
             ->orderBy('e.occurredAt', 'DESC')
             ->addOrderBy('e.createdAt', 'DESC')
