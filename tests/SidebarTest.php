@@ -80,9 +80,10 @@ final class SidebarTest extends AppWebTestCase
         $this->deleteBatch('Pomyłka');
 
         $dashboard = $this->client->request('GET', '/');
+        $sidebar = $this->sidebar($dashboard);
 
-        self::assertSame(['Wino z aronii'], array_keys($this->sidebar($dashboard)));
-        self::assertSame('', $this->sidebar($dashboard)['Wino z aronii']['plan']);
+        self::assertSame(['Wino z aronii'], array_keys($sidebar));
+        self::assertSame('', $sidebar['Wino z aronii']['plan']);
         self::assertStringNotContainsString('pomyłki', $dashboard->filter('main')->text());
     }
 

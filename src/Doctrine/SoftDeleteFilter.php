@@ -16,6 +16,7 @@ use Doctrine\ORM\Query\Filter\SQLFilter;
  */
 final class SoftDeleteFilter extends SQLFilter
 {
+    /** Tabela nastawów; filtr nie ma dostępu do metadanych Batch, więc nazwa musi zgadzać się z jego mapowaniem. */
     private const BATCH_TABLE = 'batch';
 
     public function addFilterConstraint(ClassMetadata $targetEntity, string $targetTableAlias): string
@@ -23,7 +24,8 @@ final class SoftDeleteFilter extends SQLFilter
         return match ($targetEntity->getName()) {
             Batch::class => sprintf('%s.deleted_at IS NULL', $targetTableAlias),
             Entry::class => sprintf(
-                '%1$s.deleted_at IS NULL AND %1$s.%2$s IN (SELECT id FROM %3$s WHERE deleted_at IS NULL)',
+                '%1$s.deleted_at IS NULL AND EXISTS (SELECT 1 FROM %3$s soft_delete_batch'
+                .' WHERE soft_delete_batch.id = %1$s.%2$s AND soft_delete_batch.deleted_at IS NULL)',
                 $targetTableAlias,
                 $targetEntity->getSingleAssociationJoinColumnName('batch'),
                 self::BATCH_TABLE,

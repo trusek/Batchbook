@@ -29,7 +29,8 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu.
+     * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu (warunek dodaje SoftDeleteFilter).
+     * Nie find(): ten zwraca wpis z mapy tożsamości z pominięciem filtra.
      */
     public function findVisible(int $id): ?Entry
     {
@@ -66,7 +67,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findUpcoming(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->visibleWithBatch()
+        return $this->withBatch()
             ->andWhere('e.occurredAt > :now')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->orderBy('e.occurredAt', 'ASC')
@@ -85,7 +86,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findRecent(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->visibleWithBatch()
+        return $this->withBatch()
             ->andWhere('e.occurredAt <= :now')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->orderBy('e.occurredAt', 'DESC')
@@ -97,9 +98,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nieusunięte wpisy nieusuniętych nastawów, z nastawem ładowanym w tym samym zapytaniu.
+     * Wpisy z nastawem ładowanym w tym samym zapytaniu (usunięte pomija SoftDeleteFilter).
      */
-    private function visibleWithBatch(): QueryBuilder
+    private function withBatch(): QueryBuilder
     {
         return $this->createQueryBuilder('e')
             ->addSelect('b')

@@ -25,6 +25,9 @@ class BatchRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
+    /**
+     * Nieusunięty nastaw (warunek dodaje SoftDeleteFilter). Nie find(): ten zwraca nastaw z mapy tożsamości z pominięciem filtra.
+     */
     public function findVisible(int $id): ?Batch
     {
         return $this->findOneBy(['id' => $id]);
