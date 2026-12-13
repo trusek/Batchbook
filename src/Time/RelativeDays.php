@@ -20,12 +20,21 @@ final class RelativeDays
      */
     public function daysFromToday(\DateTimeInterface $date): int
     {
+        return self::daysBetween($this->clock->now(), $date);
+    }
+
+    /**
+     * Liczba dni kalendarzowych od dnia $from do dnia $to (godziny się nie liczą):
+     * dodatnia, gdy $to jest później.
+     */
+    public static function daysBetween(\DateTimeInterface $from, \DateTimeInterface $to): int
+    {
         // Same daty kalendarzowe w UTC, żeby zmiana czasu nie zmieniała długości doby.
         $utc = new \DateTimeZone('UTC');
-        $today = new \DateTimeImmutable($this->clock->now()->format('Y-m-d'), $utc);
-        $day = new \DateTimeImmutable($date->format('Y-m-d'), $utc);
+        $fromDay = new \DateTimeImmutable($from->format('Y-m-d'), $utc);
+        $toDay = new \DateTimeImmutable($to->format('Y-m-d'), $utc);
 
-        return (int) $today->diff($day)->format('%r%a');
+        return (int) $fromDay->diff($toDay)->format('%r%a');
     }
 
     /**

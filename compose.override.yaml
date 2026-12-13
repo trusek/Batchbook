@@ -7,7 +7,7 @@ services:
     build:
       target: dev
     restart: "no"
-    # Bez zmiennych z compose.yaml: APP_SECRET i GITHUB_TOKEN biorą się z plików .env
+    # Bez zmiennych z compose.yaml: APP_SECRET, GITHUB_TOKEN, DISCORD_WEBHOOK_URL i APP_URL biorą się z plików .env
     # (.env.dev, .env.dev.local, w testach .env.test). Pusta zmienna z Compose przesłoniłaby te pliki.
     environment: !reset {}
     volumes:
