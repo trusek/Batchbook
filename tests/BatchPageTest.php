@@ -25,5 +25,7 @@ final class BatchPageTest extends AppWebTestCase
         $this->client->request('GET', '/nastawy/999');
 
         self::assertResponseStatusCodeSame(404);
+        self::assertSelectorTextContains('main h1', 'Nie ma takiego nastawu');
+        self::assertSelectorExists('main a[href="/"]');
     }
 }
