@@ -8,6 +8,7 @@ Issues and specs live in GitHub Issues of `trusek/Batchbook`. Use the `gh` CLI f
 - **Ticket**: one issue per vertical slice. Dependencies as a `Blocked by: #N, #M` line near the top of the body; a ticket is unblocked when every listed issue is closed.
 - **Triage state**: a label from `triage-labels.md`.
 - **Comments and conversation history**: issue comments (`gh issue comment <n> --body-file <file>`).
+- **Branch**: one per ticket, from fresh `origin/main`, named `<kind>/<n>-<slug>`: `feature/12-soft-delete-filter`, `adr/37-feedback-github`, `retro/12-ci`, `deploy/29-home-server`, `docs/9-dev-environment`. Before starting, check that the branch you're on is not an already merged one (`gh pr list --head <branch> --state all`).
 - **Closing**: the PR that implements a ticket says `Closes #N` in its body; merging it into `main` closes the ticket. Close by hand (`gh issue close <n> --comment "<commit or reason>"`) only for work that lands without a PR.
 
 ## When a skill says "publish to the issue tracker"
@@ -16,7 +17,7 @@ Issues and specs live in GitHub Issues of `trusek/Batchbook`. Use the `gh` CLI f
 
 ## When a skill says "fetch the relevant ticket"
 
-`gh issue view <n> --comments`. The user normally passes the issue number.
+`gh issue view <n> --json title,body,comments,labels,state`. The user normally passes the issue number. Plain `gh issue view <n> --comments` printed nothing in Git Bash.
 
 ## Frontier
 
