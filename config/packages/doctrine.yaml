@@ -13,6 +13,10 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
+        filters:
+            soft_delete:
+                class: App\Doctrine\SoftDeleteFilter
+                enabled: true
 
 when@prod:
     doctrine:

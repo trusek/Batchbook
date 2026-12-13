@@ -68,6 +68,24 @@ final class SidebarTest extends AppWebTestCase
         self::assertSame('plan za 5 dni', $sidebar['Wino z aronii']['plan']);
     }
 
+    public function testEntriesOfDeletedBatchAppearNeitherInSidebarNorOnDashboard(): void
+    {
+        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
+        $this->addBatch('Pomyłka', 'beer', '2026-03-10');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('nastawiono', '2026-03-01T18:00');
+        $this->openBatch('Pomyłka');
+        $this->addEntry('wpis pomyłki', '2026-03-14T08:00');
+        $this->addEntry('plan pomyłki', '2026-03-16T08:00');
+        $this->deleteBatch('Pomyłka');
+
+        $dashboard = $this->client->request('GET', '/');
+
+        self::assertSame(['Wino z aronii'], array_keys($this->sidebar($dashboard)));
+        self::assertSame('', $this->sidebar($dashboard)['Wino z aronii']['plan']);
+        self::assertStringNotContainsString('pomyłki', $dashboard->filter('main')->text());
+    }
+
     public function testIsOnEveryPageAndMarksCurrentBatch(): void
     {
         $this->addBatch('Wino z aronii');

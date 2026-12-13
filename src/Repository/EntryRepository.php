@@ -33,14 +33,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findVisible(int $id): ?Entry
     {
-        return $this->createQueryBuilder('e')
-            ->join('e.batch', 'b')
-            ->where('e.id = :id')
-            ->andWhere('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL')
-            ->setParameter('id', $id)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['id' => $id]);
     }
 
     /**
@@ -110,9 +103,7 @@ class EntryRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('e')
             ->addSelect('b')
-            ->join('e.batch', 'b')
-            ->where('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL');
+            ->join('e.batch', 'b');
     }
 
     /**
@@ -126,10 +117,7 @@ class EntryRepository extends ServiceEntityRepository
     {
         $rows = $this->createQueryBuilder('e')
             ->select('IDENTITY(e.batch) AS batchId', $aggregate.'(e.occurredAt) AS entryDate')
-            ->join('e.batch', 'b')
-            ->where('e.deletedAt IS NULL')
-            ->andWhere('b.deletedAt IS NULL')
-            ->andWhere($condition)
+            ->where($condition)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->groupBy('e.batch')
             ->getQuery()
@@ -153,7 +141,6 @@ class EntryRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('e')
             ->where('e.batch = :batch')
-            ->andWhere('e.deletedAt IS NULL')
             ->setParameter('batch', $batch)
             ->orderBy('e.occurredAt', 'DESC')
             ->addOrderBy('e.createdAt', 'DESC')

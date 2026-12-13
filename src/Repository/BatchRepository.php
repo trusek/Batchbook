@@ -27,7 +27,7 @@ class BatchRepository extends ServiceEntityRepository
 
     public function findVisible(int $id): ?Batch
     {
-        return $this->findOneBy(['id' => $id, 'deletedAt' => null]);
+        return $this->findOneBy(['id' => $id]);
     }
 
     /**
@@ -41,7 +41,7 @@ class BatchRepository extends ServiceEntityRepository
      */
     public function findForList(): array
     {
-        $batches = $this->findBy(['deletedAt' => null]);
+        $batches = $this->findAll();
 
         usort($batches, static fn (Batch $a, Batch $b): int => [self::sortDate($b), $b->getCreatedAt(), $b->getId()]
             <=> [self::sortDate($a), $a->getCreatedAt(), $a->getId()]);
