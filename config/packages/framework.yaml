@@ -20,6 +20,12 @@ framework:
                 # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
                 timeout: 10
                 max_duration: 10
+            # Webhook Discorda do przypomnień (App\Reminder\DiscordWebhook). Pełny URL webhooka podaje DiscordWebhook.
+            discord.client:
+                scope: 'https://(?:[a-z]+\.)?discord(?:app)?\.com/'
+                # Polecenie nie czeka dłużej niż ok. 10 s, gdy Discord nie odpowiada.
+                timeout: 10
+                max_duration: 10
 
 when@test:
     framework:
