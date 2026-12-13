@@ -7,9 +7,12 @@
 # Serwer to alias SSH "serwer" z ~/.ssh/config. Na serwerze w ~/batchbook
 # leżą compose.yaml (nadpisywany przy każdym wdrożeniu) i .env z APP_SECRET
 # (tworzony raz, potem nieruszany). Dane są na wolumenie batchbook_db_data.
-# Skrypt instaluje też w crontabie użytkownika linijkę z przypomnieniami
-# (README: "Przypomnienia"): usuwa poprzednią z tym samym znacznikiem i dopisuje
-# aktualną, więc kolejne wdrożenia jej nie dublują.
+# Skrypt instaluje też w crontabie użytkownika linijki z przypomnieniami
+# (README: "Przypomnienia") i kopią bazy (README: "Kopie zapasowe bazy"): usuwa
+# poprzednie z tymi samymi znacznikami i dopisuje aktualne, więc kolejne
+# wdrożenia ich nie dublują. Gdy nowy obraz ma migracje do wykonania, przed
+# podmianą kontenera robi kopię bazy (bin/backup-db.sh); nieudana kopia
+# przerywa wdrożenie, a stary kontener działa dalej.
 #
 # Uwaga: komunikaty są bez polskich znaków, bo PowerShell 5.1 czyta plik
 # bez BOM jako ANSI.
@@ -24,12 +27,18 @@ $Url = 'http://192.168.1.12:8080'
 $Root = Split-Path $PSScriptRoot -Parent
 $Compose = Join-Path $Root 'compose.yaml'
 $Tar = Join-Path $env:TEMP 'dziennik-nastawow.tar'
+$BackupScript = Join-Path $PSScriptRoot 'backup-db.sh'
 
 # Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
+# Kopia bazy codziennie o 3:00 UTC; skrypt sam pisze linie do ~/batchbook/backup.log.
 # Znacznik na koncu linijki (komentarz powloki) pozwala ja podmienic przy wdrozeniu.
 $CronMarker = 'batchbook-reminders'
-$CronLine = "0 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:reminders:send >> ~/$RemoteDir/reminders.log 2>&1 # $CronMarker"
-$CronFileName = 'batchbook-reminders.cron'
+$BackupCronMarker = 'batchbook-backup'
+$CronLines = @(
+    "0 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:reminders:send >> ~/$RemoteDir/reminders.log 2>&1 # $CronMarker"
+    "0 3 * * * sh ~/$RemoteDir/backup-db.sh > /dev/null 2>&1 # $BackupCronMarker"
+)
+$CronFileName = 'batchbook.cron'
 $CronFile = Join-Path $env:TEMP $CronFileName
 
 # PowerShell 5.1 nie przerywa skryptu, gdy program zewnętrzny zwróci błąd.
@@ -49,11 +58,15 @@ $RemoteScript = @(
     'docker load -i dziennik-nastawow.tar'
     'rm dziennik-nastawow.tar'
     'test -f .env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > .env)'
+    # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
+    # Bez dzialajacego kontenera (pierwsze wdrozenie) nie ma czego kopiowac.
+    # Nieudana kopia konczy skrypt (set -e) przed podmiana kontenera.
+    'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo No running app container, no backup; fi'
     # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
     'docker compose up -d --no-build --force-recreate'
     'docker image prune -f > /dev/null'
     # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
-    "(crontab -l 2>/dev/null | grep -v -F $CronMarker || true; cat $CronFileName) | crontab -"
+    "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker || true; cat $CronFileName) | crontab -"
     "rm $CronFileName"
     'docker compose ps'
 ) -join '; '
@@ -66,11 +79,11 @@ try {
     Invoke-Native docker @('save', '-o', $Tar, $Image)
 
     # Koniec linii LF i bez BOM, bo plik czyta crontab na Linuksie.
-    [System.IO.File]::WriteAllText($CronFile, "$CronLine`n", (New-Object System.Text.UTF8Encoding $false))
+    [System.IO.File]::WriteAllText($CronFile, (($CronLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
     Write-Host '==> Upload to' "${Server}:~/$RemoteDir"
     Invoke-Native ssh @($Server, "mkdir -p $RemoteDir")
-    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, "${Server}:$RemoteDir/")
+    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, "${Server}:$RemoteDir/")
 
     Write-Host '==> Load and start on server'
     Invoke-Native ssh @($Server, $RemoteScript)
