@@ -86,43 +86,49 @@ final class Reminder
     }
 
     /**
-     * Składa wiadomość z grup. Gdy przekracza MAX_LENGTH, ucina pozycje od końca i dopisuje „…i N innych”.
+     * Składa wiadomość z grup. Gdy przekracza MAX_LENGTH, ucina pozycje od końca grupy, zaczynając od
+     * najdalszego wyprzedzenia: pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” już nie.
+     * Grupa z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje, nawet gdy nie zmieści się żadna.
      *
      * @param array<int, list<string>> $groups wyprzedzenie => pozycje
      */
     private function fit(\DateTimeImmutable $today, array $groups): string
     {
-        $total = array_sum(array_map(count(...), $groups));
+        /** @var array<int, int> $kept wyprzedzenie => ile pierwszych pozycji zostawić */
+        $kept = array_map(count(...), $groups);
+        $dropOrder = array_keys($groups);
+        rsort($dropOrder);
 
-        for ($kept = $total; $kept > 0; --$kept) {
-            $message = $this->render($today, $groups, $kept);
-            if ($kept < $total) {
-                $message .= sprintf("\n…i %d innych", $total - $kept);
-            }
-            if (mb_strlen($message) <= self::MAX_LENGTH) {
-                return $message;
+        $message = $this->render($today, $groups, $kept);
+        foreach ($dropOrder as $daysAhead) {
+            while (mb_strlen($message) > self::MAX_LENGTH && $kept[$daysAhead] > 0) {
+                --$kept[$daysAhead];
+                $message = $this->render($today, $groups, $kept);
             }
         }
 
-        return sprintf('…i %d innych', $total);
+        return $message;
     }
 
     /**
      * @param array<int, list<string>> $groups wyprzedzenie => pozycje
-     * @param int                      $kept   ile pierwszych pozycji (w kolejności wiadomości) zostawić
+     * @param array<int, int>          $kept   wyprzedzenie => ile pierwszych pozycji zostawić
      */
-    private function render(\DateTimeImmutable $today, array $groups, int $kept): string
+    private function render(\DateTimeImmutable $today, array $groups, array $kept): string
     {
         $lines = [];
         foreach (self::DAYS_AHEAD as $daysAhead => $heading) {
-            $items = \array_slice($groups[$daysAhead] ?? [], 0, $kept);
+            $items = $groups[$daysAhead] ?? [];
             if ([] === $items) {
                 continue;
             }
-            $kept -= \count($items);
             $day = $today->modify(sprintf('+%d days', $daysAhead));
             $lines[] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
-            array_push($lines, ...$items);
+            array_push($lines, ...\array_slice($items, 0, $kept[$daysAhead]));
+            $omitted = \count($items) - $kept[$daysAhead];
+            if ($omitted > 0) {
+                $lines[] = sprintf('…i %d innych', $omitted);
+            }
         }
 
         return implode("\n", $lines);

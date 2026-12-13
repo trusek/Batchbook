@@ -173,6 +173,30 @@ final class ReminderTest extends AppWebTestCase
         self::assertStringContainsString('pozycja 01 ', $message, 'Ucinane są pozycje z końca.');
     }
 
+    public function testMessageOverDiscordLimitDropsInThreeDaysItemsBeforeTomorrowItems(): void
+    {
+        $entries = [];
+        for ($i = 1; $i <= 6; ++$i) {
+            $entries[] = [sprintf('2026-03-16T%02d:00', $i), sprintf('jutro %02d ', $i).str_repeat('x', 150)];
+        }
+        for ($i = 1; $i <= 10; ++$i) {
+            $entries[] = [sprintf('2026-03-18T%02d:00', $i), sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
+        }
+        $this->addBatchWithEntries('Wino z aronii', $entries);
+
+        $this->sendReminders();
+
+        $message = $this->sentMessage();
+        self::assertLessThanOrEqual(2000, mb_strlen($message));
+        self::assertStringContainsString("\n**Jutro** (pn 16.03)\n", $message, 'Grupa „Jutro” zostaje.');
+        [$inThreeDays, $tomorrow] = explode("\n**Jutro** (pn 16.03)\n", $message);
+        self::assertSame(6, preg_match_all('/^• Wino z aronii: \d\d:00, jutro \d\d x+ → \S+$/mu', $tomorrow), 'Wszystkie pozycje „Jutro” zostają.');
+        self::assertSame(6, substr_count($tomorrow, "\n") + 1, 'Pod „Jutro” nie ma dopisku „…i N innych”.');
+        self::assertStringStartsWith("**Za 3 dni** (śr 18.03)\n• Wino z aronii: 01:00, za 3 dni 01 ", $inThreeDays, 'Ucinane są pozycje z końca grupy.');
+        self::assertSame(1, preg_match('/\n…i (\d+) innych$/u', $inThreeDays, $omitted), 'Dopisek „…i N innych” zamyka grupę „Za 3 dni”.');
+        self::assertSame(10, preg_match_all('/^• /mu', $inThreeDays) + (int) $omitted[1]);
+    }
+
     /**
      * @return iterable<string, array{MockResponse}>
      */
