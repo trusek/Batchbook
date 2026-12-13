@@ -28,6 +28,30 @@ final class DiscordWebhook
     }
 
     /**
+     * Sprawdza webhook bez wysyłania wiadomości (stan usług, #42): GET na URL webhooka zwraca jego opis.
+     *
+     * @return string|null powód, dla którego webhook nie działa, albo null, gdy działa
+     */
+    public function problem(): ?string
+    {
+        if (!$this->isConfigured()) {
+            return 'Przypomnienia wyłączone: pusty DISCORD_WEBHOOK_URL w .env na serwerze (README: „Przypomnienia”).';
+        }
+
+        try {
+            $status = $this->httpClient->request('GET', trim($this->url))->getStatusCode();
+        } catch (ExceptionInterface) {
+            return 'Discord nie odpowiada (przekroczony czas albo błąd połączenia).';
+        }
+
+        return match (true) {
+            $status >= 200 && $status < 300 => null,
+            401 === $status, 404 === $status => sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w .env na serwerze.', $status),
+            default => sprintf('Discord odpowiedział HTTP %d.', $status),
+        };
+    }
+
+    /**
      * @throws MessageNotSent gdy Discord odpowie spoza 2xx, nie odpowie w czasie albo zawiedzie połączenie
      */
     public function send(string $content): void

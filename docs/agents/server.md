@@ -51,3 +51,16 @@ Jak działają, odtwarzanie i polecenia podglądu: [README: Kopie zapasowe bazy]
   ```
 
 - Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `dziennik-nastawow:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii.
+
+## Stan usług (cron)
+
+Jak działa: [README: Stan usług](../../README.md#stan-usług). Linijkę crona ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`; ręcznie jej nie edytuj.
+
+```sh
+ssh serwer "tail -n 20 batchbook/health.log"
+ssh serwer "docker exec batchbook-app-1 cat var/data/backup-status"
+ssh serwer "docker exec batchbook-app-1 cat var/data/service-status.json"
+ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:health:check --dry-run"
+```
+
+Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela, jeśli coś nie działa. `--dry-run` też zapisuje wynik do `var/data/service-status.json` (kropka na stronie się odświeży), to jest nieszkodliwe: plik leży poza bazą, więc nie zmienia jej i nie wywołuje nowej kopii.

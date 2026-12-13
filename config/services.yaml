@@ -7,6 +7,10 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Plik stanu kopii zapasowych, który bin/backup-db.sh zapisuje do kontenera (na wolumen bazy); czyta go App\Health\BackupCheck.
+    app.backup_status_file: '%kernel.project_dir%/var/data/backup-status'
+    # Plik stanu usług (App\Health\ServiceStatusFile): poza bazą, żeby codzienne sprawdzenie nie zmieniało bazy i nie robiło nowej kopii.
+    app.service_status_file: '%kernel.project_dir%/var/data/service-status.json'
 
 services:
     # default configuration for services in *this* file
@@ -23,6 +27,11 @@ services:
     # please note that last definitions always *replace* previous ones
 
 when@test:
+    parameters:
+        # Testy zapisują go same (AppWebTestCase::backupRan()), osobno od pliku bazy dev.
+        app.backup_status_file: '%kernel.project_dir%/var/data/test-backup-status'
+        # Usuwany przed i po każdym teście (AppWebTestCase), bo nie cofa go transakcja bazy.
+        app.service_status_file: '%kernel.project_dir%/var/data/test-service-status.json'
     services:
         # Udawane usługi zewnętrzne (framework.http_client.mock_response_factory).
         App\Tests\Fake\ExternalHttp: ~

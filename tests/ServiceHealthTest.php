@@ -1,0 +1,370 @@
+<?php
+
+namespace App\Tests;
+
+use App\Tests\Fake\DiscordWebhook;
+use App\Tests\Fake\GitHubApi;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+/**
+ * Stan usług (#42): polecenie app:health:check sprawdza kopie zapasowe bazy, zgłaszanie uwag (token GitHuba)
+ * i webhook Discorda, zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
+ * GitHub i Discord są udawane (Fake\GitHubApi, Fake\DiscordWebhook), stan kopii to plik pisany przez skrypt kopii.
+ *
+ * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw).
+ */
+final class ServiceHealthTest extends AppWebTestCase
+{
+    public function testAllServicesWorkingSendsNothingAndSucceeds(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'zapisano app-20260315-030000.db');
+
+        $result = $this->checkHealth();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('2026-03-15: wszystkie usługi działają.', $result['output']);
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testFailingServicesGoToOneDiscordMessageWithWhatToFixAndLink(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'error', 'brak znacznika /mnt/backup/batchbook/.batchbook-backup (pendrive niezamontowany?)');
+        GitHubApi::respondWith(new MockResponse('{"message": "Bad credentials"}', ['http_code' => 401]));
+
+        $result = $this->checkHealth();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('2026-03-15: nie działa: Kopie zapasowe bazy, Zgłaszanie uwag (GitHub). Wysłano wiadomość.', $result['output']);
+        self::assertSame(
+            "**Stan usług: nie działa 2 z 3**\n"
+            ."• Kopie zapasowe bazy: Ostatnia kopia (15.03.2026 04:00) nieudana: brak znacznika /mnt/backup/batchbook/.batchbook-backup (pendrive niezamontowany?)\n"
+            ."• Zgłaszanie uwag (GitHub): GitHub odrzucił token: jest nieprawidłowy albo wygasł. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env (instrukcja w README).\n"
+            .'Szczegóły: http://batchbook.test/stan-uslug',
+            $this->onlyDiscordMessage(),
+        );
+    }
+
+    public function testTokenCheckReadsRepositoryWithTokenAndCreatesNoIssue(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+
+        $this->checkHealth();
+
+        $requests = $this->gitHubRequests();
+        self::assertCount(1, $requests);
+        self::assertSame('GET', $requests[0]['method']);
+        self::assertSame('https://api.github.com/repos/trusek/Batchbook', $requests[0]['url']);
+        self::assertContains('Authorization: Bearer test-token', $requests[0]['options']['headers'] ?? []);
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function backupProblems(): iterable
+    {
+        yield 'skrypt nie zapisał stanu' => [null, 'Brak informacji o kopiach'];
+        yield 'przebieg sprzed ponad 26 godzin (jedna pominięta kopia)' => ["result=ok\nat=2026-03-14T08:59:00+0000\nmessage=bez zmian\n", 'Ostatnia kopia była 14.03.2026 09:59, ponad dobę temu: cron kopii nie działa.'];
+        yield 'nieudany przebieg' => ["result=error\nat=2026-03-15T03:00:00+0000\nmessage=docker cp: brak miejsca\n", 'Ostatnia kopia (15.03.2026 04:00) nieudana: docker cp: brak miejsca'];
+        yield 'nieczytelny plik' => ['coś innego', 'Plik stanu kopii jest nieczytelny.'];
+    }
+
+    #[DataProvider('backupProblems')]
+    public function testBackupProblemIsReported(?string $statusFile, string $expected): void
+    {
+        if (null !== $statusFile) {
+            $this->writeBackupStatus($statusFile);
+        }
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Kopie zapasowe bazy: '.$expected, $this->onlyDiscordMessage());
+    }
+
+    public function testBackupFrom26HoursAgoStillWorks(): void
+    {
+        $this->backupRan('2026-03-14T09:00:00+0000', 'ok', 'zapisano app-20260314-090000.db');
+
+        $this->checkHealth();
+
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testMissingGitHubTokenIsReportedWithoutAskingGitHub(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withoutGitHubToken();
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Zgłaszanie uwag (GitHub): Zgłaszanie nie jest skonfigurowane: brak GITHUB_TOKEN w .env', $this->onlyDiscordMessage());
+        self::assertSame([], $this->gitHubRequests());
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse, string}>
+     */
+    public static function gitHubFailures(): iterable
+    {
+        yield '403 brak uprawnień' => [new MockResponse('', ['http_code' => 403]), 'Token nie ma uprawnień'];
+        yield '404 repozytorium niewidoczne dla tokena' => [new MockResponse('', ['http_code' => 404]), 'Token nie ma uprawnień'];
+        yield '403 wyczerpany limit zapytań' => [new MockResponse('', ['http_code' => 403, 'response_headers' => ['x-ratelimit-remaining' => '0']]), 'GitHub nie odpowiada'];
+        yield '500 błąd GitHuba' => [new MockResponse('', ['http_code' => 500]), 'GitHub nie odpowiada'];
+        yield 'przekroczony czas' => [new MockResponse('', ['error' => 'Idle timeout reached']), 'GitHub nie odpowiada'];
+    }
+
+    #[DataProvider('gitHubFailures')]
+    public function testGitHubFailureIsReported(MockResponse $response, string $expected): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        GitHubApi::respondWith($response);
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Zgłaszanie uwag (GitHub): '.$expected, $this->onlyDiscordMessage());
+    }
+
+    public function testTokenExpiringWithin14DaysIsReportedAndLaterExpiryIsNot(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        GitHubApi::respondWith($this->repositoryWithTokenExpiring('2026-03-28 10:00:00 UTC'));
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Zgłaszanie uwag (GitHub): Token wygasa 28.03.2026.', $this->onlyDiscordMessage());
+
+        DiscordWebhook::reset();
+        GitHubApi::respondWith($this->repositoryWithTokenExpiring('2026-03-29 11:01:00 UTC'));
+
+        $this->checkHealth();
+
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testUnknownDiscordWebhookIsReportedAndCommandFails(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        DiscordWebhook::respondWith(new MockResponse('{"message": "Unknown Webhook", "code": 10015}', ['http_code' => 404]));
+
+        $result = $this->checkHealth();
+
+        self::assertNotSame(0, $result['exitCode']);
+        self::assertStringContainsString('2026-03-15: nie działa: Discord (przypomnienia). Nie wysłano wiadomości.', $result['errorOutput']);
+        self::assertStringNotContainsString('test-token', $result['errorOutput'].$result['output'], 'URL webhooka to sekret.');
+    }
+
+    public function testEmptyWebhookUrlSendsNothingAndSucceeds(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withoutDiscordWebhook();
+
+        $result = $this->checkHealth();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('2026-03-15: nie działa: Discord (przypomnienia). Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL).', $result['output']);
+        self::assertSame([], $this->discordRequests());
+    }
+
+    public function testDryRunPrintsMessageAndSendsNothing(): void
+    {
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringStartsWith("**Stan usług: nie działa 1 z 3**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $result['output']);
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testBeforeFirstCheckDotIsUnknownAndLeadsToStatusPage(): void
+    {
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame(['unknown', 'Stan usług: nieznany (brak aktualnego sprawdzenia)'], $this->healthDot($page));
+
+        $page = $this->client->click($page->filter('a[data-health-dot]')->link());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Stan usług', trim($page->filter('h1')->text()));
+        self::assertStringContainsString('Jeszcze nie sprawdzano.', $page->filter('main')->text());
+        self::assertSame([], $this->healthRows($page));
+    }
+
+    public function testAllWorkingGivesGreenDotAndPageListsEveryServiceAsWorking(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'zapisano app-20260315-030000.db');
+        $this->setNow('2026-03-15 08:05');
+        $this->checkHealth();
+        $this->setNow('2026-03-15 12:00');
+
+        $page = $this->client->request('GET', '/stan-uslug');
+
+        self::assertSame(['ok', 'Stan usług: wszystkie usługi działają'], $this->healthDot($page));
+        self::assertSame([
+            ['Kopie zapasowe bazy', 'działa', 'Ostatnia kopia 15.03.2026 04:00: zapisano app-20260315-030000.db'],
+            ['Zgłaszanie uwag (GitHub)', 'działa', 'Token działa.'],
+            ['Discord (przypomnienia)', 'działa', 'Webhook działa.'],
+        ], $this->healthRows($page));
+        self::assertSame('15.03.2026 08:05', $page->filter('[data-health-checked-at]')->attr('title'));
+    }
+
+    public function testSomeFailingGivesOrangeDotAndPageSaysWhatToFix(): void
+    {
+        GitHubApi::respondWith(new MockResponse('', ['http_code' => 401]));
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/stan-uslug');
+
+        self::assertSame(['partial', 'Stan usług: część usług nie działa'], $this->healthDot($page));
+        $rows = $this->healthRows($page);
+        self::assertSame(['Zgłaszanie uwag (GitHub)', 'nie działa'], \array_slice($rows[1], 0, 2));
+        self::assertStringStartsWith('GitHub odrzucił token', $rows[1][2]);
+        self::assertSame('działa', $rows[0][1]);
+    }
+
+    public function testAllFailingGivesRedDot(): void
+    {
+        $this->withoutGitHubToken();
+        $this->withoutDiscordWebhook();
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame(['down', 'Stan usług: żadna usługa nie działa'], $this->healthDot($page));
+    }
+
+    public function testCheckOlderThan48HoursMakesDotUnknown(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $this->setNow('2026-03-17 11:59');
+        self::assertSame('ok', $this->healthDot($this->client->request('GET', '/'))[0]);
+
+        $this->setNow('2026-03-17 12:01');
+        $page = $this->client->request('GET', '/stan-uslug');
+        self::assertSame('unknown', $this->healthDot($page)[0]);
+        self::assertStringContainsString('Ostatnie sprawdzenie jest starsze niż 48 godzin', $page->filter('main')->text());
+    }
+
+    public function testCheckNowButtonChecksAgainWithoutDiscordMessage(): void
+    {
+        $this->checkHealth();
+        DiscordWebhook::reset();
+        $this->backupRan('2026-03-15T11:30:00+0000', 'ok', 'zapisano app-20260315-113000.db');
+        $this->setNow('2026-03-15 12:40');
+
+        $this->client->request('GET', '/stan-uslug');
+        $this->client->submitForm('Sprawdź teraz');
+
+        self::assertResponseRedirects('/stan-uslug', 303);
+        $page = $this->client->followRedirect();
+        self::assertSame('ok', $this->healthDot($page)[0]);
+        self::assertSame('15.03.2026 12:40', $page->filter('[data-health-checked-at]')->attr('title'));
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testCheckNowRejectsInvalidCsrfToken(): void
+    {
+        $this->client->request('GET', '/stan-uslug');
+        $this->client->submitForm('Sprawdź teraz', ['_csrf_token' => 'zly']);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame([], $this->gitHubRequests());
+    }
+
+    public function testDashboardNamesFailingServicesAndLeadsToStatusPage(): void
+    {
+        $this->withoutGitHubToken();
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame('Nie działa: Zgłaszanie uwag (GitHub).', $this->healthNotice($page));
+        $page = $this->client->click($page->selectLink('Zobacz, co poprawić')->link());
+        self::assertSame('Stan usług', trim($page->filter('h1')->text()));
+    }
+
+    public function testDashboardSaysWhenServicesWereNotCheckedRecently(): void
+    {
+        $page = $this->client->request('GET', '/');
+
+        self::assertSame('Stan usług: nieznany (brak aktualnego sprawdzenia).', $this->healthNotice($page));
+        self::assertCount(1, $page->selectLink('Sprawdź stan usług'));
+    }
+
+    public function testDashboardHasNoNoticeWhenAllServicesWork(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->checkHealth();
+
+        $page = $this->client->request('GET', '/');
+
+        self::assertCount(0, $page->filter('[data-health-notice]'));
+    }
+
+    /**
+     * Komunikat o stanie usług na pulpicie, bez linku do szczegółów.
+     */
+    private function healthNotice(Crawler $page): string
+    {
+        $notice = $page->filter('main [data-health-notice] [data-health-notice-text]');
+        self::assertCount(1, $notice, 'Brak komunikatu o stanie usług na pulpicie.');
+
+        return trim($notice->text());
+    }
+
+    /**
+     * Kropka stanu usług w pasku bocznym: stan (data-health-dot) i nazwa dostępna (aria-label).
+     *
+     * @return array{string, string}
+     */
+    private function healthDot(Crawler $page): array
+    {
+        $dot = $page->filter('aside a[data-health-dot]');
+        self::assertCount(1, $dot, 'Brak kropki stanu usług w pasku bocznym.');
+
+        return [(string) $dot->attr('data-health-dot'), (string) $dot->attr('aria-label')];
+    }
+
+    /**
+     * Usługi na stronie stanu usług.
+     *
+     * @return list<array{string, string, string}> nazwa, stan słowem, opis
+     */
+    private function healthRows(Crawler $page): array
+    {
+        return $page->filter('[data-health-service]')->each(static fn (Crawler $row): array => [
+            trim($row->filter('[data-health-name]')->text()),
+            trim($row->filter('[data-health-state]')->text()),
+            trim($row->filter('[data-health-detail]')->text()),
+        ]);
+    }
+
+    /**
+     * @param array<string, string|bool> $options
+     *
+     * @return array{exitCode: int, output: string, errorOutput: string}
+     */
+    private function checkHealth(array $options = []): array
+    {
+        return $this->console(['command' => 'app:health:check'] + $options);
+    }
+
+    private function onlyDiscordMessage(): string
+    {
+        $messages = $this->discordMessages();
+        self::assertCount(1, $messages, 'Oczekiwano dokładnie jednej wiadomości na Discordzie.');
+
+        return $messages[0];
+    }
+
+    private function repositoryWithTokenExpiring(string $expiresAt): MockResponse
+    {
+        return new MockResponse('{"full_name": "trusek/Batchbook"}', [
+            'http_code' => 200,
+            'response_headers' => ['github-authentication-token-expiration' => $expiresAt],
+        ]);
+    }
+}

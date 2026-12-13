@@ -4,13 +4,22 @@
     pełna data jest w atrybutach datetime i title elementu <time>.
     Kropka typu jest ozdobna (aria-hidden), bo typ jest też napisany słowem (WCAG 1.4.1).
 
+    Na prawym brzegu wiersza z nazwą aplikacji kropka stanu usług (zielona: wszystkie działają, pomarańczowa: część nie działa,
+    czerwona: żadna, szara: brak aktualnego sprawdzenia); stan słowami jest w aria-label i title, a link prowadzi
+    do strony stanu usług ze szczegółami.
+
     Na dole przycisk „Zgłoś uwagę” z dialogiem (feedback/_dialog.html.twig), widoczny zawsze, także bez konfiguracji.
 
     Parametry: current (opcjonalnie: nastaw otwartej strony, oznaczony aria-current),
     feedback (opcjonalnie: stan dialogu po wysłaniu zgłoszenia, z FeedbackController).
 #}
 <aside class="sidebar">
-    <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
+    {% set health = service_health().level %}
+    <div class="brand-row">
+        <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
+        <a class="health-dot health-{{ health.value }}" href="{{ path('health') }}" data-health-dot="{{ health.value }}"
+           aria-label="Stan usług: {{ health.label }}" title="Stan usług: {{ health.label }}"></a>
+    </div>
     <a class="new-batch" href="{{ path('batch_new') }}">+ Nowy nastaw</a>
     <nav aria-label="Nastawy">
         <ul>

@@ -3,6 +3,20 @@
 {% block title %}Pulpit{% endblock %}
 
 {% block body %}
+    {# Komunikat o stanie usług, gdy coś nie działa albo stan jest nieznany; przy wszystkich działających go nie ma. #}
+    {% set health = service_health() %}
+    {% if health.needsNotice %}
+        <p class="health-notice health-{{ health.level.value }}" data-health-notice>
+            <span class="health-dot health-{{ health.level.value }}" aria-hidden="true"></span>
+            {% if health.knownFailing is not empty %}
+                <span data-health-notice-text>Nie działa: {{ health.knownFailing|map(s => s.service.label)|join(', ') }}.</span>
+                <a href="{{ path('health') }}">Zobacz, co poprawić</a>
+            {% else %}
+                <span data-health-notice-text>Stan usług: {{ health.level.label }}.</span>
+                <a href="{{ path('health') }}">Sprawdź stan usług</a>
+            {% endif %}
+        </p>
+    {% endif %}
     {% if not has_batches %}
         <div class="blank">
             <h1>Zacznij dziennik</h1>

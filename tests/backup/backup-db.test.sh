@@ -37,6 +37,9 @@ last_log() { tail -n 1 "$BATCHBOOK_BACKUP_LOG"; }
 dir_entries() { ls -A "$BATCHBOOK_BACKUP_DIR" | wc -l | tr -d ' '; }
 contains() { echo "$1" | grep -q "$2"; } # contains <tekst> <wzorzec>
 md5() { md5sum "$1" | cut -d ' ' -f 1; }
+# Plik stanu kopii w kontenerze aplikacji (czyta go strona „Stan usług”, #42).
+status_field() { docker exec $app sed -n "s/^$1=//p" /app/var/data/backup-status 2>/dev/null; }
+status_at_valid() { status_field at | grep -q '^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}T[0-9]\{2\}:[0-9]\{2\}:[0-9]\{2\}[+-][0-9]\{4\}$'; }
 
 run_backup() { # wynik w $status, $stdout, $stderr
     sh "$script" > "$work/out" 2> "$work/err"
@@ -74,6 +77,9 @@ check 'kończy się kodem różnym od 0' [ "$status" -ne 0 ]
 check 'mówi na stderr o brakującym znaczniku' contains "$stderr" batchbook-backup
 check 'nie tworzy żadnego pliku w katalogu kopii' [ -z "$(ls -A "$BATCHBOOK_BACKUP_DIR")" ]
 check 'dopisuje do logu linię z błędem' contains "$(last_log)" 'błąd'
+check 'plik stanu: result=error' [ "$(status_field result)" = error ]
+check 'plik stanu: powód z brakującym znacznikiem' contains "$(status_field message)" batchbook-backup
+check 'plik stanu: czas przebiegu RRRR-MM-DDTGG:MM:SS+ZZZZ' status_at_valid
 
 echo '# pierwsza kopia'
 touch "$BATCHBOOK_BACKUP_DIR/.batchbook-backup"
@@ -84,6 +90,8 @@ check 'zapisuje jedną kopię app-RRRRMMDD-GGMMSS.db' [ "$(backup_count)" = 1 ]
 check 'kopia przechodzi PRAGMA integrity_check' [ "$(query_copy "$BATCHBOOK_BACKUP_DIR/$first" 'PRAGMA integrity_check')" = ok ]
 check 'kopia zawiera dane z chwili kopii' [ "$(query_copy "$BATCHBOOK_BACKUP_DIR/$first" 'SELECT name FROM batch')" = 'Nastaw przed kopią' ]
 check 'log: zapisano' contains "$(last_log)" "zapisano $first"
+check 'plik stanu: result=ok' [ "$(status_field result)" = ok ]
+check 'plik stanu: zapisano' [ "$(status_field message)" = "zapisano $first" ]
 check 'nie zostawia plików tymczasowych' [ "$(dir_entries)" = 2 ]
 
 echo '# drugi przebieg bez zmian w bazie'
@@ -94,6 +102,7 @@ check 'kończy się kodem 0' [ "$status" -eq 0 ]
 check 'nie zapisuje drugiej kopii' [ "$(backup_count)" = 1 ]
 check 'dopisuje do logu dokładnie jedną linię' [ "$(log_lines)" = $((lines_before + 1)) ]
 check 'log: bez zmian' contains "$(last_log)" 'bez zmian'
+check 'plik stanu: bez zmian' [ "$(status_field message)" = "bez zmian (najnowsza kopia $first)" ]
 check 'nie zostawia plików tymczasowych' [ "$(dir_entries)" = 2 ]
 
 echo '# przebieg po dodaniu wpisu'
@@ -129,6 +138,8 @@ run_backup
 PATH=$real_path
 check 'kończy się kodem różnym od 0' [ "$status" -ne 0 ]
 check 'log: błąd docker cp' contains "$(last_log)" 'docker cp'
+check 'plik stanu: result=error' [ "$(status_field result)" = error ]
+check 'plik stanu: błąd docker cp' contains "$(status_field message)" 'docker cp'
 check 'nie zapisuje kopii' [ "$(backup_count)" = "$count_before" ]
 check 'nie zostawia plików tymczasowych w katalogu kopii' [ "$(dir_entries)" = 3 ]
 check 'nie zostawia plików tymczasowych w kontenerze' [ -z "$(docker exec $app ls /tmp | grep batchbook-backup)" ]
