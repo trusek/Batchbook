@@ -58,6 +58,7 @@ To samo polecenie uruchamia GitHub Actions dla każdego pull requesta i pushu do
 Reguły projektu sprawdzane automatycznie (każda ma test w `tests/Tools/`):
 
 - „Teraz” wyłącznie z `ClockInterface`: PHPStan zgłasza funkcje i konstruktory, które same czytają bieżący czas (`tools/PHPStan/NoImplicitNowRule.php`).
+- Bez `find()` na repozytoriach i menedżerze encji, bo omija filtr miękkiego usuwania; po id `findOneBy(['id' => …])` (`tools/PHPStan/NoFindRule.php`, [ADR 0002](docs/adr/0002-miekkie-usuwanie-przez-filtr-doctrine.md)).
 - Testy tylko przez HTTP: PHPStan zgłasza w `App\Tests` odwołania do repozytoriów, `EntityManagerInterface` i `Connection` (`tools/PHPStan/HttpOnlyTestsRule.php`).
 - Pliki: BOM na początku `*.php`, `*.twig`, `*.yaml` oraz w Twigu `date('Y-m-d\TH:i')` z pojedynczym backslashem, który Twig zjada; poprawnie `date('Y-m-d\\TH:i')` (`tools/SourceFiles/SourceFileChecker.php`).
 

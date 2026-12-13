@@ -31,3 +31,4 @@ parameters:
 rules:
     - App\Tools\PHPStan\NoImplicitNowRule
     - App\Tools\PHPStan\HttpOnlyTestsRule
+    - App\Tools\PHPStan\NoFindRule
