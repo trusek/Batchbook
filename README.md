@@ -82,6 +82,44 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 
 Skrypt buduje lokalnie obraz `prod` z bieżącego katalogu roboczego (także niezacommitowane zmiany), przesyła go przez SSH (alias `serwer` z `~/.ssh/config`) i uruchamia w `~/batchbook` na serwerze. Obraz `prod` zawiera kod i zależności, a przy starcie wykonuje migracje. Dane są na wolumenie `batchbook_db_data` i przetrwają kolejne wdrożenia. `APP_SECRET` jest tylko w `~/batchbook/.env` na serwerze: skrypt tworzy go przy pierwszym wdrożeniu i potem nie zmienia.
 
+Jeśli nowy obraz ma migracje do wykonania (`doctrine:migrations:up-to-date` na wolumenie produkcyjnym), skrypt przed podmianą kontenera robi kopię bazy ([Kopie zapasowe bazy](#kopie-zapasowe-bazy)). Gdy kopia się nie uda (np. pendrive niezamontowany), wdrożenie się przerywa, a stary kontener działa dalej. Bez nowych migracji i przy pierwszym wdrożeniu (brak działającego kontenera) kopii nie ma.
+
+## Kopie zapasowe bazy
+
+Kopie bazy leżą na pendrivie w serwerze: `/mnt/backup/batchbook/app-RRRRMMDD-GGMMSS.db` (czas hosta, UTC). Robi je `bin/backup-db.sh`, uruchamiany bez argumentów:
+
+- codziennie o 3:00 UTC z crona użytkownika `wojtek` (linijkę ze znacznikiem `# batchbook-backup` instaluje `bin/deploy.ps1`, skrypt leży w `~/batchbook/backup-db.sh`),
+- przez `bin/deploy.ps1` przed wdrożeniem z nowymi migracjami.
+
+Skrypt robi spójną kopię z działającego kontenera (`VACUUM INTO`, potem `docker cp`) i zapisuje ją tylko wtedy, gdy różni się od najnowszej kopii. Starych kopii nie kasuje. Pisze tylko do katalogu z plikiem-znacznikiem `.batchbook-backup` (montowanie pendrive'a: #41); bez znacznika kończy się błędem i niczego nie tworzy, żeby kopie nie trafiały na dysk systemowy. Kod wyjścia 0 = zapisano albo bez zmian, 1 = błąd.
+
+Każdy przebieg dopisuje jedną linię do `~/batchbook/backup.log`: `zapisano app-….db`, `bez zmian (najnowsza kopia app-….db)` albo `błąd: <powód>`.
+
+```sh
+ssh serwer "tail -n 20 batchbook/backup.log"
+ssh serwer "ls -l /mnt/backup/batchbook"
+```
+
+**Odtworzenie bazy z kopii** (na serwerze, `ssh serwer`):
+
+```sh
+cd ~/batchbook
+sh backup-db.sh                     # najpierw kopia obecnego stanu
+docker compose stop app
+docker compose run --rm --no-deps -v /mnt/backup/batchbook:/backup:ro app \
+  sh -c 'cp /backup/app-RRRRMMDD-GGMMSS.db var/data/app.db && rm -f var/data/app.db-journal var/data/app.db-wal var/data/app.db-shm'
+docker compose up -d
+```
+
+Przy starcie kontener wykona migracje, których kopia jeszcze nie ma.
+
+Test skryptu (lokalnie, z PowerShella, przy uruchomionym Docker Desktop) buduje obraz `prod`, uruchamia z niego tymczasowy kontener i robi kopie do katalogu wewnątrz kontenera `docker:cli`. Serwera nie dotyka:
+
+```sh
+docker build --target prod -t batchbook-backup-test .
+docker run --rm -v //var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/repo:ro" docker:cli sh /repo/tests/backup/backup-db.test.sh
+```
+
 ## Zgłaszanie uwag
 
 Przycisk „Zgłoś uwagę” na dole paska bocznego zakłada issue w [`trusek/Batchbook`](https://github.com/trusek/Batchbook/issues) z etykietą `needs-triage`, ze ścieżką strony, z której zgłoszono ([ADR 0001](docs/adr/0001-zgloszenia-przez-api-github.md)). Repozytorium jest publiczne: do issue trafia tylko tytuł, opis i ścieżka, bez danych nastawów.

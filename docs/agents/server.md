@@ -37,3 +37,23 @@ ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:remin
 ```
 
 `~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (pusty `DISCORD_WEBHOOK_URL`) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
+
+## Kopie zapasowe bazy (cron)
+
+Opis, odtwarzanie z kopii i test lokalny: [README: Kopie zapasowe bazy](../../README.md#kopie-zapasowe-bazy). Kopie są w `/mnt/backup/batchbook/` (pendrive, znacznik `.batchbook-backup`, #41), log w `~/batchbook/backup.log`, skrypt w `~/batchbook/backup-db.sh`. Linijkę crona ze znacznikiem `# batchbook-backup` i sam skrypt instaluje `bin/deploy.ps1`; ręcznie ich nie edytuj.
+
+```sh
+ssh serwer "crontab -l | grep batchbook-backup"
+ssh serwer "tail -n 20 batchbook/backup.log"
+ssh serwer "ls -l /mnt/backup/batchbook"
+ssh serwer "sh batchbook/backup-db.sh"   # ręczny przebieg: tylko czyta bazę
+```
+
+Ręczny przebieg jest bezpieczny dla danych (kopia to odczyt), ale zapisuje plik na pendrivie, gdy baza się zmieniła od ostatniej kopii. Sprawdzenie kopii bez `sqlite3` na serwerze, przez PHP w kontenerze:
+
+```sh
+docker cp /mnt/backup/batchbook/app-RRRRMMDD-GGMMSS.db batchbook-app-1:/tmp/check.db
+docker exec batchbook-app-1 php -r 'echo (new PDO("sqlite:/tmp/check.db"))->query("PRAGMA integrity_check")->fetchColumn(), "\n";'
+```
+
+Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `dziennik-nastawow:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii.
