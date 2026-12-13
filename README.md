@@ -82,18 +82,18 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 
 Skrypt buduje lokalnie obraz `prod` z bieżącego katalogu roboczego (także niezacommitowane zmiany), przesyła go przez SSH (alias `serwer` z `~/.ssh/config`) i uruchamia w `~/batchbook` na serwerze. Obraz `prod` zawiera kod i zależności, a przy starcie wykonuje migracje. Dane są na wolumenie `batchbook_db_data` i przetrwają kolejne wdrożenia. `APP_SECRET` jest tylko w `~/batchbook/.env` na serwerze: skrypt tworzy go przy pierwszym wdrożeniu i potem nie zmienia.
 
-Jeśli nowy obraz ma migracje do wykonania (`doctrine:migrations:up-to-date` na wolumenie produkcyjnym), skrypt przed podmianą kontenera robi kopię bazy ([Kopie zapasowe bazy](#kopie-zapasowe-bazy)). Gdy kopia się nie uda (np. pendrive niezamontowany), wdrożenie się przerywa, a stary kontener działa dalej. Bez nowych migracji i przy pierwszym wdrożeniu (brak działającego kontenera) kopii nie ma.
+Jeśli nowy obraz ma migracje do wykonania (`doctrine:migrations:up-to-date` na wolumenie produkcyjnym), skrypt przed podmianą kontenera robi kopię bazy ([Kopie zapasowe bazy](#kopie-zapasowe-bazy)). Gdy kopia się nie uda (np. pendrive niezamontowany), wdrożenie się przerywa, a stary kontener działa dalej. Bez nowych migracji i przy pierwszym wdrożeniu (brak wolumenu `batchbook_db_data`) kopii nie ma. Gdy wolumen jest, ale kontener aplikacji nie działa, skrypt przerywa wdrożenie przed załadowaniem obrazu: uruchom starą wersję (`cd ~/batchbook && docker compose up -d` na serwerze) i wdróż ponownie.
 
 ## Kopie zapasowe bazy
 
-Kopie bazy leżą na pendrivie w serwerze: `/mnt/backup/batchbook/app-RRRRMMDD-GGMMSS.db` (czas hosta, UTC). Robi je `bin/backup-db.sh`, uruchamiany bez argumentów:
+Kopie bazy leżą na pendrivie w serwerze: `/mnt/backup/batchbook/app-RRRRMMDD-GGMMSS.db` (czas serwera). Robi je `bin/backup-db.sh`, uruchamiany bez argumentów:
 
-- codziennie o 3:00 UTC z crona użytkownika `wojtek` (linijkę ze znacznikiem `# batchbook-backup` instaluje `bin/deploy.ps1`, skrypt leży w `~/batchbook/backup-db.sh`),
+- codziennie o 3:00 czasu serwera z crona użytkownika `wojtek` (linijkę ze znacznikiem `# batchbook-backup` instaluje `bin/deploy.ps1`, skrypt leży w `~/batchbook/backup-db.sh`),
 - przez `bin/deploy.ps1` przed wdrożeniem z nowymi migracjami.
 
 Skrypt robi spójną kopię z działającego kontenera (`VACUUM INTO`, potem `docker cp`) i zapisuje ją tylko wtedy, gdy różni się od najnowszej kopii. Starych kopii nie kasuje. Pisze tylko do katalogu z plikiem-znacznikiem `.batchbook-backup` (montowanie pendrive'a: #41); bez znacznika kończy się błędem i niczego nie tworzy, żeby kopie nie trafiały na dysk systemowy. Kod wyjścia 0 = zapisano albo bez zmian, 1 = błąd.
 
-Każdy przebieg dopisuje jedną linię do `~/batchbook/backup.log`: `zapisano app-….db`, `bez zmian (najnowsza kopia app-….db)` albo `błąd: <powód>`.
+Każdy przebieg dopisuje jedną linię do `~/batchbook/backup.log`: `zapisano app-….db`, `bez zmian (najnowsza kopia app-….db)` albo `błąd: <powód>`. Cron dopisuje tam też wyjście uruchomienia, więc widać błędy, których skrypt sam nie zapisze (np. brak skryptu). Przebiegi z crona i z wdrożenia nie nakładają się: drugi czeka na pierwszy (`flock`).
 
 ```sh
 ssh serwer "tail -n 20 batchbook/backup.log"
