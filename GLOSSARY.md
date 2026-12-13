@@ -20,6 +20,10 @@ _Unikaj_: krok (w MVP), notatka, log
 Wszystkie wpisy nastawu ułożone chronologicznie.
 _Unikaj_: historia, timeline
 
+**Przypomnienie** (kod: `Reminder`):
+Poranna wiadomość na Discordzie z listą wpisów przyszłych, do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Najwyżej jedna dziennie; gdy nie ma takich wpisów, nie powstaje. Przypomina o wpisach, niczego w nich nie zmienia.
+_Unikaj_: powiadomienie, alert, notyfikacja
+
 **Krok** (kod: `Step`):
 Zarezerwowane na etap planowania. Oznacza zaplanowaną czynność w nastawie ze statusem (zaplanowany, wykonany, pominięty). Wykonanie kroku tworzy wpis. W MVP nie występuje.
 _Unikaj_: zadanie, todo
