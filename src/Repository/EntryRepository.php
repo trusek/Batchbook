@@ -98,6 +98,26 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Wpisy nieusuniętych nastawów z czasem w przedziale [$from, $to), od najwcześniejszego
+     * (przy równym czasie wcześniej dodany wcześniej). Usunięte pomija SoftDeleteFilter.
+     *
+     * @return list<Entry> wpisy z załadowanym nastawem
+     */
+    public function findOccurringBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return $this->withBatch()
+            ->andWhere('e.occurredAt >= :from')
+            ->andWhere('e.occurredAt < :to')
+            ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
+            ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
+            ->orderBy('e.occurredAt', 'ASC')
+            ->addOrderBy('e.createdAt', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Wpisy z nastawem ładowanym w tym samym zapytaniu (usunięte pomija SoftDeleteFilter).
      */
     private function withBatch(): QueryBuilder

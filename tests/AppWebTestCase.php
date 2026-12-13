@@ -3,10 +3,13 @@
 namespace App\Tests;
 
 use App\Kernel;
+use App\Tests\Fake\DiscordWebhook;
 use App\Tests\Fake\GitHubApi;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -25,6 +28,9 @@ use Symfony\Component\DomCrawler\Crawler;
  * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego:
  *   reportFeedback() wysyła formularz z dialogu „Zgłoś uwagę”, feedbackDialog() zwraca ten dialog ze strony,
  *   gitHubRequests() zwraca wysłane żądania, withoutGitHubToken() symuluje brak konfiguracji.
+ * - Polecenia konsoli uruchamia console(). Przypomnienia trafiają do udawanego webhooka Discorda
+ *   (Fake\DiscordWebhook): discordRequests() zwraca wysłane żądania, withoutDiscordWebhook() i withoutAppUrl()
+ *   symulują brak konfiguracji.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -34,7 +40,8 @@ abstract class AppWebTestCase extends WebTestCase
 
     protected KernelBrowser $client;
 
-    private ?string $savedGitHubToken = null;
+    /** @var array<string, string> zmienne środowiskowe podmienione w teście => wartość sprzed podmiany */
+    private array $savedEnv = [];
 
     protected function setUp(): void
     {
@@ -43,12 +50,13 @@ abstract class AppWebTestCase extends WebTestCase
         $this->client = static::createClient();
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
+        DiscordWebhook::reset();
     }
 
     protected function tearDown(): void
     {
-        if (null !== $this->savedGitHubToken) {
-            $_ENV['GITHUB_TOKEN'] = $_SERVER['GITHUB_TOKEN'] = $this->savedGitHubToken;
+        foreach ($this->savedEnv as $name => $value) {
+            $_ENV[$name] = $_SERVER[$name] = $value;
         }
 
         parent::tearDown();
@@ -59,8 +67,65 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutGitHubToken(): void
     {
-        $this->savedGitHubToken ??= (string) ($_ENV['GITHUB_TOKEN'] ?? $_SERVER['GITHUB_TOKEN'] ?? '');
-        $_ENV['GITHUB_TOKEN'] = $_SERVER['GITHUB_TOKEN'] = '';
+        $this->withEmptyEnv('GITHUB_TOKEN');
+    }
+
+    /**
+     * Aplikacja widzi pusty DISCORD_WEBHOOK_URL (przypomnienia wyłączone). Działa od następnego polecenia.
+     */
+    protected function withoutDiscordWebhook(): void
+    {
+        $this->withEmptyEnv('DISCORD_WEBHOOK_URL');
+    }
+
+    /**
+     * Aplikacja widzi pusty APP_URL (przypomnienia bez linków). Działa od następnego polecenia.
+     */
+    protected function withoutAppUrl(): void
+    {
+        $this->withEmptyEnv('APP_URL');
+    }
+
+    private function withEmptyEnv(string $name): void
+    {
+        $this->savedEnv[$name] ??= (string) ($_ENV[$name] ?? $_SERVER[$name] ?? '');
+        $_ENV[$name] = $_SERVER[$name] = '';
+    }
+
+    /**
+     * Uruchamia polecenie konsoli na świeżym kontenerze (jak klient przed każdym żądaniem),
+     * więc widzi dane dodane przez HTTP i bieżące zmienne środowiskowe.
+     *
+     * @param array<string, string|bool> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
+     *
+     * @return array{exitCode: int, output: string, errorOutput: string}
+     */
+    protected function console(array $input): array
+    {
+        $kernel = $this->client->getKernel();
+        $kernel->shutdown();
+        $kernel->boot();
+
+        $application = new Application($kernel);
+        $application->setAutoExit(false);
+        $tester = new ApplicationTester($application);
+        $exitCode = $tester->run($input, ['capture_stderr_separately' => true]);
+
+        return [
+            'exitCode' => $exitCode,
+            'output' => $tester->getDisplay(),
+            'errorOutput' => $tester->getErrorOutput(),
+        ];
+    }
+
+    /**
+     * Żądania wysłane do webhooka Discorda w tym teście.
+     *
+     * @return list<array{method: string, url: string, options: array<string, mixed>}>
+     */
+    protected function discordRequests(): array
+    {
+        return DiscordWebhook::requests();
     }
 
     /**

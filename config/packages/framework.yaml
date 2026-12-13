@@ -20,13 +20,19 @@ framework:
                 # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
                 timeout: 10
                 max_duration: 10
+            # Webhook Discorda do przypomnień (App\Reminder\DiscordWebhook). Pełny URL webhooka podaje DiscordWebhook.
+            discord.client:
+                scope: 'https://(?:[a-z]+\.)?discord(?:app)?\.com/'
+                # Polecenie nie czeka dłużej niż ok. 10 s, gdy Discord nie odpowiada.
+                timeout: 10
+                max_duration: 10
 
 when@test:
     framework:
         test: true
-        # Testy nigdy nie wysyłają żądań do prawdziwego GitHuba.
+        # Testy nigdy nie wysyłają żądań do prawdziwych usług (GitHub, Discord): kieruje je ExternalHttp.
         http_client:
-            mock_response_factory: App\Tests\Fake\GitHubApi
+            mock_response_factory: App\Tests\Fake\ExternalHttp
         session:
             storage_factory_id: session.storage.factory.mock_file
         # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma
