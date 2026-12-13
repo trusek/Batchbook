@@ -84,8 +84,10 @@ h1 .icon-link { font-size: 1rem; }
 /* Treść nie rozjeżdża się na szerokim ekranie: akcje blisko tekstu. */
 .content > * { max-width: 60rem; }
 
+/* Pasek ma wysokość ekranu i sam się nie przewija: przewija się tylko lista nastawów (nav),
+   a nazwa, „+ Nowy nastaw” i „Zgłoś uwagę” są zawsze widoczne. */
 .sidebar {
-    position: sticky; top: 0; height: 100vh; overflow: auto; padding: 1rem .75rem;
+    position: sticky; top: 0; height: 100vh; overflow: hidden; padding: 1rem .75rem;
     background: color-mix(in srgb, var(--pico-muted-border-color) 35%, var(--pico-background-color));
     border-right: 1px solid var(--pico-muted-border-color);
 }
@@ -95,6 +97,9 @@ h1 .icon-link { font-size: 1rem; }
     border: 1px dashed var(--pico-muted-color); border-radius: var(--pico-border-radius);
 }
 .sidebar nav, .sidebar nav ul { display: block; }
+.sidebar > :not(nav) { flex: none; }
+/* Margines wewnętrzny, żeby obrys fokusu linków (3 px + 2 px odstępu) nie był ucinany przez przewijanie. */
+.sidebar nav { flex: 1; min-height: 0; overflow: hidden auto; padding: 5px; margin: -5px; }
 .sidebar ul { padding: 0; margin: 0; }
 .sidebar li { list-style: none; margin: 0; }
 .sidebar nav a {
