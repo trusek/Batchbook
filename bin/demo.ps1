@@ -1,5 +1,6 @@
-# Aplikacja z danymi demo (#14): osobny projekt Compose "batchbook-demo" z wlasnym,
-# wyrzucalnym wolumenem bazy, wiec baza dev (projekt "wino2"/nazwa katalogu) zostaje nietknieta.
+# Aplikacja z danymi demo (#14): osobny projekt Compose "<katalog>-demo" (np. wino2-demo) z wlasnym,
+# wyrzucalnym wolumenem bazy, wiec baza dev (projekt "<katalog>") zostaje nietknieta, a demo
+# kazdej kopii roboczej (np. worktree agenta) jest osobne.
 #
 # Uzycie (PowerShell, przy uruchomionym Docker Desktop):
 #   powershell -ExecutionPolicy Bypass -File bin\demo.ps1            # start na wolnym porcie + dane demo
@@ -19,8 +20,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$Project = 'batchbook-demo'
 $Root = Split-Path $PSScriptRoot -Parent
+$Project = (Split-Path $Root -Leaf).ToLower() + '-demo'
 
 # PowerShell 5.1 nie przerywa skryptu, gdy program zewnetrzny zwroci blad.
 function Invoke-Native {

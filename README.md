@@ -36,7 +36,7 @@ docker compose run --rm app php bin/console make:migration
 
 ## Dane demo
 
-Aplikacja z danymi demo na wolnym porcie, w osobnym projekcie Compose `batchbook-demo` z wyrzucalnym wolumenem (baza dev zostaje nietknięta). Uruchamiaj z PowerShella:
+Aplikacja z danymi demo na wolnym porcie, w osobnym projekcie Compose `<katalog>-demo` (np. `wino2-demo`, osobny dla każdej kopii roboczej) z wyrzucalnym wolumenem (baza dev zostaje nietknięta). Uruchamiaj z PowerShella:
 
 ```sh
 powershell -ExecutionPolicy Bypass -File bin\demo.ps1            # start, na końcu wypisuje adres
