@@ -18,13 +18,13 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 final class Reminder
 {
     /** Wyprzedzenia w dniach kalendarzowych => nagłówek grupy, w kolejności w wiadomości. */
-    public const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
+    private const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
 
     /** Limit znaków wiadomości Discorda. */
-    public const MAX_LENGTH = 2000;
+    private const MAX_LENGTH = 2000;
 
     /** Najdłuższa notatka w pozycji, razem z wielokropkiem. */
-    public const MAX_NOTE_LENGTH = 200;
+    private const MAX_NOTE_LENGTH = 200;
 
     private const WEEKDAYS = [1 => 'pn', 2 => 'wt', 3 => 'śr', 4 => 'cz', 5 => 'pt', 6 => 'sb', 7 => 'nd'];
 
