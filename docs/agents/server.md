@@ -17,7 +17,7 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log;
 
 ## Podgląd instancji
 
-Projekt Compose to `batchbook` w `~/batchbook`, kontener `batchbook-app-1`, dane na wolumenie `batchbook_db_data`.
+Projekt Compose to `batchbook` w `~/batchbook`, kontener `batchbook-app-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`.
 
 ```sh
 ssh serwer "cd batchbook && docker compose ps && docker compose logs --tail 50"
@@ -36,7 +36,7 @@ ssh serwer "tail -n 50 batchbook/reminders.log"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
 ```
 
-`~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (pusty `DISCORD_WEBHOOK_URL`) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
+`~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (pusty `DISCORD_WEBHOOK_URL`) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. To samo, w formacie dla programów, jest w [logu aplikacji](#logi) (kanał `discord`). Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
 
 ## Kopie zapasowe bazy (cron)
 
@@ -52,12 +52,26 @@ Jak działają, odtwarzanie i polecenia podglądu: [README: Kopie zapasowe bazy]
 
 - Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `dziennik-nastawow:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii.
 
+## Logi
+
+Co jest w logu i w jakim formacie: [README: Logi](../../README.md#logi). Pliki `prod-RRRR-MM-DD.log` leżą w kontenerze w `/app/var/log`, na wolumenie `batchbook_log_data` (osobnym od bazy, przetrwa wdrożenie). Rotują się codziennie, Monolog sam usuwa pliki starsze niż 30 ostatnich. Na serwerze nie ma `jq`, więc filtruj `grep` po polach JSON:
+
+```sh
+ssh serwer "docker exec batchbook-app-1 ls -l var/log"
+ssh serwer "docker exec batchbook-app-1 sh -c 'tail -n 50 \$(ls var/log/prod-*.log | tail -n 1)'"
+ssh serwer "docker exec batchbook-app-1 sh -c 'cat var/log/prod-*.log' | grep -E 'level_name.:.(ERROR|CRITICAL|WARNING)'"
+ssh serwer "docker exec batchbook-app-1 sh -c 'cat var/log/prod-*.log' | grep 'channel.:.discord'"
+```
+
+Wzorce `grep` mają `.` w miejscu cudzysłowów JSON, żeby nie walczyć z cytowaniem w `ssh`. Daty w nazwach plików i w polu `datetime` są w czasie polskim (`Europe/Warsaw`, `docker/php.ini`). `reminders.log` i `health.log` w `~/batchbook` to tylko wyjście poleceń z crona; źródłem dla programów jest log Monologa.
+
 ## Stan usług (cron)
 
 Jak działa: [README: Stan usług](../../README.md#stan-usług). Linijkę crona ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`; ręcznie jej nie edytuj.
 
 ```sh
 ssh serwer "tail -n 20 batchbook/health.log"
+ssh serwer "docker exec batchbook-app-1 sh -c 'cat var/log/prod-*.log' | grep 'channel.:.health'"
 ssh serwer "docker exec batchbook-app-1 cat var/data/backup-status"
 ssh serwer "docker exec batchbook-app-1 cat var/data/service-status.json"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:health:check --dry-run"

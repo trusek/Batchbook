@@ -2,12 +2,15 @@
 
 namespace App\Discord;
 
-enum DeliveryOutcome
+/**
+ * Wartość trafia do kontekstu wpisu w logu.
+ */
+enum DeliveryOutcome: string
 {
-    case Sent;
-    case DryRun;
+    case Sent = 'sent';
+    case DryRun = 'dry_run';
     /** Pusty DISCORD_WEBHOOK_URL: wysyłka wyłączona. */
-    case Disabled;
-    case NothingToSend;
-    case Failed;
+    case Disabled = 'disabled';
+    case NothingToSend = 'nothing_to_send';
+    case Failed = 'failed';
 }

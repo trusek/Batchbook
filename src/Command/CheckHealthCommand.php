@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Discord\DeliveryOutcome;
 use App\Discord\DiscordChannel;
+use App\Discord\MessageKind;
 use App\Health\ServiceHealth;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -43,7 +44,7 @@ final class CheckHealthCommand extends Command
         $day = $now->format('Y-m-d');
 
         $summary = $this->health->check($now);
-        $delivery = $this->discord->deliver($summary->message($this->discord->link('health')), (bool) $input->getOption('dry-run'));
+        $delivery = $this->discord->deliver(MessageKind::ServiceStatus, $summary->message($this->discord->link('health')), (bool) $input->getOption('dry-run'));
         $failing = $summary->failingLabels();
 
         match ($delivery->outcome) {

@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Discord\DeliveryOutcome;
 use App\Discord\DiscordChannel;
+use App\Discord\MessageKind;
 use App\Kernel;
 use App\Reminder\Reminder;
 use Psr\Clock\ClockInterface;
@@ -52,7 +53,7 @@ final class SendRemindersCommand extends Command
         }
         $day = $today->format('Y-m-d');
 
-        $delivery = $this->discord->deliver($this->reminder->compose($today), (bool) $input->getOption('dry-run'));
+        $delivery = $this->discord->deliver(MessageKind::Reminder, $this->reminder->compose($today), (bool) $input->getOption('dry-run'));
 
         match ($delivery->outcome) {
             DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: brak wpisów do przypomnienia.', $day)),

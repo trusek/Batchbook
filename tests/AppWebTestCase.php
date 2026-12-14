@@ -24,6 +24,7 @@ use Symfony\Component\DomCrawler\Crawler;
  * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego.
  * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook).
  * - Bez backupRan() pliku stanu kopii nie ma, jak przed pierwszą kopią.
+ * - Log Monologa trafia do var/log/test.log, nie do logu dev ani prod; logEntries() czyta wpisy z bieżącego testu.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -164,11 +165,41 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Pliki stanu kopii i stanu usług leżą poza bazą, więc nie cofa ich transakcja testu.
+     * @return list<array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
+     */
+    protected function logEntries(): array
+    {
+        if (!is_file($this->logFile())) {
+            return [];
+        }
+
+        $entries = [];
+        foreach (file($this->logFile(), \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            $entry = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($entry, 'Każda linia logu to obiekt JSON.');
+            foreach (['message', 'level_name', 'channel', 'datetime'] as $field) {
+                self::assertIsString($entry[$field] ?? null, sprintf('Wpis logu bez pola „%s”: %s', $field, $line));
+            }
+            self::assertIsInt($entry['level'] ?? null);
+            self::assertIsArray($entry['context'] ?? null);
+            /** @var array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string} $entry */
+            $entries[] = $entry;
+        }
+
+        return $entries;
+    }
+
+    protected function logContents(): string
+    {
+        return is_file($this->logFile()) ? (string) file_get_contents($this->logFile()) : '';
+    }
+
+    /**
+     * Pliki stanu kopii, stanu usług i log leżą poza bazą, więc nie cofa ich transakcja testu.
      */
     private function removeStatusFiles(): void
     {
-        foreach ([$this->backupStatusFile(), $this->serviceStatusFile()] as $file) {
+        foreach ([$this->backupStatusFile(), $this->serviceStatusFile(), $this->logFile()] as $file) {
             if (is_file($file)) {
                 unlink($file);
             }
@@ -183,6 +214,14 @@ abstract class AppWebTestCase extends WebTestCase
     private function serviceStatusFile(): string
     {
         return static::getContainer()->getParameter('app.service_status_file');
+    }
+
+    /**
+     * Ścieżka z config/packages/monolog.yaml (when@test).
+     */
+    private function logFile(): string
+    {
+        return static::getContainer()->getParameter('kernel.logs_dir').'/test.log';
     }
 
     /**

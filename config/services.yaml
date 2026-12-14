@@ -35,3 +35,5 @@ when@test:
     services:
         # Udawane usługi zewnętrzne (framework.http_client.mock_response_factory).
         App\Tests\Fake\ExternalHttp: ~
+        App\Tests\Fake\FailingController:
+            tags: [controller.service_arguments]
