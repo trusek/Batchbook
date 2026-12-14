@@ -14,7 +14,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class EntryRepository extends ServiceEntityRepository
 {
-    private const string FUTURE = 'e.occurredAt > :now';
+    private const string FUTURE_CONDITION = 'e.occurredAt > :now';
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -96,19 +96,19 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Ten sam warunek co Entry::isFutureAt(): wpis o czasie równym „teraz” nie jest przyszły.
+     * Ten sam warunek co Entry::isFutureAt().
      */
     private function whereFuture(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
     {
         return $query
-            ->andWhere(self::FUTURE)
+            ->andWhere(self::FUTURE_CONDITION)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
     }
 
     private function wherePast(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
     {
         return $query
-            ->andWhere('NOT ('.self::FUTURE.')')
+            ->andWhere('NOT ('.self::FUTURE_CONDITION.')')
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
     }
 
