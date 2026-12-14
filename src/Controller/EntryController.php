@@ -23,10 +23,6 @@ final class EntryController extends AbstractController
     ) {
     }
 
-    /**
-     * Szybki wpis ze strony nastawu. Sukces: 303 na stronę nastawu;
-     * błąd walidacji: strona nastawu z błędami przy polach (422).
-     */
     #[Route('/nastawy/{batchId}/wpisy', name: 'entry_new', requirements: ['batchId' => '\d+'], methods: ['POST'])]
     public function new(int $batchId, Request $request): Response
     {
@@ -50,7 +46,6 @@ final class EntryController extends AbstractController
      * zamieniony na formularz: Turbo wycina z niej ramkę wpisu ("entry-<id>"), a bez JS
      * działa jak zwykła strona. Formularz wysyła się do ramki "journal", więc po zapisie
      * (303 na stronę nastawu) odświeża się cały dziennik i wpis trafia na właściwe miejsce.
-     * Błąd walidacji: ta sama strona z błędami przy polach (422).
      */
     #[Route('/wpisy/{id}/edycja', name: 'entry_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
@@ -73,9 +68,6 @@ final class EntryController extends AbstractController
         return $this->render(BatchPage::TEMPLATE, $this->page->parameters($batch, editForm: $form));
     }
 
-    /**
-     * Miękkie usunięcie wpisu. Formularz z templates/_delete_form.html.twig (potwierdzenie + token CSRF).
-     */
     #[Route('/wpisy/{id}/usun', name: 'entry_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
     {

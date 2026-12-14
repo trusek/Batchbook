@@ -14,8 +14,7 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Stan usług (GLOSSARY): sprawdza usługi, zapisuje wynik (kropka w pasku bocznym) i wysyła wiadomość na Discorda,
- * gdy któraś nie działa. Uruchamia je raz dziennie cron na serwerze (README: „Stan usług”), z wyjściem
+ * Stan usług (GLOSSARY). Uruchamia je raz dziennie cron na serwerze (README: „Stan usług”), z wyjściem
  * dopisywanym do ~/batchbook/health.log, dlatego każdy komunikat zaczyna się od dnia.
  */
 #[AsCommand(

@@ -272,9 +272,6 @@ final class ReminderTest extends AppWebTestCase
         return $this->console(['command' => 'app:reminders:send', '--date' => self::TODAY] + $options);
     }
 
-    /**
-     * Treść jedynej wiadomości wysłanej na Discorda.
-     */
     private function sentMessage(): string
     {
         $requests = $this->discordRequests();

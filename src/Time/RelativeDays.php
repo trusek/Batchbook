@@ -15,9 +15,6 @@ final class RelativeDays
     {
     }
 
-    /**
-     * Liczba dni kalendarzowych od dziś do dnia $date: dodatnia w przyszłości, ujemna w przeszłości.
-     */
     public function daysFromToday(\DateTimeInterface $date): int
     {
         return self::daysBetween($this->clock->now(), $date);
@@ -37,9 +34,6 @@ final class RelativeDays
         return (int) $fromDay->diff($toDay)->format('%r%a');
     }
 
-    /**
-     * „dziś”, „wczoraj”, „jutro”, „3 dni temu”, „za 3 dni”.
-     */
     public function describe(\DateTimeInterface $date): string
     {
         $days = $this->daysFromToday($date);

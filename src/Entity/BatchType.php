@@ -3,7 +3,7 @@
 namespace App\Entity;
 
 /**
- * Typ nastawu. Nowy typ = nowy przypadek z etykietą; nic więcej nie trzeba zmieniać.
+ * Nowy typ = nowy przypadek z etykietą; nic więcej nie trzeba zmieniać.
  */
 enum BatchType: string
 {

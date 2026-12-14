@@ -18,7 +18,7 @@ final class ServiceStatusFile
     }
 
     /**
-     * Zapisuje wyniki w miejsce poprzednich (przez plik tymczasowy, żeby czytający nie trafił na połowę pliku).
+     * Przez plik tymczasowy, żeby czytający nie trafił na połowę pliku.
      *
      * @param list<ServiceStatus> $statuses
      */
@@ -40,8 +40,7 @@ final class ServiceStatusFile
     }
 
     /**
-     * Zapisane wyniki w kolejności Service::cases(); usługi niesprawdzone (albo z nieczytelnym wpisem) są pominięte,
-     * a brak lub uszkodzenie pliku znaczy „jeszcze nie sprawdzano”.
+     * Brak lub uszkodzenie pliku znaczy „jeszcze nie sprawdzano”.
      *
      * @return list<ServiceStatus>
      */

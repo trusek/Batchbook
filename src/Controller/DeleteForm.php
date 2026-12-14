@@ -8,7 +8,7 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
- * Formularz usuwania (templates/_delete_form.html.twig): POST z tokenem CSRF.
+ * Formularz usuwania (templates/_delete_form.html.twig).
  * Jedno miejsce na id tokenu i nazwę pola; id jest też na liście bezstanowych tokenów
  * w config/packages/csrf.yaml.
  */
@@ -22,9 +22,6 @@ final class DeleteForm
     ) {
     }
 
-    /**
-     * @throws AccessDeniedHttpException gdy token jest nieprawidłowy (403)
-     */
     public function denyUnlessValid(Request $request): void
     {
         $token = new CsrfToken(self::TOKEN_ID, $request->getPayload()->getString(self::TOKEN_FIELD));

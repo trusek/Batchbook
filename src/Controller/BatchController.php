@@ -38,11 +38,6 @@ final class BatchController extends AbstractController
         ]);
     }
 
-    /**
-     * Strona nastawu: dane nastawu, formularz szybkiego wpisu (czas domyślnie „teraz”) i dziennik.
-     * Formularz wysyła się do EntryController::new.
-     * Nieistniejący lub usunięty nastaw: strona „Nie ma takiego nastawu” ze statusem 404.
-     */
     #[Route('/nastawy/{id}', name: 'batch_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id, BatchPage $page): Response
     {
@@ -74,9 +69,6 @@ final class BatchController extends AbstractController
         ]);
     }
 
-    /**
-     * Miękkie usunięcie nastawu. Formularz z templates/_delete_form.html.twig (potwierdzenie + token CSRF).
-     */
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
     {

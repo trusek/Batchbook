@@ -23,7 +23,6 @@ body {
 [data-theme=dark] body { --pico-form-element-border-color: #6f7a8e; --type-wine: #f19ab4; --type-beer: #e9b949; }
 
 /* ---------- Pomocnicze ---------- */
-/* Tekst tylko dla czytników ekranu. */
 .sr-only {
     position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -113,7 +112,6 @@ h1 .icon-link { font-size: 1rem; }
 .sidebar nav a[aria-current] .plan-text { color: inherit; }
 .sidebar nav small { display: block; color: var(--pico-muted-color); font-size: .75rem; }
 
-/* „Zgłoś uwagę” na dole paska bocznego. */
 .sidebar { display: flex; flex-direction: column; }
 .sidebar-footer { margin-top: auto; padding-top: 1rem; }
 .sidebar-footer > button { width: 100%; margin: 0; padding: .35rem .6rem; font-size: .85rem; }
@@ -145,7 +143,6 @@ h1 .icon-link { font-size: 1rem; }
 .batch-meta { color: var(--pico-muted-color); font-size: .9rem; }
 .batch-description { font-size: .9rem; margin-bottom: 1rem; }
 
-/* Dziennik jako arkusz. */
 .log { border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); font-size: .92rem; }
 .log turbo-frame { display: block; }
 .log-row {
@@ -159,14 +156,12 @@ h1 .icon-link { font-size: 1rem; }
 .log-empty { padding: .75rem; margin: 0; }
 .when { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 
-/* Pierwszy wiersz: szybki wpis (data | notatka + Dodaj). */
 .log-new { background: color-mix(in srgb, var(--pico-primary) 6%, transparent); }
 .log-new input, .log-new textarea, .log-new button { margin: 0; padding: .3rem .5rem; font-size: .9rem; height: auto; }
 .log-new textarea { resize: vertical; }
 .new-note { display: flex; gap: .5rem; align-items: flex-start; }
 .new-note button { width: auto; flex: none; }
 
-/* Edycja wpisu w miejscu. */
 .log-edit { display: block; background: color-mix(in srgb, var(--pico-primary) 6%, transparent); }
 .log-edit form { margin: 0; }
 .edit-grid { display: grid; grid-template-columns: 12.5rem 1fr; gap: .75rem; }
@@ -178,7 +173,7 @@ h1 .icon-link { font-size: 1rem; }
 .log-new ul, .log-edit ul { margin: .25rem 0 0; padding: 0; list-style: none; color: var(--pico-del-color); font-size: .85rem; }
 .log-new li, .log-edit li { list-style: none; }
 
-/* ---------- Formularz nastawu: zwarty, nazwa i typ w jednym rzędzie ---------- */
+/* ---------- Formularz nastawu ---------- */
 .batch-form { max-width: 38rem; }
 .batch-form h1 { font-size: 1.5rem; }
 .form-row { display: grid; gap: 1rem; }
@@ -187,7 +182,7 @@ h1 .icon-link { font-size: 1rem; }
 .form-actions { display: flex; gap: 1rem; align-items: center; }
 .form-actions button { width: auto; margin: 0; }
 
-/* ---------- Wąskie ekrany: pasek boczny nad treścią, wiersze dziennika w jednej kolumnie ---------- */
+/* ---------- Wąskie ekrany ---------- */
 @media (max-width: 800px) {
     .shell { grid-template-columns: 1fr; }
     .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--pico-muted-border-color); }

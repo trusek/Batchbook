@@ -3,7 +3,7 @@
 namespace App\Health;
 
 /**
- * Wynik sprawdzenia jednej usługi: działa albo nie, z opisem dla właściciela (co jest, co poprawić).
+ * Opis jest dla właściciela: co jest i co poprawić.
  */
 final readonly class CheckResult
 {

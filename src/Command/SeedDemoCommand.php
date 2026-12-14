@@ -16,12 +16,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\When;
 
 /**
- * Dane demo do oglądania aplikacji (README: „Dane demo”). Tylko dev i test: w prod polecenia nie ma.
+ * Dane demo do oglądania aplikacji (README: „Dane demo”).
  *
  * Wszystkie daty liczone są względem zegara, więc pulpit zawsze ma plany i aktywność.
- * Zestaw: 30 widocznych nastawów, w tym jeden z ponad 50 wpisami, przypadki brzegowe
- * (bez daty rozpoczęcia, bez wpisów, same plany, wpis z chwili wgrania i plan za godzinę, długie i nietypowe teksty,
- * plany jutro i za 3 dni dla przypomnień) oraz usunięty nastaw i usunięte wpisy, których nie powinno być widać.
  */
 #[When(env: 'dev')]
 #[When(env: 'test')]
@@ -185,9 +182,6 @@ final class SeedDemoCommand extends Command
         $deleted->markDeleted($this->now);
     }
 
-    /**
-     * Nastaw z długim dziennikiem: regularne pomiary Blg przez cztery miesiące, kamienie milowe i plany.
-     */
     private function seedLongJournal(): void
     {
         $entries = [

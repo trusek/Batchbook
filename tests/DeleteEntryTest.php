@@ -133,9 +133,6 @@ final class DeleteEntryTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    /**
-     * Formularz „Usuń wpis” z edycji wpisu o podanej notatce (na aktualnie otwartej stronie nastawu).
-     */
     private function entryDeleteForm(string $note): Form
     {
         return $this->openEntryEdit($note)->selectButton('Usuń wpis')->form();

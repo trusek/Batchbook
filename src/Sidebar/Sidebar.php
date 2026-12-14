@@ -8,9 +8,7 @@ use App\Repository\EntryRepository;
 use Psr\Clock\ClockInterface;
 
 /**
- * Dane paska bocznego (lista nastawów na każdej stronie): nieusunięte nastawy w kolejności listy
- * nastawów, każdy z datą ostatniego wpisu i najbliższym planem. Trzy zapytania niezależnie od liczby
- * nastawów (daty liczone zbiorczo, bez N+1).
+ * Dane paska bocznego. Trzy zapytania niezależnie od liczby nastawów (daty liczone zbiorczo, bez N+1).
  */
 final class Sidebar
 {

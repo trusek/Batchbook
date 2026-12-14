@@ -10,9 +10,9 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * Formularz wpisu: pola occurredAt i note. Używany jako szybki wpis na stronie nastawu
+ * Używany jako szybki wpis na stronie nastawu
  * (nazwa domyślna: entry[...]) i jako edycja wpisu w miejscu (nazwa entry_edit[...]).
- * Opcja focus_note (domyślnie true) daje autofocus w notatce; na stronie ma go tylko jeden formularz.
+ * Opcja focus_note daje autofocus w notatce; na stronie ma go tylko jeden formularz.
  *
  * @extends AbstractType<Entry>
  */

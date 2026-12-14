@@ -12,9 +12,7 @@ use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Strona nastawu (batch/show.html.twig): nastaw, formularz szybkiego wpisu i dziennik,
- * opcjonalnie z jednym wpisem zamienionym na formularz edycji.
- * Wspólna dla wyświetlenia nastawu, błędu szybkiego wpisu i edycji wpisu.
+ * Strona nastawu wspólna dla wyświetlenia nastawu, błędu szybkiego wpisu i edycji wpisu.
  */
 final class BatchPage
 {
@@ -29,10 +27,6 @@ final class BatchPage
     }
 
     /**
-     * Formularz szybkiego wpisu (entry[...]) z czasem ustawionym na „teraz”.
-     *
-     * @param bool $focusNote autofocus w notatce; wyłączony, gdy na stronie jest formularz edycji
-     *
      * @return FormInterface<Entry>
      */
     public function newEntryForm(Batch $batch, bool $focusNote = true): FormInterface
@@ -47,9 +41,7 @@ final class BatchPage
     }
 
     /**
-     * Parametry szablonu strony nastawu.
-     *
-     * @param FormInterface<Entry>|null $entryForm formularz szybkiego wpisu (domyślnie nowy, pusty)
+     * @param FormInterface<Entry>|null $entryForm
      * @param FormInterface<Entry>|null $editForm  formularz edycji wpisu, wyświetlany w miejscu tego wpisu
      *
      * @return array<string, mixed>

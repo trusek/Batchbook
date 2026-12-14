@@ -3,15 +3,13 @@
 namespace App\Health;
 
 /**
- * Usługa wokół aplikacji, której stan sprawdza ServiceHealth (GLOSSARY: „Stan usług”), w kolejności wyświetlania.
+ * Usługa wokół aplikacji (GLOSSARY: „Stan usług”), w kolejności wyświetlania.
  */
 enum Service: string
 {
     /** Kopie zapasowe bazy na pendrivie (bin/backup-db.sh z crona). */
     case Backups = 'backups';
-    /** Zgłaszanie uwag przez API GitHuba (ADR 0001). */
     case Feedback = 'feedback';
-    /** Webhook Discorda: przypomnienia i wiadomości o stanie usług. */
     case Discord = 'discord';
 
     public function label(): string

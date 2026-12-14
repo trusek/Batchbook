@@ -1,15 +1,15 @@
-Uruchamianie, testy i pułapki Dockera na Windows: `docs/agents/dev-environment.md`.
-Serwer domowy (wdrożenie, logi, baza produkcyjna, sudo): `docs/agents/server.md`.
+Running, tests and Docker-on-Windows pitfalls: `docs/agents/dev-environment.md`.
+Home server (deployment, logs, production database, sudo): `docs/agents/server.md`.
 
-## Komentarze w kodzie
+## Code comments
 
-DRY dla wiedzy: komentarz, który opowiada to, co mówi kod (co robi metoda, jakie dane składa, dokąd wysyła formularz), jest duplikatem i rozjedzie się z kodem. Komentarz odpowiada na *dlaczego*: reguła biznesowa, powód decyzji, wymóg z zewnątrz (Turbo, cron, Discord, prawo). Gdy linijka prosi o objaśnienie *co* robi, popraw nazwę albo wydziel metodę. Docblock `@param`/`@return`/`@var` zostaje tylko dla typów, których nie wyrazi sygnatura PHP (`list<…>`, `array{…}`).
+DRY for knowledge: a comment that narrates what the code already says (what a method does, what data it assembles, where a form posts) is a duplicate and will drift from the code. A comment answers *why*: a business rule, the reason behind a decision, an external constraint (Turbo, cron, Discord, law). When a line seems to need a *what* comment, rename or extract a method instead. Keep `@param`/`@return`/`@var` docblocks only for types a PHP signature cannot express (`list<…>`, `array{…}`).
 
 ## Agent skills
 
 ### Issue tracker
 
-Przed pobraniem ticketu, utworzeniem gałęzi albo PR przeczytaj `docs/agents/issue-tracker.md` (GitHub Issues w `trusek/Batchbook`, przez `gh`).
+Before picking up a ticket, creating a branch or opening a PR, read `docs/agents/issue-tracker.md` (GitHub Issues in `trusek/Batchbook`, via `gh`).
 
 ### Triage labels
 

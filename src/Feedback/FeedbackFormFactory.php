@@ -8,10 +8,6 @@ use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-/**
- * Tworzy pusty formularz „Zgłoś uwagę” (FeedbackFormType) wysyłany do FeedbackController,
- * z ukrytym polem ścieżki strony, z której się zgłasza.
- */
 final class FeedbackFormFactory
 {
     public function __construct(
@@ -22,8 +18,6 @@ final class FeedbackFormFactory
     }
 
     /**
-     * @param string|null $path ścieżka strony zgłoszenia; domyślnie ścieżka bieżącego żądania
-     *
      * @return FormInterface<array{title: ?string, description: ?string, path: ?string}>
      */
     public function create(?string $path = null): FormInterface

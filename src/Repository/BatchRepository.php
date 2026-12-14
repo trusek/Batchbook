@@ -16,9 +16,6 @@ class BatchRepository extends ServiceEntityRepository
         parent::__construct($registry, Batch::class);
     }
 
-    /**
-     * Zapisuje nastaw: nowy (dodanie) lub zmieniony (edycja, miękkie usunięcie).
-     */
     public function save(Batch $batch): void
     {
         $this->getEntityManager()->persist($batch);

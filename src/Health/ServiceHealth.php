@@ -6,8 +6,7 @@ use App\Discord\DiscordChannel;
 use App\Feedback\Feedback;
 
 /**
- * Stan usług (GLOSSARY): sprawdza usługi wokół aplikacji (Service) i zapisuje ostatni wynik każdej.
- * Reguły należą do usług (ServiceCheck); tu jest tylko przypisanie usługi do jej sprawdzenia.
+ * Stan usług (GLOSSARY).
  * Sprawdzenie uruchamia codziennie cron (app:health:check) albo przycisk „Sprawdź teraz” na stronie stanu usług;
  * pasek boczny i strona tylko czytają zapisany wynik (summary()), bez żądań do GitHuba i Discorda.
  */
@@ -21,9 +20,6 @@ final class ServiceHealth
     ) {
     }
 
-    /**
-     * Sprawdza wszystkie usługi, zapisuje wyniki i zwraca je jako podsumowanie.
-     */
     public function check(\DateTimeImmutable $now): HealthSummary
     {
         $statuses = array_map(
@@ -35,9 +31,6 @@ final class ServiceHealth
         return new HealthSummary($statuses, $now);
     }
 
-    /**
-     * Ostatnio zapisany stan usług.
-     */
     public function summary(\DateTimeImmutable $now): HealthSummary
     {
         return new HealthSummary($this->statusFile->load(), $now);

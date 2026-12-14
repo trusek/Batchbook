@@ -19,9 +19,6 @@ class EntryRepository extends ServiceEntityRepository
         parent::__construct($registry, Entry::class);
     }
 
-    /**
-     * Zapisuje wpis: nowy (szybki wpis) lub zmieniony (edycja, miękkie usunięcie).
-     */
     public function save(Entry $entry): void
     {
         $this->getEntityManager()->persist($entry);
@@ -38,10 +35,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Data ostatniego wpisu każdego nieusuniętego nastawu: najpóźniejszy czas nieusuniętego wpisu,
-     * który nie jest późniejszy niż $now (wpisy przyszłe się nie liczą).
-     * Nastawy bez takiego wpisu nie występują w wyniku.
-     *
      * @return array<int, \DateTimeImmutable> id nastawu => data ostatniego wpisu
      */
     public function findLastEntryDates(\DateTimeImmutable $now): array
@@ -50,9 +43,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Najbliższy plan każdego nieusuniętego nastawu: najwcześniejszy czas nieusuniętego wpisu przyszłego
-     * (późniejszego niż $now). Nastawy bez planów nie występują w wyniku.
-     *
      * @return array<int, \DateTimeImmutable> id nastawu => czas najbliższego planu
      */
     public function findNextPlanDates(\DateTimeImmutable $now): array
@@ -61,8 +51,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Najbliższe plany ze wszystkich nieusuniętych nastawów: wpisy przyszłe od najwcześniejszego.
-     *
      * @return list<Entry> wpisy z załadowanym nastawem
      */
     public function findUpcoming(\DateTimeImmutable $now, int $limit): array
@@ -79,9 +67,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Ostatnia aktywność ze wszystkich nieusuniętych nastawów: wpisy nie późniejsze niż $now,
-     * od najpóźniejszego (przy równym czasie wyżej dodany później, jak w dzienniku).
-     *
      * @return list<Entry> wpisy z załadowanym nastawem
      */
     public function findRecent(\DateTimeImmutable $now, int $limit): array
@@ -98,9 +83,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Wpisy nieusuniętych nastawów z czasem w przedziale [$from, $to), od najwcześniejszego
-     * (przy równym czasie wcześniej dodany wcześniej). Usunięte pomija SoftDeleteFilter.
-     *
      * @return list<Entry> wpisy z załadowanym nastawem
      */
     public function findOccurringBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
@@ -117,9 +99,6 @@ class EntryRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /**
-     * Wpisy z nastawem ładowanym w tym samym zapytaniu (usunięte pomija SoftDeleteFilter).
-     */
     private function withBatch(): QueryBuilder
     {
         return $this->createQueryBuilder('e')
@@ -128,8 +107,6 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Jedno zapytanie zbiorcze: $aggregate (MIN/MAX) czasu widocznych wpisów spełniających $condition, per nastaw.
-     *
      * @param 'MIN'|'MAX' $aggregate
      *
      * @return array<int, \DateTimeImmutable> id nastawu => data

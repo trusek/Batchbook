@@ -12,9 +12,6 @@ use PHPStan\Rules\RuleErrorBuilder;
  * „Teraz” wyłącznie z ClockInterface: zakazuje funkcji i konstruktorów,
  * które same odczytują bieżący czas systemu.
  *
- * Zakazane: time(), strtotime(), date()/gmdate() bez znacznika czasu,
- * new DateTime/DateTimeImmutable i date_create(_immutable)() bez daty, z null, '' albo 'now'.
- *
  * @implements Rule<Node\Expr\CallLike>
  */
 final class NoImplicitNowRule implements Rule
@@ -57,9 +54,6 @@ final class NoImplicitNowRule implements Rule
         return [];
     }
 
-    /**
-     * Argument z datą (pierwszy albo nazwany `datetime`) pominięty, null, pusty albo 'now'.
-     */
     private function readsNow(Node\Expr\FuncCall|Node\Expr\New_ $call, Scope $scope): bool
     {
         $date = null;

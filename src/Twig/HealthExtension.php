@@ -10,7 +10,7 @@ use Twig\TwigFunction;
 
 /**
  * Funkcja `service_health()` dla kropki stanu usług w pasku bocznym (templates/_sidebar.html.twig),
- * żeby kontrolery nie musiały przekazywać stanu do każdego widoku. Czyta tylko zapisany wynik.
+ * żeby kontrolery nie musiały przekazywać stanu do każdego widoku.
  */
 final class HealthExtension extends AbstractExtension
 {

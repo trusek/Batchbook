@@ -10,7 +10,7 @@ framework:
 
     http_client:
         scoped_clients:
-            # API GitHuba do zgłaszania uwag (App\Feedback\Feedback). Token dokłada Feedback.
+            # Token dokłada App\Feedback\Feedback.
             github.client:
                 base_uri: 'https://api.github.com'
                 headers:
@@ -20,7 +20,7 @@ framework:
                 # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
                 timeout: 10
                 max_duration: 10
-            # Webhook Discorda: przypomnienia i stan usług (App\Discord\DiscordChannel). Pełny URL webhooka podaje DiscordChannel.
+            # Pełny URL webhooka podaje App\Discord\DiscordChannel.
             discord.client:
                 scope: 'https://(?:[a-z]+\.)?discord(?:app)?\.com/'
                 # Polecenie nie czeka dłużej niż ok. 10 s, gdy Discord nie odpowiada.
@@ -30,7 +30,7 @@ framework:
 when@test:
     framework:
         test: true
-        # Testy nigdy nie wysyłają żądań do prawdziwych usług (GitHub, Discord): kieruje je ExternalHttp.
+        # Testy nigdy nie wysyłają żądań do prawdziwych usług (GitHub, Discord).
         http_client:
             mock_response_factory: App\Tests\Fake\ExternalHttp
         session:
