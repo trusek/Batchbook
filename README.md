@@ -59,7 +59,7 @@ Wyjątek: `tests/Tools/` to testy jednostkowe narzędzi z `tools/` (reguł spraw
 
 ## Sprawdzenia przed commitem
 
-Jedno polecenie uruchamia sprawdzenia plików (`bin/check-source-files`), lintery (Twig, YAML, kontener), PHPStan (`phpstan.dist.neon`) i PHPUnit:
+Jedno polecenie uruchamia sprawdzenia plików (`bin/check-source-files`), zbędne docblocki (PHP CS Fixer, `.php-cs-fixer.dist.php`), lintery (Twig, YAML, kontener), PHPStan (`phpstan.dist.neon`) i PHPUnit:
 
 ```sh
 docker compose run --rm -T app composer check

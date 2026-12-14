@@ -30,6 +30,7 @@
     },
     "require-dev": {
         "dama/doctrine-test-bundle": "^8.8",
+        "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.3",
         "phpstan/phpstan-doctrine": "^2.1",
         "phpstan/phpstan-phpunit": "^2.1",
@@ -89,6 +90,7 @@
         "check": [
             "Composer\\Config::disableProcessTimeout",
             "@php bin/check-source-files",
+            "@php vendor/bin/php-cs-fixer check --diff --show-progress=none",
             "@php bin/console lint:twig templates",
             "@php bin/console lint:yaml config --parse-tags",
             "@php bin/console lint:container",
@@ -97,7 +99,7 @@
         ]
     },
     "scripts-descriptions": {
-        "check": "Sprawdzenia plików (BOM, date() w Twigu), lintery (Twig, YAML, kontener), PHPStan z regułami projektu i PHPUnit. Uruchamiany przez hook pre-commit."
+        "check": "Sprawdzenia plików (BOM, date() w Twigu), zbędne docblocki (PHP CS Fixer), lintery (Twig, YAML, kontener), PHPStan z regułami projektu i PHPUnit. Uruchamiany przez hook pre-commit."
     },
     "conflict": {
         "symfony/symfony": "*"
