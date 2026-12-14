@@ -1,5 +1,6 @@
 #!/bin/sh
-# Blokuje commit, gdy `composer check` (lintery, PHPStan, PHPUnit) nie przechodzi.
+# Blokuje commit na main (praca idzie przez gałąź i PR) oraz commit, gdy `composer check`
+# (lintery, PHPStan, PHPUnit) nie przechodzi.
 # Instalacja (raz na kopię roboczą): git config core.hooksPath .githooks
 # Pominięcie w wyjątkowej sytuacji: git commit --no-verify
 #
@@ -8,6 +9,13 @@
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
+
+# Agent commitował ticket prosto na main, bo skill kazał „commit to the current branch” (retro #56).
+if [ "$(git branch --show-current)" = "main" ] && [ -z "$ALLOW_MAIN" ]; then
+    echo "pre-commit: commit na main. Utwórz gałąź <kind>/<n>-<slug> od origin/main (docs/agents/issue-tracker.md)."
+    echo "pre-commit: praca bez PR (świadomie): ALLOW_MAIN=1 git commit ..."
+    exit 1
+fi
 
 echo "pre-commit: composer check w kontenerze (pominięcie: git commit --no-verify)"
 exec docker compose run --rm -T app composer check
