@@ -2,11 +2,9 @@
 
 namespace App\Command;
 
-use App\Health\HealthMessage;
+use App\Discord\DeliveryOutcome;
+use App\Discord\DiscordChannel;
 use App\Health\ServiceHealth;
-use App\Health\ServiceStatus;
-use App\Reminder\DiscordWebhook;
-use App\Reminder\MessageNotSent;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -28,8 +26,7 @@ final class CheckHealthCommand extends Command
 {
     public function __construct(
         private readonly ServiceHealth $health,
-        private readonly HealthMessage $message,
-        private readonly DiscordWebhook $discord,
+        private readonly DiscordChannel $discord,
         private readonly ClockInterface $clock,
     ) {
         parent::__construct();
@@ -46,41 +43,18 @@ final class CheckHealthCommand extends Command
         $now = $this->clock->now();
         $day = $now->format('Y-m-d');
 
-        $statuses = $this->health->check($now);
-        $message = $this->message->compose($statuses);
-        if (null === $message) {
-            $output->writeln(sprintf('%s: wszystkie usługi działają.', $day));
+        $summary = $this->health->check($now);
+        $delivery = $this->discord->deliver($summary->message($this->discord->link('health')), (bool) $input->getOption('dry-run'));
+        $failing = $summary->failingLabels();
 
-            return Command::SUCCESS;
-        }
+        match ($delivery->outcome) {
+            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: wszystkie usługi działają.', $day)),
+            DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: nie działa: %s. Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL).', $day, $failing)),
+            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie działa: %s. Nie wysłano wiadomości. %s', $day, $failing, $delivery->reason), OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: nie działa: %s. Wysłano wiadomość.', $day, $failing)),
+        };
 
-        if ($input->getOption('dry-run')) {
-            $output->writeln($message, OutputInterface::OUTPUT_RAW);
-
-            return Command::SUCCESS;
-        }
-
-        $failing = implode(', ', array_map(
-            static fn (ServiceStatus $s): string => $s->service->label(),
-            ServiceStatus::failing($statuses),
-        ));
-
-        if (!$this->discord->isConfigured()) {
-            $output->writeln(sprintf('%s: nie działa: %s. Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL).', $day, $failing));
-
-            return Command::SUCCESS;
-        }
-
-        try {
-            $this->discord->send($message);
-        } catch (MessageNotSent $e) {
-            $errors->writeln(sprintf('%s: nie działa: %s. Nie wysłano wiadomości. %s', $day, $failing, $e->getMessage()), OutputInterface::OUTPUT_RAW);
-
-            return Command::FAILURE;
-        }
-
-        $output->writeln(sprintf('%s: nie działa: %s. Wysłano wiadomość.', $day, $failing));
-
-        return Command::SUCCESS;
+        return DeliveryOutcome::Failed === $delivery->outcome ? Command::FAILURE : Command::SUCCESS;
     }
 }

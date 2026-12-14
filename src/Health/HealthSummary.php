@@ -3,7 +3,8 @@
 namespace App\Health;
 
 /**
- * Ostatnio zapisany stan usług do pokazania (kropka w pasku bocznym, komunikat na pulpicie, strona stanu usług).
+ * Stan usług do pokazania (kropka w pasku bocznym, komunikat na pulpicie, strona stanu usług)
+ * i do wiadomości na Discorda (message()).
  */
 final readonly class HealthSummary
 {
@@ -52,11 +53,43 @@ final readonly class HealthSummary
     }
 
     /**
-     * @return list<ServiceStatus>
+     * @return list<ServiceStatus> usługi, które nie działają, w kolejności Service::cases()
      */
     public function failing(): array
     {
-        return ServiceStatus::failing($this->statuses);
+        return array_values(array_filter($this->statuses, static fn (ServiceStatus $s): bool => !$s->working));
+    }
+
+    /**
+     * Nazwy usług, które nie działają, po przecinku (do logu crona).
+     */
+    public function failingLabels(): string
+    {
+        return implode(', ', array_map(static fn (ServiceStatus $s): string => $s->service->label(), $this->failing()));
+    }
+
+    /**
+     * Treść wiadomości o usługach, które nie działają: nagłówek z liczbą, pozycja „• usługa: opis”
+     * i link do strony stanu usług, gdy jest.
+     *
+     * @return string|null treść albo null, gdy wszystkie usługi działają
+     */
+    public function message(?string $detailsUrl): ?string
+    {
+        $failing = $this->failing();
+        if ([] === $failing) {
+            return null;
+        }
+
+        $lines = [sprintf('**Stan usług: nie działa %d z %d**', \count($failing), \count($this->statuses))];
+        foreach ($failing as $status) {
+            $lines[] = sprintf('• %s: %s', $status->service->label(), $status->detail);
+        }
+        if (null !== $detailsUrl) {
+            $lines[] = 'Szczegóły: '.$detailsUrl;
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

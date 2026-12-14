@@ -162,7 +162,7 @@ Polecenie niczego nie zapisuje: ponowne uruchomienie tego samego dnia wyśle wia
 
 Konfiguracja w zmiennych środowiskowych (na serwerze w `~/batchbook/.env`, potem `cd ~/batchbook && docker compose up -d`):
 
-- `DISCORD_WEBHOOK_URL`: URL webhooka kanału (*Ustawienia kanału → Integracje → Webhooki*). To sekret: tylko w `.env` na serwerze, nigdy w repo. Pusty wyłącza przypomnienia (polecenie kończy się kodem 0).
+- `DISCORD_WEBHOOK_URL`: URL webhooka kanału (*Ustawienia kanału → Integracje → Webhooki*). To sekret: tylko w `.env` na serwerze, nigdy w repo. Pusty wyłącza przypomnienia i wiadomości o stanie usług (polecenia kończą się kodem 0).
 - `APP_URL`: adres aplikacji do linków przy pozycjach, np. `http://192.168.1.12:8080`. Pusty pomija linki.
 
 Na serwerze polecenie uruchamia cron użytkownika `wojtek` codziennie o 7:00 czasu hosta (UTC, czyli 8:00 zimą i 9:00 latem). Linijkę crona instaluje `bin/deploy.ps1` przy każdym wdrożeniu (podmienia poprzednią po znaczniku `# batchbook-reminders`). Wyjście trafia do `~/batchbook/reminders.log`, patrz [`docs/agents/server.md`](docs/agents/server.md).

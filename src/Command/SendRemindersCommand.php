@@ -2,9 +2,9 @@
 
 namespace App\Command;
 
+use App\Discord\DeliveryOutcome;
+use App\Discord\DiscordChannel;
 use App\Kernel;
-use App\Reminder\DiscordWebhook;
-use App\Reminder\MessageNotSent;
 use App\Reminder\Reminder;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -26,7 +26,7 @@ final class SendRemindersCommand extends Command
 {
     public function __construct(
         private readonly Reminder $reminder,
-        private readonly DiscordWebhook $discord,
+        private readonly DiscordChannel $discord,
         private readonly ClockInterface $clock,
     ) {
         parent::__construct();
@@ -51,38 +51,18 @@ final class SendRemindersCommand extends Command
             return Command::INVALID;
         }
         $day = $today->format('Y-m-d');
-        $dryRun = (bool) $input->getOption('dry-run');
 
-        if (!$dryRun && !$this->discord->isConfigured()) {
-            $output->writeln(sprintf('%s: przypomnienia wyłączone (pusty DISCORD_WEBHOOK_URL).', $day));
+        $delivery = $this->discord->deliver($this->reminder->compose($today), (bool) $input->getOption('dry-run'));
 
-            return Command::SUCCESS;
-        }
+        match ($delivery->outcome) {
+            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: brak wpisów do przypomnienia.', $day)),
+            DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: przypomnienia wyłączone (pusty DISCORD_WEBHOOK_URL).', $day)),
+            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie wysłano przypomnienia. %s', $day, $delivery->reason), OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: wysłano przypomnienie.', $day)),
+        };
 
-        $message = $this->reminder->compose($today);
-        if (null === $message) {
-            $output->writeln(sprintf('%s: brak wpisów do przypomnienia.', $day));
-
-            return Command::SUCCESS;
-        }
-
-        if ($dryRun) {
-            $output->writeln($message, OutputInterface::OUTPUT_RAW);
-
-            return Command::SUCCESS;
-        }
-
-        try {
-            $this->discord->send($message);
-        } catch (MessageNotSent $e) {
-            $errors->writeln(sprintf('%s: nie wysłano przypomnienia. %s', $day, $e->getMessage()), OutputInterface::OUTPUT_RAW);
-
-            return Command::FAILURE;
-        }
-
-        $output->writeln(sprintf('%s: wysłano przypomnienie.', $day));
-
-        return Command::SUCCESS;
+        return DeliveryOutcome::Failed === $delivery->outcome ? Command::FAILURE : Command::SUCCESS;
     }
 
     private static function parseDate(string $date): ?\DateTimeImmutable

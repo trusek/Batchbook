@@ -133,6 +133,17 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame([], $this->discordRequests());
     }
 
+    public function testEmptyWebhookUrlAndNothingToRemindSaysNothingToRemind(): void
+    {
+        $this->withoutDiscordWebhook();
+
+        $result = $this->sendReminders();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('brak wpisów do przypomnienia', $result['output']);
+        self::assertSame([], $this->discordRequests());
+    }
+
     public function testEmptyAppUrlGivesMessageWithoutLinks(): void
     {
         $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => 'zlać']);

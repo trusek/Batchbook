@@ -2,26 +2,22 @@
 
 namespace App\Reminder;
 
+use App\Discord\DiscordChannel;
 use App\Entity\Entry;
 use App\Repository\EntryRepository;
 use App\Time\RelativeDays;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Przypomnienie (GLOSSARY): treść porannej wiadomości z wpisami przyszłymi, do których dnia zostały
  * DAYS_AHEAD dni kalendarzowe. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
  *
- * Pozycja: „• nastaw: GG:MM, notatka → link”. Link powstaje z APP_URL i trasy batch_show;
- * pusty APP_URL pomija „→ link”. Treść mieści się w limicie wiadomości Discorda.
+ * Pozycja: „• nastaw: GG:MM, notatka → link”. Link do trasy batch_show składa kanał Discorda;
+ * pusty APP_URL pomija „→ link”. Treść mieści się w limicie wiadomości Discorda (DiscordChannel::MAX_LENGTH).
  */
 final class Reminder
 {
     /** Wyprzedzenia w dniach kalendarzowych => nagłówek grupy, w kolejności w wiadomości. */
     private const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
-
-    /** Limit znaków wiadomości Discorda. */
-    private const MAX_LENGTH = 2000;
 
     /** Najdłuższa notatka w pozycji, razem z wielokropkiem. */
     private const MAX_NOTE_LENGTH = 200;
@@ -30,9 +26,7 @@ final class Reminder
 
     public function __construct(
         private readonly EntryRepository $entries,
-        private readonly UrlGeneratorInterface $urls,
-        #[Autowire(env: 'APP_URL')]
-        private readonly string $appUrl,
+        private readonly DiscordChannel $discord,
     ) {
     }
 
@@ -77,16 +71,16 @@ final class Reminder
         }
 
         $item = sprintf('• %s: %s, %s', $batch->getName(), $occurredAt->format('H:i'), $note);
-        $appUrl = rtrim(trim($this->appUrl), '/');
-        if ('' !== $appUrl && null !== $batch->getId()) {
-            $item .= ' → '.$appUrl.$this->urls->generate('batch_show', ['id' => $batch->getId()]);
+        $link = null === $batch->getId() ? null : $this->discord->link('batch_show', ['id' => $batch->getId()]);
+        if (null !== $link) {
+            $item .= ' → '.$link;
         }
 
         return $item;
     }
 
     /**
-     * Składa wiadomość z grup. Gdy przekracza MAX_LENGTH, ucina pozycje od końca grupy, zaczynając od
+     * Składa wiadomość z grup. Gdy przekracza limit Discorda, ucina pozycje od końca grupy, zaczynając od
      * najdalszego wyprzedzenia: pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” już nie.
      * Grupa z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje, nawet gdy nie zmieści się żadna.
      *
@@ -101,7 +95,7 @@ final class Reminder
 
         $message = $this->render($today, $groups, $kept);
         foreach ($dropOrder as $daysAhead) {
-            while (mb_strlen($message) > self::MAX_LENGTH && $kept[$daysAhead] > 0) {
+            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && $kept[$daysAhead] > 0) {
                 --$kept[$daysAhead];
                 $message = $this->render($today, $groups, $kept);
             }

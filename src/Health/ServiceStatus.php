@@ -20,14 +20,4 @@ final readonly class ServiceStatus
     {
         return new self($service, $result->working, $result->detail, $checkedAt);
     }
-
-    /**
-     * @param list<ServiceStatus> $statuses
-     *
-     * @return list<ServiceStatus> usługi, które nie działają, w tej samej kolejności
-     */
-    public static function failing(array $statuses): array
-    {
-        return array_values(array_filter($statuses, static fn (self $s): bool => !$s->working));
-    }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Feedback;
 
+use App\Health\CheckResult;
+use App\Health\ServiceCheck;
+use App\Kernel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -14,10 +17,13 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * Klient `github.client` (config/packages/framework.yaml) ma adres API, nagłówki GitHuba i limit czasu;
  * w testach zastępuje go udawane API (tests/Fake/GitHubApi.php).
  */
-final class Feedback
+final class Feedback implements ServiceCheck
 {
     public const REPOSITORY = 'trusek/Batchbook';
     public const LABEL = 'needs-triage';
+
+    /** Token GitHuba, który wygaśnie w ciągu tylu dni, trzeba już wymienić. */
+    public const TOKEN_EXPIRY_WARNING_DAYS = 14;
 
     public function __construct(
         #[Autowire(service: 'github.client')]
@@ -33,15 +39,16 @@ final class Feedback
     }
 
     /**
-     * Sprawdza token bez zakładania issue (stan usług, #42): odczyt repozytorium REPOSITORY.
-     * Wykrywa brak tokena, token odrzucony lub wygasły (401) i niedostępność GitHuba. Uprawnień tokena
-     * nie sprawdza: repozytorium jest publiczne, więc odczyt udaje się każdym ważnym tokenem, a zapisu issue
-     * nie da się sprawdzić bez zapisu. 403/404 (np. repozytorium zmienione na prywatne) to brak uprawnień.
+     * Sprawdza token bez zakładania issue (Stan usług): odczyt repozytorium REPOSITORY.
+     * Wykrywa brak tokena, token odrzucony lub wygasły (401), niedostępność GitHuba i token, który wygaśnie
+     * w ciągu TOKEN_EXPIRY_WARNING_DAYS dni. Uprawnień tokena nie sprawdza: repozytorium jest publiczne,
+     * więc odczyt udaje się każdym ważnym tokenem, a zapisu issue nie da się sprawdzić bez zapisu.
+     * 403/404 (np. repozytorium zmienione na prywatne) to brak uprawnień.
      */
-    public function checkToken(): TokenCheck
+    public function check(\DateTimeImmutable $now): CheckResult
     {
         if (!$this->isConfigured()) {
-            return new TokenCheck(FeedbackFailure::NotConfigured);
+            return CheckResult::failing(FeedbackFailure::NotConfigured->message());
         }
 
         try {
@@ -49,14 +56,23 @@ final class Feedback
                 'auth_bearer' => trim($this->token),
             ]);
             $status = $response->getStatusCode();
-            if ($status >= 200 && $status < 300) {
-                return new TokenCheck(null, self::expiration($response->getHeaders(false)));
+            if ($status < 200 || $status >= 300) {
+                return CheckResult::failing(self::failureFor($response)->message());
             }
-
-            return new TokenCheck(self::failureFor($response));
+            $expiresAt = self::expiration($response->getHeaders(false));
         } catch (ExceptionInterface) {
-            return new TokenCheck(FeedbackFailure::GitHubUnavailable);
+            return CheckResult::failing(FeedbackFailure::GitHubUnavailable->message());
         }
+
+        if (null === $expiresAt) {
+            return CheckResult::working('Token działa.');
+        }
+        $expires = $expiresAt->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->format('d.m.Y');
+        if ($expiresAt < $now->modify(sprintf('+%d days', self::TOKEN_EXPIRY_WARNING_DAYS))) {
+            return CheckResult::failing(sprintf('Token wygasa %s. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env (instrukcja w README).', $expires));
+        }
+
+        return CheckResult::working(sprintf('Token działa, wygasa %s.', $expires));
     }
 
     /**
