@@ -2,6 +2,9 @@
 # w tym samym kontenerze dev, więc wynik zgadza się z lokalnym `composer check`.
 name: check
 
+# Bez `paths-ignore`: composer-check jest wymaganym statusem na main, a pominięty workflow
+# zostawia PR w stanie „Expected — Waiting for status”. Zmiany samej dokumentacji
+# pomija krok `zmiany` niżej, a job i tak kończy się sukcesem.
 on:
   pull_request:
   push:
@@ -15,10 +18,25 @@ jobs:
   composer-check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # pull-requests: paths-filter czyta listę plików PR-a przez API.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
 
+      # `every`: plik jest kodem, gdy nie jest markdownem i nie leży w docs/.
+      - uses: dorny/paths-filter@v3
+        id: zmiany
+        with:
+          predicate-quantifier: every
+          filters: |
+            kod:
+              - '!**/*.md'
+              - '!docs/**'
+
       - name: Cache Composera
+        if: steps.zmiany.outputs.kod == 'true'
         uses: actions/cache@v4
         with:
           path: .composer-cache
@@ -26,11 +44,14 @@ jobs:
           restore-keys: composer-
 
       - name: Obraz dev
+        if: steps.zmiany.outputs.kod == 'true'
         run: docker compose build app
 
       # vendor/ i assets/vendor/ nie są w repo; post-install-cmd robi też importmap:install.
       - name: composer install
+        if: steps.zmiany.outputs.kod == 'true'
         run: docker compose run --rm -T -e COMPOSER_CACHE_DIR=/app/.composer-cache app composer install --prefer-dist --no-progress --no-interaction
 
       - name: composer check
+        if: steps.zmiany.outputs.kod == 'true'
         run: docker compose run --rm -T app composer check
