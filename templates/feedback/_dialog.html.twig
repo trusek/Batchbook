@@ -6,7 +6,6 @@
     Parametry: state (opcjonalnie, po wysłaniu: {form: formularz, result: FeedbackResult|null});
     bez niego pusty formularz ze ścieżką bieżącej strony. Po wysłaniu dialog jest otwarty od razu (strona bez JS).
     Po sukcesie form to pusty formularz, ukryty ([data-feedback-form]): kontroler pokazuje go po zamknięciu dialogu.
-    Po odpowiedzi kontroler przenosi fokus na pierwsze błędne pole albo na komunikat [data-feedback-focus].
 #}
 {% set form = state ? state.form : (feedback_configured() ? feedback_form() : null) %}
 {% set result = state ? state.result : null %}

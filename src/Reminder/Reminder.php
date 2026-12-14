@@ -10,16 +10,12 @@ use App\Time\RelativeDays;
 /**
  * Przypomnienie (GLOSSARY): treść porannej wiadomości z wpisami przyszłymi, do których dnia zostały
  * DAYS_AHEAD dni kalendarzowe. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
- *
- * Pozycja: „• nastaw: GG:MM, notatka → link”. Link do trasy batch_show składa kanał Discorda;
- * pusty APP_URL pomija „→ link”. Treść mieści się w limicie wiadomości Discorda (DiscordChannel::MAX_LENGTH).
  */
 final class Reminder
 {
     /** Wyprzedzenia w dniach kalendarzowych => nagłówek grupy, w kolejności w wiadomości. */
     private const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
 
-    /** Najdłuższa notatka w pozycji, razem z wielokropkiem. */
     private const MAX_NOTE_LENGTH = 200;
 
     private const WEEKDAYS = [1 => 'pn', 2 => 'wt', 3 => 'śr', 4 => 'cz', 5 => 'pt', 6 => 'sb', 7 => 'nd'];
@@ -30,9 +26,6 @@ final class Reminder
     ) {
     }
 
-    /**
-     * Treść przypomnienia na dzień $today albo null, gdy nie ma o czym przypominać.
-     */
     public function compose(\DateTimeImmutable $today): ?string
     {
         $today = $today->setTime(0, 0);
@@ -80,7 +73,7 @@ final class Reminder
     }
 
     /**
-     * Składa wiadomość z grup. Gdy przekracza limit Discorda, ucina pozycje od końca grupy, zaczynając od
+     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca grupy, zaczynając od
      * najdalszego wyprzedzenia: pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” już nie.
      * Grupa z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje, nawet gdy nie zmieści się żadna.
      *

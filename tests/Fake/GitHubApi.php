@@ -7,8 +7,6 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 /**
  * Udawane API GitHuba w środowisku test: ExternalHttp kieruje tu żądania do HOST,
  * więc żaden test nie wysyła żądań do prawdziwego GitHuba.
- *
- * Domyślna odpowiedź to 201 z issue #101.
  */
 final class GitHubApi
 {

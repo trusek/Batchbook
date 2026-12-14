@@ -10,13 +10,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
-/**
- * Strona stanu usług (GLOSSARY): ostatni wynik sprawdzenia każdej usługi, z opisem, co poprawić,
- * i przyciskiem „Sprawdź teraz”. Prowadzi do niej kropka stanu w pasku bocznym.
- */
 final class HealthController extends AbstractController
 {
-    /** Id tokenu CSRF przycisku „Sprawdź teraz”; jest na liście bezstanowych tokenów w config/packages/csrf.yaml. */
+    /** Jest na liście bezstanowych tokenów w config/packages/csrf.yaml. */
     public const TOKEN_ID = 'health-check';
     public const TOKEN_FIELD = '_csrf_token';
 
@@ -29,7 +25,7 @@ final class HealthController extends AbstractController
     }
 
     /**
-     * Sprawdza usługi od razu i zapisuje wynik, bez wiadomości na Discorda (tę wysyła tylko cron).
+     * Bez wiadomości na Discorda: tę wysyła tylko cron.
      * Może potrwać do kilkunastu sekund, gdy GitHub albo Discord nie odpowiada.
      */
     #[Route('/stan-uslug', name: 'health_check', methods: ['POST'])]

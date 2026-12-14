@@ -2,18 +2,11 @@
 
 namespace App\Feedback;
 
-/**
- * Rodzaj niepowodzenia zgłoszenia uwagi, z komunikatem dla użytkownika.
- */
 enum FeedbackFailure
 {
-    /** Pusty GITHUB_TOKEN. */
     case NotConfigured;
-    /** GitHub odpowiedział 401. */
     case InvalidToken;
-    /** GitHub odpowiedział 403 albo 404. */
     case NoPermission;
-    /** Przekroczony czas, błąd połączenia, 5xx albo inna nieoczekiwana odpowiedź. */
     case GitHubUnavailable;
 
     public function message(): string

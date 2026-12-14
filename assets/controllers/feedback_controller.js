@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 /*
- * Dialog „Zgłoś uwagę” (templates/feedback/_dialog.html.twig): otwiera go jako modalny i zamyka.
+ * Dialog „Zgłoś uwagę” (templates/feedback/_dialog.html.twig).
  * Esc i powrót fokusu do przycisku obsługuje sam <dialog>.
  *
  * Gdy odpowiedź podmieni zawartość ramki, fokus przechodzi na pierwsze błędne pole albo na komunikat

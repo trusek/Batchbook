@@ -2,10 +2,6 @@
 
 namespace App\Health;
 
-/**
- * Stan usług do pokazania (kropka w pasku bocznym, komunikat na pulpicie, strona stanu usług)
- * i do wiadomości na Discorda (message()).
- */
 final readonly class HealthSummary
 {
     /** Wynik starszy niż tyle godzin jest nieaktualny: codzienne sprawdzenie (cron) nie działa. */
@@ -42,9 +38,6 @@ final readonly class HealthSummary
         };
     }
 
-    /**
-     * Czas najstarszego zapisanego wyniku; null, gdy niczego jeszcze nie sprawdzano.
-     */
     public function checkedAt(): ?\DateTimeImmutable
     {
         $times = array_map(static fn (ServiceStatus $s): \DateTimeImmutable => $s->checkedAt, $this->statuses);
@@ -60,20 +53,11 @@ final readonly class HealthSummary
         return array_values(array_filter($this->statuses, static fn (ServiceStatus $s): bool => !$s->working));
     }
 
-    /**
-     * Nazwy usług, które nie działają, po przecinku (do logu crona).
-     */
     public function failingLabels(): string
     {
         return implode(', ', array_map(static fn (ServiceStatus $s): string => $s->service->label(), $this->failing()));
     }
 
-    /**
-     * Treść wiadomości o usługach, które nie działają: nagłówek z liczbą, pozycja „• usługa: opis”
-     * i link do strony stanu usług, gdy jest.
-     *
-     * @return string|null treść albo null, gdy wszystkie usługi działają
-     */
     public function message(?string $detailsUrl): ?string
     {
         $failing = $this->failing();
@@ -101,9 +85,6 @@ final readonly class HealthSummary
     }
 
     /**
-     * Usługi, które według aktualnego sprawdzenia nie działają; pusta lista, gdy wszystkie działają
-     * albo stan jest nieznany (nie sprawdzano albo sprawdzenie nieaktualne).
-     *
      * @return list<ServiceStatus>
      */
     public function knownFailing(): array

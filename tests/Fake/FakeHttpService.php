@@ -6,11 +6,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Wspólna część udawanych usług HTTP (GitHubApi, DiscordWebhook): zapis żądań i odpowiedź ustawiona przez test.
- *
  * Stan jest statyczny, bo klient testowy przebudowuje kontener przed każdym żądaniem. Każda klasa z tym
- * traitem ma własny stan; AppWebTestCase czyści go przed każdym testem. Bez respondWith() usługa
- * odpowiada defaultResponse().
+ * traitem ma własny stan; AppWebTestCase czyści go przed każdym testem.
  */
 trait FakeHttpService
 {

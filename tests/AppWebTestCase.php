@@ -15,25 +15,15 @@ use Symfony\Component\DomCrawler\Crawler;
 /**
  * Baza testów funkcjonalnych: wszystko przez HTTP, zegar zamrożony.
  *
- * - Każdy test dostaje świeżego klienta ($this->client).
  * - Zegar (ClockInterface) jest zamrożony na DEFAULT_NOW; zmień go przez
  *   $this->setNow('2026-03-18 09:30'). Czas jest w strefie Europe/Warsaw.
  * - Baza testowa jest tworzona z migracji raz na przebieg (tests/bootstrap.php),
  *   a DAMA DoctrineTestBundle cofa zmiany po każdym teście, więc każdy test
  *   startuje na pustej bazie.
  * - Lista nastawów jest w pasku bocznym na każdej stronie ([data-batch] w nawigacji „Nastawy”).
- * - Wspólne akcje: addBatch(), openBatch(), openBatchEdit(), deleteBatch(), addEntry(), openEntryEdit(),
- *   editEntry(), deleteEntry(); odczyt widoków: batchRows(), lastEntryDates(), sidebar(), journal(),
- *   entryWithNote().
- * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego:
- *   reportFeedback() wysyła formularz z dialogu „Zgłoś uwagę”, feedbackDialog() zwraca ten dialog ze strony,
- *   gitHubRequests() zwraca wysłane żądania, withoutGitHubToken() symuluje brak konfiguracji.
- * - Polecenia konsoli uruchamia console(). Przypomnienia trafiają do udawanego webhooka Discorda
- *   (Fake\DiscordWebhook): discordRequests() zwraca wysłane żądania, withoutDiscordWebhook() i withoutAppUrl()
- *   symulują brak konfiguracji.
- * - Stan usług: backupRan() zapisuje plik stanu kopii zapasowych tak, jak robi to skrypt kopii na serwerze
- *   (bez wywołania pliku nie ma, jak przed pierwszą kopią); discordMessages() zwraca treści wiadomości
- *   wysłanych na Discorda (bez żądań sprawdzających webhook).
+ * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego.
+ * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook).
+ * - Bez backupRan() pliku stanu kopii nie ma, jak przed pierwszą kopią.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -124,8 +114,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Żądania wysłane do webhooka Discorda w tym teście.
-     *
      * @return list<array{method: string, url: string, options: array<string, mixed>}>
      */
     protected function discordRequests(): array
@@ -134,7 +122,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Treści wiadomości wysłanych na Discorda w tym teście (POST z {"content": …}).
+     * Bez żądań sprawdzających webhook (inne niż POST).
      *
      * @return list<string>
      */
@@ -198,7 +186,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Otwiera stronę $from i wysyła formularz z dialogu „Zgłoś uwagę” w pasku bocznym.
      * Zwraca odpowiedź (sukces 200, błąd walidacji 422, błąd GitHuba 502, brak konfiguracji 503;
      * 503 tylko gdy token zniknie po otwarciu strony, bo bez niego dialog nie ma formularza).
      *
@@ -226,8 +213,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Żądania wysłane do API GitHuba w tym teście.
-     *
      * @return list<array{method: string, url: string, options: array<string, mixed>}>
      */
     protected function gitHubRequests(): array
@@ -235,17 +220,13 @@ abstract class AppWebTestCase extends WebTestCase
         return GitHubApi::requests();
     }
 
-    /**
-     * Ustawia bieżący czas widziany przez aplikację (lokalny czas Europe/Warsaw).
-     */
     protected function setNow(string $localDateTime): void
     {
         static::mockTime(new \DateTimeImmutable($localDateTime, new \DateTimeZone(Kernel::TIMEZONE)));
     }
 
     /**
-     * Wysyła formularz nowego nastawu. Nie podąża za przekierowaniem
-     * (sukces: 303 na pulpit, błąd walidacji: 422 z formularzem).
+     * Nie podąża za przekierowaniem (sukces: 303 na pulpit, błąd walidacji: 422 z formularzem).
      */
     protected function addBatch(string $name, string $type = 'wine', string $startDate = '', string $description = ''): void
     {
@@ -258,9 +239,6 @@ abstract class AppWebTestCase extends WebTestCase
         ]);
     }
 
-    /**
-     * Otwiera stronę nastawu, klikając jego nazwę w pasku bocznym pulpitu.
-     */
     protected function openBatch(string $name): Crawler
     {
         $crawler = $this->client->request('GET', '/');
@@ -268,9 +246,6 @@ abstract class AppWebTestCase extends WebTestCase
         return $this->client->click($this->sidebarItem($crawler, $name)->filter('a')->link());
     }
 
-    /**
-     * Otwiera stronę edycji nastawu (ołówek „Edytuj nastaw” w nagłówku strony nastawu).
-     */
     protected function openBatchEdit(string $name): Crawler
     {
         $this->openBatch($name);
@@ -279,7 +254,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Usuwa nastaw przyciskiem „Usuń nastaw” na stronie jego edycji. Nie podąża za przekierowaniem.
+     * Nie podąża za przekierowaniem.
      *
      * @param array<string, string> $values np. ['_csrf_token' => 'zly'] do testów odrzucenia
      */
@@ -291,8 +266,6 @@ abstract class AppWebTestCase extends WebTestCase
 
     /**
      * Wysyła formularz szybkiego wpisu na aktualnie otwartej stronie nastawu.
-     * Po sukcesie podąża za przekierowaniem i zwraca stronę nastawu;
-     * po błędzie walidacji zwraca stronę z formularzem (422).
      *
      * @param string $occurredAt format pola datetime-local, np. '2026-03-15T12:00'; null = zostaw domyślny
      */
@@ -308,9 +281,6 @@ abstract class AppWebTestCase extends WebTestCase
         return $this->client->getResponse()->isRedirect() ? $this->client->followRedirect() : $crawler;
     }
 
-    /**
-     * Wpis w dzienniku (element [data-entry]) o podanej notatce, na stronie nastawu.
-     */
     protected function entryWithNote(Crawler $page, string $note): Crawler
     {
         $entry = $page->filter('[data-entry]')->reduce(
@@ -321,10 +291,6 @@ abstract class AppWebTestCase extends WebTestCase
         return $entry;
     }
 
-    /**
-     * Klika ołówek „Edytuj wpis …” przy wpisie o podanej notatce na aktualnie otwartej stronie nastawu.
-     * Zwraca odpowiedź z formularzem edycji.
-     */
     protected function openEntryEdit(string $note): Crawler
     {
         $entry = $this->entryWithNote($this->client->getCrawler(), $note);
@@ -334,8 +300,6 @@ abstract class AppWebTestCase extends WebTestCase
 
     /**
      * Edytuje wpis o podanej notatce (pola entry_edit[occurredAt|note]).
-     * Po sukcesie podąża za przekierowaniem i zwraca stronę nastawu;
-     * po błędzie walidacji zwraca odpowiedź z formularzem (422).
      *
      * @param array<string, string> $values
      */
@@ -348,8 +312,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Usuwa wpis o podanej notatce z aktualnie otwartej strony nastawu:
-     * otwiera edycję wpisu i klika w niej „Usuń wpis”. Nie podąża za przekierowaniem.
+     * Nie podąża za przekierowaniem.
      *
      * @param array<string, string> $values np. ['_csrf_token' => 'zly'] do testów odrzucenia
      */
@@ -359,9 +322,6 @@ abstract class AppWebTestCase extends WebTestCase
         $this->client->submitForm('Usuń wpis', $values);
     }
 
-    /**
-     * Pozycja nastawu o podanej nazwie w pasku bocznym.
-     */
     protected function sidebarItem(Crawler $page, string $name): Crawler
     {
         $item = $page->filter('[data-batch]')->reduce(
@@ -373,8 +333,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Daty ostatniego wpisu z paska bocznego (pełna data z atrybutu title).
-     *
      * @return array<string, string> nazwa nastawu => data ostatniego wpisu (dd.mm.rrrr HH:MM lub pusta)
      */
     protected function lastEntryDates(Crawler $crawler): array
@@ -388,8 +346,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Nastawy w pasku bocznym, w kolejności wyświetlania.
-     *
      * @return list<array{string, string, string}> nazwa, typ, data rozpoczęcia (dd.mm.rrrr z atrybutu title lub pusta)
      */
     protected function batchRows(Crawler $crawler): array
@@ -423,8 +379,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Dziennik na stronie nastawu, w kolejności wyświetlania.
-     *
      * @return list<array{string, string}> czas wpisu (dd.mm.rrrr HH:MM), notatka
      */
     protected function journal(Crawler $crawler): array

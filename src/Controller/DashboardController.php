@@ -10,8 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Ekran startowy (pulpit): najbliższe plany i ostatnia aktywność ze wszystkich nastawów.
- * Lista nastawów jest w pasku bocznym (templates/_sidebar.html.twig).
+ * Ekran startowy (pulpit). Lista nastawów jest w pasku bocznym (templates/_sidebar.html.twig).
  */
 final class DashboardController extends AbstractController
 {

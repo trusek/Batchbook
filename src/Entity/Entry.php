@@ -8,7 +8,6 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis: notatka z datą i godziną należąca do nastawu.
  * Czas wpisu to lokalny czas ścienny Europe/Warsaw z dokładnością do minuty.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
@@ -58,9 +57,6 @@ class Entry
         return $this->occurredAt;
     }
 
-    /**
-     * Obcina sekundy: czas wpisu ma dokładność do minuty.
-     */
     public function setOccurredAt(?\DateTimeImmutable $occurredAt): void
     {
         $this->occurredAt = $occurredAt?->setTime((int) $occurredAt->format('H'), (int) $occurredAt->format('i'));
@@ -86,9 +82,6 @@ class Entry
         return $this->deletedAt;
     }
 
-    /**
-     * Miękkie usunięcie: wpis znika z aplikacji, ale zostaje w bazie.
-     */
     public function markDeleted(\DateTimeImmutable $deletedAt): void
     {
         $this->deletedAt = $deletedAt;

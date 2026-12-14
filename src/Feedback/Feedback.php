@@ -11,8 +11,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Zgłaszanie uwag do aplikacji jako issue w GitHubie (ADR 0001): issue w REPOSITORY z etykietą LABEL,
- * w treści opis i stopka ze ścieżką strony, z której zgłoszono. Bez danych nastawów, bo repozytorium jest publiczne.
+ * Zgłaszanie uwag do aplikacji jako issue w GitHubie (ADR 0001).
+ * Bez danych nastawów, bo repozytorium jest publiczne.
  *
  * Klient `github.client` (config/packages/framework.yaml) ma adres API, nagłówki GitHuba i limit czasu;
  * w testach zastępuje go udawane API (tests/Fake/GitHubApi.php).
@@ -39,9 +39,8 @@ final class Feedback implements ServiceCheck
     }
 
     /**
-     * Sprawdza token bez zakładania issue (Stan usług): odczyt repozytorium REPOSITORY.
-     * Wykrywa brak tokena, token odrzucony lub wygasły (401), niedostępność GitHuba i token, który wygaśnie
-     * w ciągu TOKEN_EXPIRY_WARNING_DAYS dni. Uprawnień tokena nie sprawdza: repozytorium jest publiczne,
+     * Sprawdza token bez zakładania issue: odczyt repozytorium REPOSITORY.
+     * Uprawnień tokena nie sprawdza: repozytorium jest publiczne,
      * więc odczyt udaje się każdym ważnym tokenem, a zapisu issue nie da się sprawdzić bez zapisu.
      * 403/404 (np. repozytorium zmienione na prywatne) to brak uprawnień.
      */
@@ -92,9 +91,6 @@ final class Feedback implements ServiceCheck
         return false === $expiresAt ? null : $expiresAt;
     }
 
-    /**
-     * @param string $pagePath ścieżka strony bez zapytania, np. /nastawy/12
-     */
     public function report(string $title, string $description, string $pagePath): FeedbackResult
     {
         if (!$this->isConfigured()) {
@@ -128,7 +124,7 @@ final class Feedback implements ServiceCheck
     }
 
     /**
-     * Niepowodzenie dla odpowiedzi GitHuba innej niż oczekiwana. 403 z wyczerpanym limitem zapytań
+     * 403 z wyczerpanym limitem zapytań
      * (x-ratelimit-remaining: 0) to chwilowa niedostępność, nie brak uprawnień.
      */
     private static function failureFor(ResponseInterface $response): FeedbackFailure

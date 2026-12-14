@@ -2,9 +2,6 @@
 
 namespace App\Feedback;
 
-/**
- * Wynik zgłoszenia uwagi: założone issue (numer i adres) albo rodzaj niepowodzenia.
- */
 final readonly class FeedbackResult
 {
     private function __construct(

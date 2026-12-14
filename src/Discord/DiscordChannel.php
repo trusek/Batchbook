@@ -10,19 +10,15 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Kanał Discorda: wysyłka wiadomości przez webhook (POST z JSON-em {"content": …}), bez bota i ponawiania.
- * Z niego korzystają Przypomnienia i Stan usług; sam też jest usługą Stanu usług (check()).
- *
- * Kolejność kroków wysyłki (deliver()): brak treści → dry-run wypisuje → brak webhooka → wyślij.
- * Pusty DISCORD_WEBHOOK_URL wyłącza wysyłkę. URL webhooka to sekret: nie trafia do komunikatów błędów.
- * Linki w treści składa link() z APP_URL; pusty APP_URL znaczy „bez linków”.
+ * Kanał Discorda: wysyłka wiadomości przez webhook, bez bota i ponawiania.
+ * URL webhooka to sekret: nie trafia do komunikatów błędów.
  *
  * Klient `discord.client` (config/packages/framework.yaml) ma limit czasu;
  * w testach żądania przejmuje udawany webhook (tests/Fake/DiscordWebhook.php).
  */
 final class DiscordChannel implements ServiceCheck
 {
-    /** Limit znaków wiadomości Discorda; dłuższą treść deliver() ucina. */
+    /** Limit znaków wiadomości Discorda. */
     public const MAX_LENGTH = 2000;
 
     private const UNAVAILABLE = 'Discord nie odpowiada (przekroczony czas albo błąd połączenia).';
@@ -38,10 +34,6 @@ final class DiscordChannel implements ServiceCheck
     ) {
     }
 
-    /**
-     * @param string|null $content treść albo null, gdy nie ma czego wysłać
-     * @param bool        $dryRun  nie wysyłaj, tylko zwróć treść do wypisania
-     */
     public function deliver(?string $content, bool $dryRun): Delivery
     {
         if (null === $content) {
@@ -62,8 +54,6 @@ final class DiscordChannel implements ServiceCheck
     }
 
     /**
-     * Pełny adres strony aplikacji do wstawienia w wiadomość; null, gdy APP_URL jest pusty.
-     *
      * @param array<string, mixed> $parameters
      */
     public function link(string $route, array $parameters = []): ?string
@@ -74,7 +64,7 @@ final class DiscordChannel implements ServiceCheck
     }
 
     /**
-     * Sprawdza webhook bez wysyłania wiadomości (Stan usług): GET na URL webhooka zwraca jego opis.
+     * Bez wysyłania wiadomości: GET na URL webhooka zwraca jego opis.
      */
     public function check(\DateTimeImmutable $now): CheckResult
     {
@@ -100,9 +90,6 @@ final class DiscordChannel implements ServiceCheck
         return '' !== trim($this->webhookUrl);
     }
 
-    /**
-     * @return string|null powód, dla którego Discord nie przyjął wiadomości (do logu), albo null, gdy przyjął
-     */
     private function post(string $content): ?string
     {
         try {

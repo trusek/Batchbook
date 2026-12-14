@@ -316,8 +316,6 @@ final class ServiceHealthTest extends AppWebTestCase
     }
 
     /**
-     * Kropka stanu usług w pasku bocznym: stan (data-health-dot) i nazwa dostępna (aria-label).
-     *
      * @return array{string, string}
      */
     private function healthDot(Crawler $page): array
@@ -329,8 +327,6 @@ final class ServiceHealthTest extends AppWebTestCase
     }
 
     /**
-     * Usługi na stronie stanu usług.
-     *
      * @return list<array{string, string, string}> nazwa, stan słowem, opis
      */
     private function healthRows(Crawler $page): array

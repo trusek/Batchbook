@@ -10,9 +10,6 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Formularz „Zgłoś uwagę” (feedback[...]): tytuł (wymagany), opis (opcjonalny) i ukryta ścieżka strony,
- * z której otwarto dialog (bez zapytania). Dane: tablica title / description / path.
- *
  * @extends AbstractType<array{title: ?string, description: ?string, path: ?string}>
  */
 final class FeedbackFormType extends AbstractType

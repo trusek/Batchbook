@@ -3,8 +3,7 @@
 namespace App\Discord;
 
 /**
- * Wynik wysyłki na kanał Discorda (DiscordChannel::deliver()): co się stało z treścią.
- * Przy dry-runie niesie treść do wypisania, przy błędzie powód nadający się do logu (bez URL-a webhooka).
+ * Przy błędzie niesie powód nadający się do logu (bez URL-a webhooka).
  */
 final readonly class Delivery
 {

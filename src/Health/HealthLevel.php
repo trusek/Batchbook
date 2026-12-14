@@ -2,9 +2,6 @@
 
 namespace App\Health;
 
-/**
- * Ogólny stan usług, pokazywany kolorem kropki w pasku bocznym i słowami w jej opisie.
- */
 enum HealthLevel: string
 {
     case AllWorking = 'ok';

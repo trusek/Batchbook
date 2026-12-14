@@ -16,7 +16,7 @@ use Doctrine\ORM\Query\Filter\SQLFilter;
  */
 final class SoftDeleteFilter extends SQLFilter
 {
-    /** Tabela nastawów; filtr nie ma dostępu do metadanych Batch, więc nazwa musi zgadzać się z jego mapowaniem. */
+    /** Filtr nie ma dostępu do metadanych Batch, więc nazwa musi zgadzać się z jego mapowaniem. */
     private const BATCH_TABLE = 'batch';
 
     public function addFilterConstraint(ClassMetadata $targetEntity, string $targetTableAlias): string

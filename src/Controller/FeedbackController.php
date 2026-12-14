@@ -17,9 +17,6 @@ final class FeedbackController extends AbstractController
     /**
      * Wysyłka formularza „Zgłoś uwagę” z dialogu w pasku bocznym. Formularz jest w ramce Turbo "feedback",
      * więc odpowiedź podmienia tylko zawartość dialogu; bez JS to strona z otwartym dialogiem.
-     * Sukces: 200 z numerem i linkiem do issue oraz ukrytym pustym formularzem na następne zgłoszenie.
-     * Błąd walidacji: 422. Błąd GitHuba lub brak konfiguracji: 502 / 503 z formularzem wypełnionym
-     * wpisaną treścią i komunikatem.
      */
     #[Route('/uwagi', name: 'feedback_report', methods: ['POST'])]
     public function report(Request $request, FeedbackFormFactory $forms, Feedback $feedback): Response
