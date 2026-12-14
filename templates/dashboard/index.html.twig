@@ -30,7 +30,7 @@
                 <h2>Najbliższe plany</h2>
                 <ul class="feed">
                     {% for entry in upcoming %}
-                        {{ include('dashboard/_feed_entry.html.twig', {entry: entry, future: true}) }}
+                        {{ include('dashboard/_feed_entry.html.twig', {entry: entry, now: now}) }}
                     {% else %}
                         <li class="muted">Nic nie zaplanowano.</li>
                     {% endfor %}
@@ -40,7 +40,7 @@
                 <h2>Ostatnia aktywność</h2>
                 <ul class="feed">
                     {% for entry in recent %}
-                        {{ include('dashboard/_feed_entry.html.twig', {entry: entry, future: false}) }}
+                        {{ include('dashboard/_feed_entry.html.twig', {entry: entry, now: now}) }}
                     {% else %}
                         <li class="muted">Jeszcze nic się nie wydarzyło.</li>
                     {% endfor %}
