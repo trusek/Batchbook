@@ -23,6 +23,8 @@ final class DashboardController extends AbstractController
         $now = $clock->now();
 
         return $this->render('dashboard/index.html.twig', [
+            // Wyróżnienie planów liczone względem tego samego „teraz”, z którym wybrano listy.
+            'now' => $now,
             'has_batches' => $batches->count() > 0,
             'upcoming' => $entries->findUpcoming($now, self::UPCOMING_LIMIT),
             'recent' => $entries->findRecent($now, self::RECENT_LIMIT),

@@ -1,8 +1,8 @@
 {#
-    Parametry: entry.
+    Parametry: entry, now (chwila, względem której wpis jest przyszły).
 #}
 {% set batch = entry.batch %}
-<li data-feed-entry{% if entry is future %} class="is-future"{% endif %}>
+<li data-feed-entry{% if entry.isFutureAt(now) %} class="is-future"{% endif %}>
     <time datetime="{{ entry.occurredAt|date('Y-m-d\\TH:i') }}">
         <span data-feed-occurred-at>{{ entry.occurredAt|date('d.m.Y H:i') }}</span>
         <small>{{ entry.occurredAt|relative_day }}</small>
