@@ -1,11 +1,15 @@
 Uruchamianie, testy i pułapki Dockera na Windows: `docs/agents/dev-environment.md`.
 Serwer domowy (wdrożenie, logi, baza produkcyjna, sudo): `docs/agents/server.md`.
 
+## Komentarze w kodzie
+
+DRY dla wiedzy: komentarz, który opowiada to, co mówi kod (co robi metoda, jakie dane składa, dokąd wysyła formularz), jest duplikatem i rozjedzie się z kodem. Komentarz odpowiada na *dlaczego*: reguła biznesowa, powód decyzji, wymóg z zewnątrz (Turbo, cron, Discord, prawo). Gdy linijka prosi o objaśnienie *co* robi, popraw nazwę albo wydziel metodę. Docblock `@param`/`@return`/`@var` zostaje tylko dla typów, których nie wyrazi sygnatura PHP (`list<…>`, `array{…}`).
+
 ## Agent skills
 
 ### Issue tracker
 
-Issues and specs are GitHub Issues in `trusek/Batchbook`, used through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Przed pobraniem ticketu, utworzeniem gałęzi albo PR przeczytaj `docs/agents/issue-tracker.md` (GitHub Issues w `trusek/Batchbook`, przez `gh`).
 
 ### Triage labels
 
