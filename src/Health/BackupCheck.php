@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * a sprawdza o 7:05, więc już jedna pominięta kopia (28 h) jest zgłaszana.
  * Starszy przebieg albo brak pliku znaczy, że cron kopii nie działa.
  */
-final class BackupCheck
+final class BackupCheck implements ServiceCheck
 {
     public const MAX_AGE_HOURS = 26;
 
