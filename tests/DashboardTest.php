@@ -72,6 +72,19 @@ final class DashboardTest extends AppWebTestCase
         self::assertSame([['18.03.2026 09:00', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
+    public function testMarksPlansAsFutureButNotEntryAtExactlyNow(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('nastawione', '2026-03-15T12:00');
+        $this->addEntry('sprawdzić Blg', '2026-03-15T12:01');
+
+        $dashboard = $this->client->request('GET', '/');
+
+        self::assertSame(['sprawdzić Blg' => true], $this->futureFlags($dashboard, 'Najbliższe plany'));
+        self::assertSame(['nastawione' => false], $this->futureFlags($dashboard, 'Ostatnia aktywność'));
+    }
+
     public function testBatchNameLeadsToBatchPage(): void
     {
         $this->addBatch('Wino z aronii');
@@ -114,5 +127,18 @@ final class DashboardTest extends AppWebTestCase
             trim($e->filter('[data-feed-batch]')->text()),
             trim($e->filter('[data-feed-note]')->text()),
         ]);
+    }
+
+    /**
+     * @return array<string, bool> notatka => czy wpis jest wyróżniony jak plan
+     */
+    private function futureFlags(Crawler $dashboard, string $heading): array
+    {
+        $flags = [];
+        $this->feedSection($dashboard, $heading)->filter('[data-feed-entry]')->each(static function (Crawler $e) use (&$flags): void {
+            $flags[trim($e->filter('[data-feed-note]')->text())] = str_contains((string) $e->attr('class'), 'is-future');
+        });
+
+        return $flags;
     }
 }

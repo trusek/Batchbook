@@ -22,6 +22,6 @@ final class EntryExtension extends AbstractExtension
 
     public function isFuture(Entry $entry): bool
     {
-        return $entry->getOccurredAt() > $this->clock->now();
+        return $entry->isFutureAt($this->clock->now());
     }
 }

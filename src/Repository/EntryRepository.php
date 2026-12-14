@@ -14,6 +14,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class EntryRepository extends ServiceEntityRepository
 {
+    private const string FUTURE = 'e.occurredAt > :now';
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Entry::class);
@@ -39,7 +41,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findLastEntryDates(\DateTimeImmutable $now): array
     {
-        return $this->findDatePerBatch('MAX', 'e.occurredAt <= :now', $now);
+        return $this->findDatePerBatch('MAX', $this->wherePast($this->createQueryBuilder('e'), $now));
     }
 
     /**
@@ -47,7 +49,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findNextPlanDates(\DateTimeImmutable $now): array
     {
-        return $this->findDatePerBatch('MIN', 'e.occurredAt > :now', $now);
+        return $this->findDatePerBatch('MIN', $this->whereFuture($this->createQueryBuilder('e'), $now));
     }
 
     /**
@@ -55,12 +57,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findUpcoming(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->withBatch()
-            ->andWhere('e.occurredAt > :now')
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
-            ->orderBy('e.occurredAt', 'ASC')
-            ->addOrderBy('e.createdAt', 'ASC')
-            ->addOrderBy('e.id', 'ASC')
+        return $this->inJournalOrder($this->whereFuture($this->withBatch(), $now), 'ASC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -71,12 +68,7 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findRecent(\DateTimeImmutable $now, int $limit): array
     {
-        return $this->withBatch()
-            ->andWhere('e.occurredAt <= :now')
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
-            ->orderBy('e.occurredAt', 'DESC')
-            ->addOrderBy('e.createdAt', 'DESC')
-            ->addOrderBy('e.id', 'DESC')
+        return $this->inJournalOrder($this->wherePast($this->withBatch(), $now), 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -87,14 +79,11 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findOccurringBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
-        return $this->withBatch()
+        return $this->inJournalOrder($this->withBatch(), 'ASC')
             ->andWhere('e.occurredAt >= :from')
             ->andWhere('e.occurredAt < :to')
             ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
             ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
-            ->orderBy('e.occurredAt', 'ASC')
-            ->addOrderBy('e.createdAt', 'ASC')
-            ->addOrderBy('e.id', 'ASC')
             ->getQuery()
             ->getResult();
     }
@@ -107,16 +96,45 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Ten sam warunek co Entry::isFutureAt(): wpis o czasie równym „teraz” nie jest przyszły.
+     */
+    private function whereFuture(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $query
+            ->andWhere(self::FUTURE)
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+    }
+
+    private function wherePast(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $query
+            ->andWhere('NOT ('.self::FUTURE.')')
+            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+    }
+
+    /**
+     * Przy równym czasie wpisu decyduje kolejność dodania, a przy równym czasie dodania id,
+     * żeby kolejność była stała.
+     *
+     * @param 'ASC'|'DESC' $direction
+     */
+    private function inJournalOrder(QueryBuilder $query, string $direction): QueryBuilder
+    {
+        return $query
+            ->orderBy('e.occurredAt', $direction)
+            ->addOrderBy('e.createdAt', $direction)
+            ->addOrderBy('e.id', $direction);
+    }
+
+    /**
      * @param 'MIN'|'MAX' $aggregate
      *
      * @return array<int, \DateTimeImmutable> id nastawu => data
      */
-    private function findDatePerBatch(string $aggregate, string $condition, \DateTimeImmutable $now): array
+    private function findDatePerBatch(string $aggregate, QueryBuilder $entries): array
     {
-        $rows = $this->createQueryBuilder('e')
+        $rows = $entries
             ->select('IDENTITY(e.batch) AS batchId', $aggregate.'(e.occurredAt) AS entryDate')
-            ->where($condition)
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->groupBy('e.batch')
             ->getQuery()
             ->getArrayResult();
@@ -137,12 +155,9 @@ class EntryRepository extends ServiceEntityRepository
      */
     public function findJournal(Batch $batch): array
     {
-        return $this->createQueryBuilder('e')
-            ->where('e.batch = :batch')
+        return $this->inJournalOrder($this->createQueryBuilder('e'), 'DESC')
+            ->andWhere('e.batch = :batch')
             ->setParameter('batch', $batch)
-            ->orderBy('e.occurredAt', 'DESC')
-            ->addOrderBy('e.createdAt', 'DESC')
-            ->addOrderBy('e.id', 'DESC')
             ->getQuery()
             ->getResult();
     }

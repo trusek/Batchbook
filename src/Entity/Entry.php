@@ -62,6 +62,15 @@ class Entry
         $this->occurredAt = $occurredAt?->setTime((int) $occurredAt->format('H'), (int) $occurredAt->format('i'));
     }
 
+    /**
+     * Wpis przyszły to plan; wpis o czasie równym „teraz” już się wydarzył.
+     * Ten sam warunek stosuje EntryRepository::whereFuture() w zapytaniach.
+     */
+    public function isFutureAt(\DateTimeImmutable $now): bool
+    {
+        return null !== $this->occurredAt && $this->occurredAt > $now;
+    }
+
     public function getNote(): ?string
     {
         return $this->note;
