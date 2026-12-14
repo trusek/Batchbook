@@ -27,6 +27,18 @@ framework:
                 timeout: 10
                 max_duration: 10
 
+    # Błędy klienta (strona nie istnieje, boty, zły token CSRF, zła metoda) to nie błędy aplikacji. Symfony loguje
+    # je domyślnie na poziomie error, więc w logu (README: „Logi”) zasłaniałyby prawdziwe błędy.
+    exceptions:
+        Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
+            log_level: debug
+        Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException:
+            log_level: debug
+        Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException:
+            log_level: debug
+        Symfony\Component\HttpKernel\Exception\BadRequestHttpException:
+            log_level: debug
+
 when@test:
     framework:
         test: true
@@ -35,11 +47,3 @@ when@test:
             mock_response_factory: App\Tests\Fake\ExternalHttp
         session:
             storage_factory_id: session.storage.factory.mock_file
-        # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma
-        # te oczekiwane wyjątki poza logiem testów (var/log/test.log), w którym
-        # błąd oznacza prawdziwy problem albo test, który go celowo wywołuje.
-        exceptions:
-            Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
-                log_level: debug
-            Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException:
-                log_level: debug

@@ -1,8 +1,7 @@
 # Logi aplikacji (README: „Logi”): jedna linia JSON na wpis (czas, poziom, kanał, komunikat, kontekst),
-# żeby programy czytały log bez parsowania tekstu. Pliki rotują się codziennie, trzymamy 30 dni.
+# żeby programy czytały log bez parsowania tekstu. Pliki rotują się codziennie; trzymamy 30 ostatnich (cron pisze codziennie, więc to ok. 30 dni).
 monolog:
     channels:
-        - deprecation
         # Każda próba wysyłki na Discorda (App\Discord\DiscordChannel).
         - discord
         # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).

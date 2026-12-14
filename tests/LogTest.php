@@ -61,6 +61,14 @@ final class LogTest extends AppWebTestCase
         self::assertNotEmpty($errors, 'Niezłapany wyjątek zostawia wpis na poziomie error albo wyższym.');
     }
 
+    public function testMissingPageIsNotLoggedAsError(): void
+    {
+        $this->client->request('GET', '/nie-ma-takiej-strony');
+
+        self::assertResponseStatusCodeSame(404);
+        self::assertSame([], array_filter($this->logEntries(), static fn (array $entry): bool => $entry['level'] >= 400));
+    }
+
     /**
      * Wysyłka, nieudana wysyłka z URL-em w błędzie klienta HTTP, sprawdzenie usług (GET na webhook, token GitHuba)
      * i zgłoszenie uwagi: wszystko, co dotyka sekretów.
