@@ -16,6 +16,7 @@ final class BatchController extends AbstractController
     public function __construct(
         private readonly BatchRepository $batches,
         private readonly ClockInterface $clock,
+        private readonly BatchPage $page,
     ) {
     }
 
@@ -39,20 +40,18 @@ final class BatchController extends AbstractController
     }
 
     #[Route('/nastawy/{id}', name: 'batch_show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, BatchPage $page): Response
+    public function show(int $id): Response
     {
-        $batch = $this->batches->findVisible($id);
-        if (null === $batch) {
-            return $this->render('batch/not_found.html.twig', response: new Response(status: Response::HTTP_NOT_FOUND));
-        }
-
-        return $this->render(BatchPage::TEMPLATE, $page->parameters($batch));
+        return $this->page->show($id);
     }
 
     #[Route('/nastawy/{id}/edycja', name: 'batch_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $batch = $this->batches->findVisible($id) ?? throw $this->createNotFoundException();
+        $batch = $this->batches->findVisible($id);
+        if (null === $batch) {
+            return $this->page->notFound();
+        }
 
         $form = $this->createForm(BatchFormType::class, $batch);
         $form->handleRequest($request);
@@ -72,7 +71,10 @@ final class BatchController extends AbstractController
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
     {
-        $batch = $this->batches->findVisible($id) ?? throw $this->createNotFoundException();
+        $batch = $this->batches->findVisible($id);
+        if (null === $batch) {
+            return $this->page->notFound();
+        }
         $deleteForm->denyUnlessValid($request);
 
         $batch->markDeleted($this->clock->now());

@@ -5,31 +5,106 @@ namespace App\Controller;
 use App\Entity\Batch;
 use App\Entity\Entry;
 use App\Form\EntryFormType;
+use App\Repository\BatchRepository;
 use App\Repository\EntryRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Twig\Environment;
 
 /**
- * Strona nastawu wspólna dla wyświetlenia nastawu, błędu szybkiego wpisu i edycji wpisu.
+ * Kilka tras pokazuje stronę nastawu w różnych stanach, a szablon zależy od formularzy, ich nazw i statusów.
+ * Ta wiedza jest tylko tutaj, żeby kontrolery nie składały strony każdy po swojemu.
  */
 final class BatchPage
 {
-    public const TEMPLATE = 'batch/show.html.twig';
+    private const TEMPLATE = 'batch/show.html.twig';
+    private const NOT_FOUND_TEMPLATE = 'batch/not_found.html.twig';
+
+    // Osobna nazwa (entry_edit[...]), żeby pola nie kolidowały z szybkim wpisem na tej samej stronie.
+    private const EDIT_FORM_NAME = 'entry_edit';
 
     public function __construct(
+        private readonly BatchRepository $batches,
         private readonly EntryRepository $entries,
         private readonly ClockInterface $clock,
         private readonly FormFactoryInterface $formFactory,
         private readonly UrlGeneratorInterface $urls,
+        private readonly Environment $twig,
     ) {
+    }
+
+    public function show(int $batchId): Response
+    {
+        $batch = $this->batches->findVisible($batchId);
+        if (null === $batch) {
+            return $this->notFound();
+        }
+
+        return $this->respond($batch, $this->newEntryForm($batch));
+    }
+
+    public function addEntry(int $batchId, Request $request): Response
+    {
+        $batch = $this->batches->findVisible($batchId);
+        if (null === $batch) {
+            return $this->notFound();
+        }
+
+        $form = $this->newEntryForm($batch);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $this->entries->save($form->getData());
+
+            return $this->redirectTo($batch);
+        }
+
+        return $this->respond($batch, $form);
+    }
+
+    /**
+     * Odpowiedzią jest cała strona nastawu, nie sam formularz: Turbo wycina z niej ramkę wpisu ("entry-<id>"),
+     * a bez JS działa jak zwykła strona.
+     */
+    public function editEntry(int $entryId, Request $request): Response
+    {
+        $entry = $this->entries->findVisible($entryId);
+        if (null === $entry) {
+            return $this->notFound();
+        }
+        $batch = $entry->getBatch();
+
+        $form = $this->formFactory->createNamed(self::EDIT_FORM_NAME, EntryFormType::class, $entry, [
+            'action' => $this->urls->generate('entry_edit', ['id' => $entryId]),
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $this->entries->save($entry);
+
+            return $this->redirectTo($batch);
+        }
+
+        return $this->respond($batch, $this->newEntryForm($batch, focusNote: false), $form);
+    }
+
+    /**
+     * Brak wpisu też kończy się tą stroną: wpis bez nastawu nie ma własnej strony.
+     */
+    public function notFound(): Response
+    {
+        return new Response($this->twig->render(self::NOT_FOUND_TEMPLATE), Response::HTTP_NOT_FOUND);
     }
 
     /**
      * @return FormInterface<Entry>
      */
-    public function newEntryForm(Batch $batch, bool $focusNote = true): FormInterface
+    private function newEntryForm(Batch $batch, bool $focusNote = true): FormInterface
     {
         $entry = new Entry($batch, $this->clock->now());
         $entry->setOccurredAt($this->clock->now());
@@ -41,24 +116,43 @@ final class BatchPage
     }
 
     /**
-     * @param FormInterface<Entry>|null $entryForm
-     * @param FormInterface<Entry>|null $editForm  formularz edycji wpisu, wyświetlany w miejscu tego wpisu
-     *
-     * @return array<string, mixed>
+     * @param FormInterface<Entry>      $entryForm
+     * @param FormInterface<Entry>|null $editForm
      */
-    public function parameters(Batch $batch, ?FormInterface $entryForm = null, ?FormInterface $editForm = null): array
+    private function respond(Batch $batch, FormInterface $entryForm, ?FormInterface $editForm = null): Response
     {
         $parameters = [
             'batch' => $batch,
             'entries' => $this->entries->findJournal($batch),
-            'entry_form' => $entryForm ?? $this->newEntryForm($batch, focusNote: null === $editForm),
+            'entry_form' => $entryForm->createView(),
         ];
-
         if (null !== $editForm) {
             $parameters['edited_entry'] = $editForm->getData();
-            $parameters['edit_form'] = $editForm;
+            $parameters['edit_form'] = $editForm->createView();
         }
 
-        return $parameters;
+        // Turbo pokazuje odpowiedź na wysłany formularz tylko ze statusem błędu.
+        $rejected = self::isRejected($entryForm) || (null !== $editForm && self::isRejected($editForm));
+
+        return new Response(
+            $this->twig->render(self::TEMPLATE, $parameters),
+            $rejected ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK,
+        );
+    }
+
+    /**
+     * @param FormInterface<Entry> $form
+     */
+    private static function isRejected(FormInterface $form): bool
+    {
+        return $form->isSubmitted() && !$form->isValid();
+    }
+
+    private function redirectTo(Batch $batch): RedirectResponse
+    {
+        return new RedirectResponse(
+            $this->urls->generate('batch_show', ['id' => $batch->getId()]),
+            Response::HTTP_SEE_OTHER,
+        );
     }
 }

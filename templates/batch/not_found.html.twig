@@ -1,5 +1,11 @@
 {% extends 'base.html.twig' %}
 
+{#
+    Na tę stronę trafiają też żądania z ramek Turbo (edycja wpisu w ramce wpisu, zapis i usunięcie w ramce "journal"),
+    a ona nie ma tych ramek. Bez tej meta Turbo wpisałby w ramkę „Content missing”; z nią pokazuje całą stronę.
+#}
+{% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
+
 {% block title %}Nie ma takiego nastawu{% endblock %}
 
 {% block body %}

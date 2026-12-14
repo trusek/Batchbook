@@ -20,12 +20,11 @@ final class BatchPageTest extends AppWebTestCase
         self::assertSelectorTextNotContains('main', 'Inny nastaw');
     }
 
-    public function testUnknownBatchReturns404(): void
+    public function testUnknownBatchShowsBatchNotFoundPage(): void
     {
         $this->client->request('GET', '/nastawy/999');
 
-        self::assertResponseStatusCodeSame(404);
-        self::assertSelectorTextContains('main h1', 'Nie ma takiego nastawu');
+        $this->assertBatchNotFoundPage();
         self::assertSelectorExists('main a[href="/"]');
     }
 }

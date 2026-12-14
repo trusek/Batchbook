@@ -102,7 +102,7 @@ final class DeleteEntryTest extends AppWebTestCase
         self::assertSame(['ważny wpis'], array_column($this->journal($this->openBatch('Wino z aronii')), 1));
     }
 
-    public function testEditingOrDeletingDeletedEntryReturns404(): void
+    public function testEditingOrDeletingDeletedEntryShowsBatchNotFoundPage(): void
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
@@ -113,14 +113,14 @@ final class DeleteEntryTest extends AppWebTestCase
         $this->client->submit($deleteForm);
 
         $this->client->request('GET', $editUrl);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
         $this->client->request('POST', $editUrl, ['entry_edit' => ['note' => 'poprawka']]);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
         $this->client->submit($deleteForm);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
     }
 
-    public function testDeletingEntryOfDeletedBatchReturns404(): void
+    public function testDeletingEntryOfDeletedBatchShowsBatchNotFoundPage(): void
     {
         $this->addBatch('Pomyłka');
         $this->openBatch('Pomyłka');
@@ -130,7 +130,7 @@ final class DeleteEntryTest extends AppWebTestCase
         $this->deleteBatch('Pomyłka');
 
         $this->client->submit($deleteForm);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
     }
 
     private function entryDeleteForm(string $note): Form

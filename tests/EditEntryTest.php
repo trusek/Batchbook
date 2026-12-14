@@ -114,7 +114,7 @@ final class EditEntryTest extends AppWebTestCase
         self::assertSame([['10.03.2026 21:45', 'dodano pożywkę']], $this->journal($this->openBatch('Wino z aronii')));
     }
 
-    public function testEditingEntryOfDeletedBatchReturns404(): void
+    public function testEditingEntryOfDeletedBatchShowsBatchNotFoundPage(): void
     {
         $this->addBatch('Pomyłka');
         $this->openBatch('Pomyłka');
@@ -124,8 +124,23 @@ final class EditEntryTest extends AppWebTestCase
         $this->deleteBatch('Pomyłka');
 
         $this->client->request('GET', $editUrl);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
         $this->client->request('POST', $editUrl, ['entry_edit' => ['note' => 'po usunięciu']]);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
+    }
+
+    public function testEditingDeletedEntryShowsBatchNotFoundPage(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $page = $this->addEntry('pomyłka');
+        $editUrl = $this->entryWithNote($page, 'pomyłka')->selectLink('Edytuj wpis')->link()->getUri();
+
+        $this->deleteEntry('pomyłka');
+
+        $this->client->request('GET', $editUrl);
+        $this->assertBatchNotFoundPage();
+        $this->client->request('POST', $editUrl, ['entry_edit' => ['note' => 'poprawka']]);
+        $this->assertBatchNotFoundPage();
     }
 }

@@ -44,7 +44,7 @@ final class DeleteBatchTest extends AppWebTestCase
         self::assertNotSame('', $formNode->getAttribute('data-confirm-message-value'));
     }
 
-    public function testDeletedBatchPageEditAndEntriesReturn404(): void
+    public function testDeletedBatchPageEditAndEntriesShowBatchNotFoundPage(): void
     {
         $this->addBatch('Pomyłka');
         $this->openBatch('Pomyłka');
@@ -54,16 +54,16 @@ final class DeleteBatchTest extends AppWebTestCase
         $this->deleteBatch('Pomyłka');
 
         $this->client->request('GET', $batchUrl);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
 
         $this->client->request('GET', $batchUrl.'/edycja');
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
 
         $this->client->request('POST', $batchUrl.'/wpisy', ['entry' => ['note' => 'Po usunięciu']]);
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
 
         $this->client->request('POST', $batchUrl.'/usun');
-        self::assertResponseStatusCodeSame(404);
+        $this->assertBatchNotFoundPage();
     }
 
     public function testDeleteWithoutValidCsrfTokenIsRejected(): void

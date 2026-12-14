@@ -56,4 +56,18 @@ final class EditBatchTest extends AppWebTestCase
         $list = $this->client->request('GET', '/');
         self::assertSame('Miód z lipy', $this->batchRows($list)[0][0]);
     }
+
+    public function testEditingDeletedBatchShowsBatchNotFoundPage(): void
+    {
+        $this->addBatch('Pomyłka');
+        $this->openBatchEdit('Pomyłka');
+        $editUrl = $this->client->getRequest()->getUri();
+
+        $this->deleteBatch('Pomyłka');
+
+        $this->client->request('GET', $editUrl);
+        $this->assertBatchNotFoundPage();
+        $this->client->request('POST', $editUrl, ['batch' => ['name' => 'Po usunięciu']]);
+        $this->assertBatchNotFoundPage();
+    }
 }
