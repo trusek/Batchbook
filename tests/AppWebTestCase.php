@@ -322,6 +322,12 @@ abstract class AppWebTestCase extends WebTestCase
         $this->client->submitForm('Usuń wpis', $values);
     }
 
+    protected function assertBatchNotFoundPage(): void
+    {
+        self::assertResponseStatusCodeSame(404);
+        self::assertSelectorTextContains('main h1', 'Nie ma takiego nastawu');
+    }
+
     protected function sidebarItem(Crawler $page, string $name): Crawler
     {
         $item = $page->filter('[data-batch]')->reduce(
