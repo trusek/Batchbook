@@ -4,6 +4,8 @@ namespace App\Discord;
 
 use App\Health\CheckResult;
 use App\Health\ServiceCheck;
+use Monolog\Attribute\WithMonologChannel;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -11,11 +13,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Kanał Discorda: wysyłka wiadomości przez webhook, bez bota i ponawiania.
- * URL webhooka to sekret: nie trafia do komunikatów błędów.
+ * URL webhooka to sekret: nie trafia do komunikatów błędów ani do logu.
+ * Każda próba wysyłki, także dry-run i pominięta, zostawia wpis w logu (kanał discord).
  *
  * Klient `discord.client` (config/packages/framework.yaml) ma limit czasu;
  * w testach żądania przejmuje udawany webhook (tests/Fake/DiscordWebhook.php).
  */
+#[WithMonologChannel('discord')]
 final class DiscordChannel implements ServiceCheck
 {
     /** Limit znaków wiadomości Discorda. */
@@ -31,10 +35,19 @@ final class DiscordChannel implements ServiceCheck
         private readonly string $webhookUrl,
         #[Autowire(env: 'APP_URL')]
         private readonly string $appUrl,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
-    public function deliver(?string $content, bool $dryRun): Delivery
+    public function deliver(MessageKind $kind, ?string $content, bool $dryRun): Delivery
+    {
+        $delivery = $this->attempt($content, $dryRun);
+        $this->log($kind, $delivery);
+
+        return $delivery;
+    }
+
+    private function attempt(?string $content, bool $dryRun): Delivery
     {
         if (null === $content) {
             return Delivery::nothingToSend();
@@ -83,6 +96,23 @@ final class DiscordChannel implements ServiceCheck
             401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w .env na serwerze.', $status)),
             default => CheckResult::failing(sprintf('Discord odpowiedział HTTP %d.', $status)),
         };
+    }
+
+    private function log(MessageKind $kind, Delivery $delivery): void
+    {
+        $context = ['kind' => $kind->value, 'outcome' => $delivery->outcome->value];
+        if (DeliveryOutcome::Failed === $delivery->outcome) {
+            $this->logger->error('Nieudana wysyłka na Discorda.', $context + ['reason' => $delivery->reason]);
+
+            return;
+        }
+
+        $this->logger->info(match ($delivery->outcome) {
+            DeliveryOutcome::Sent => 'Wysłano wiadomość na Discorda.',
+            DeliveryOutcome::DryRun => 'Wiadomość na Discorda tylko wypisana (dry-run).',
+            DeliveryOutcome::Disabled => 'Pominięto wysyłkę na Discorda: pusty DISCORD_WEBHOOK_URL.',
+            DeliveryOutcome::NothingToSend => 'Pominięto wysyłkę na Discorda: nic do wysłania.',
+        }, $context);
     }
 
     private function isConfigured(): bool

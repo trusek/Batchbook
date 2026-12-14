@@ -9,3 +9,9 @@
 
 controllers:
     resource: routing.controllers
+
+when@test:
+    # Błąd aplikacji na żądanie dla testu logu (tests/LogTest.php).
+    test_failing_page:
+        path: /test/blad-aplikacji
+        controller: App\Tests\Fake\FailingController

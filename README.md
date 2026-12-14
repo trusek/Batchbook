@@ -191,3 +191,17 @@ php bin/console app:health:check --dry-run  # sprawdza i zapisuje, ale treść w
 ```
 
 Gdy nie działa sam Discord, wiadomość nie dojdzie: wtedy widać to tylko po kropce. Testy nie łączą się z GitHubem ani Discordem (`tests/Fake/`), a plik stanu kopii zapisują same (`AppWebTestCase::backupRan()`).
+
+## Logi
+
+Aplikacja loguje przez Monolog (`config/packages/monolog.yaml`): jeden wpis to jedna linia JSON z polami `datetime`, `level_name` (i liczbowym `level`), `channel`, `message`, `context` (oraz pustym `extra`). W logu zawsze są:
+
+- **błędy aplikacji**: niezłapane wyjątki i błędy PHP, na poziomie `ERROR` albo `CRITICAL` (wszystkie kanały oprócz `http_client`);
+- **każda próba wysyłki na Discorda** (kanał `discord`), także dry-run, wyłączona (pusty `DISCORD_WEBHOOK_URL`) i „nic do wysłania”: wysłane i pominięte na `INFO`, nieudane na `ERROR`. W kontekście `kind` (`reminder`, `service_status`), `outcome` (`sent`, `dry_run`, `disabled`, `nothing_to_send`, `failed`) i przy nieudanej `reason`;
+- **każde sprawdzenie stanu usług** (kanał `health`), z crona i z przycisku „Sprawdź teraz”: wpis dla każdej usługi, działająca na `INFO`, niedziałająca na `WARNING`. W kontekście `service` (`backups`, `feedback`, `discord`) i `detail`, czyli opis, co poprawić.
+
+Do logu nie trafia URL webhooka Discorda ani token GitHuba. Kanał `http_client` jest pominięty, bo jego wpisy zawierają URL żądania.
+
+Pliki leżą w `var/log/` jako `<środowisko>-RRRR-MM-DD.log` (na serwerze `prod-…`). Rotują się codziennie, trzymamy 30 ostatnich. Na serwerze `var/log` to osobny wolumen `batchbook_log_data`, więc logi przetrwają wdrożenie, tak jak baza, i nie trafiają do kopii bazy. Jak je czytać: [`docs/agents/server.md`](docs/agents/server.md#logi).
+
+Testy piszą do osobnego `var/log/test.log` (czyszczonego przed każdym testem), nigdy do logu dev ani prod.

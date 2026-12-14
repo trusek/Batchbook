@@ -36,8 +36,8 @@ when@test:
         session:
             storage_factory_id: session.storage.factory.mock_file
         # Testy celowo wywołują 404 i błędny token CSRF. Poziom debug trzyma
-        # te oczekiwane wyjątki poza wyjściem PHPUnit, więc [error] w
-        # composer check oznacza prawdziwy problem.
+        # te oczekiwane wyjątki poza logiem testów (var/log/test.log), w którym
+        # błąd oznacza prawdziwy problem albo test, który go celowo wywołuje.
         exceptions:
             Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
                 log_level: debug

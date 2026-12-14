@@ -1,0 +1,49 @@
+# Logi aplikacji (README: „Logi”): jedna linia JSON na wpis (czas, poziom, kanał, komunikat, kontekst),
+# żeby programy czytały log bez parsowania tekstu. Pliki rotują się codziennie, trzymamy 30 dni.
+monolog:
+    channels:
+        - deprecation
+        # Każda próba wysyłki na Discorda (App\Discord\DiscordChannel).
+        - discord
+        # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).
+        - health
+
+when@prod: &handlers
+    monolog:
+        handlers:
+            # Błędy z całej aplikacji (niezłapane wyjątki, błędy PHP). Bez kanału http_client: jego wpisy
+            # zawierają URL żądania, a URL webhooka Discorda to sekret. Kanały discord i health zbiera handler app.
+            errors:
+                type: rotating_file
+                path: '%kernel.logs_dir%/%kernel.environment%.log'
+                max_files: 30
+                level: error
+                formatter: monolog.formatter.json
+                channels: ['!http_client', '!discord', '!health']
+            app:
+                type: rotating_file
+                path: '%kernel.logs_dir%/%kernel.environment%.log'
+                max_files: 30
+                level: info
+                formatter: monolog.formatter.json
+                channels: [discord, health]
+
+when@dev: *handlers
+
+# Ten sam podział i format, ale w jednym pliku bez daty w nazwie (var/log/test.log), który testy czytają
+# i czyszczą przed każdym testem (AppWebTestCase::logEntries()).
+when@test:
+    monolog:
+        handlers:
+            errors:
+                type: stream
+                path: '%kernel.logs_dir%/test.log'
+                level: error
+                formatter: monolog.formatter.json
+                channels: ['!http_client', '!discord', '!health']
+            app:
+                type: stream
+                path: '%kernel.logs_dir%/test.log'
+                level: info
+                formatter: monolog.formatter.json
+                channels: [discord, health]

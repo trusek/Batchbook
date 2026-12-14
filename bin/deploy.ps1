@@ -6,7 +6,8 @@
 #
 # Serwer to alias SSH "serwer" z ~/.ssh/config. Na serwerze w ~/batchbook
 # leżą compose.yaml (nadpisywany przy każdym wdrożeniu) i .env z APP_SECRET
-# (tworzony raz, potem nieruszany). Dane są na wolumenie batchbook_db_data.
+# (tworzony raz, potem nieruszany). Dane są na wolumenie batchbook_db_data,
+# log aplikacji na batchbook_log_data; oba przetrwają wdrożenie.
 # Skrypt instaluje też w crontabie użytkownika linijki z przypomnieniami
 # (README: "Przypomnienia"), kopią bazy (README: "Kopie zapasowe bazy") i stanem
 # usług (README: "Stan usług"): usuwa
