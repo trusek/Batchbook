@@ -4,6 +4,7 @@
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
     ->exclude(['var', 'tests/Tools/PHPStan/data'])
+    // Pliki zarządzane przez Symfony (Flex, generowany reference.php): ręczne zmiany nadpisze framework.
     ->notPath([
         'config/bundles.php',
         'config/reference.php',
@@ -17,5 +18,4 @@ return (new PhpCsFixer\Config())
         'phpdoc_trim' => true,
     ])
     ->setFinder($finder)
-    ->setCacheFile(__DIR__.'/var/.php-cs-fixer.cache')
 ;

@@ -1,5 +1,6 @@
 Running, tests and Docker-on-Windows pitfalls: `docs/agents/dev-environment.md`.
 Home server (deployment, logs, production database, sudo): `docs/agents/server.md`.
+Coding standards (comments say *why*, not *what*): `CODING_STANDARDS.md`.
 
 ## Agent skills
 
