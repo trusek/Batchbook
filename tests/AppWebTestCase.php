@@ -326,6 +326,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         self::assertResponseStatusCodeSame(404);
         self::assertSelectorTextContains('main h1', 'Nie ma takiego nastawu');
+        self::assertSelectorExists('head meta[name="turbo-visit-control"][content="reload"]');
     }
 
     protected function sidebarItem(Crawler $page, string $name): Crawler
