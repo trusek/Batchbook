@@ -25,12 +25,16 @@ use Symfony\Component\DomCrawler\Crawler;
  * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook).
  * - Bez backupRan() pliku stanu kopii nie ma, jak przed pierwszą kopią.
  * - Log Monologa trafia do var/log/test.log, nie do logu dev ani prod; logEntries() czyta wpisy z bieżącego testu.
+ * - Każdy test zaczyna jako zalogowany Właściciel (logIn() w setUp()); logOut() przełącza na Gościa.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
     use ClockSensitiveTrait;
 
     protected const DEFAULT_NOW = '2026-03-15 12:00:00';
+
+    /** Hasło, którego hash jest w .env.test (OWNER_PASSWORD_HASH). */
+    protected const OWNER_PASSWORD = 'haslo-wlasciciela';
 
     protected KernelBrowser $client;
 
@@ -46,6 +50,32 @@ abstract class AppWebTestCase extends WebTestCase
         GitHubApi::reset();
         DiscordWebhook::reset();
         $this->removeStatusFiles();
+        $this->logIn();
+        self::assertResponseRedirects();
+    }
+
+    /**
+     * Nie podąża za przekierowaniem (sukces: 303 na stronę powrotu, złe hasło: 422 z formularzem).
+     */
+    protected function logIn(string $password = self::OWNER_PASSWORD, string $from = '/logowanie'): Crawler
+    {
+        $this->client->request('GET', $from);
+        if ($this->client->getResponse()->isRedirect()) {
+            $this->client->followRedirect();
+        }
+
+        return $this->client->submitForm('Zaloguj', ['login[password]' => $password]);
+    }
+
+    /**
+     * Przez przycisk „Wyloguj” w pasku bocznym; dalej test działa jako Gość.
+     */
+    protected function logOut(): Crawler
+    {
+        $this->client->request('GET', '/');
+        $this->client->submitForm('Wyloguj');
+
+        return $this->client->followRedirect();
     }
 
     protected function tearDown(): void
@@ -80,6 +110,26 @@ abstract class AppWebTestCase extends WebTestCase
     protected function withoutAppUrl(): void
     {
         $this->withEmptyEnv('APP_URL');
+    }
+
+    /**
+     * Aplikacja widzi podany OWNER_PASSWORD_HASH, pusty = logowanie nieskonfigurowane. Działa od następnego żądania.
+     */
+    protected function withOwnerPasswordHash(string $hash): void
+    {
+        $this->withEmptyEnv('OWNER_PASSWORD_HASH');
+        $_ENV['OWNER_PASSWORD_HASH'] = $_SERVER['OWNER_PASSWORD_HASH'] = $hash;
+    }
+
+    /**
+     * Ten sam hash co w .env.test, więc ciasteczko zalogowanego Właściciela znów jest ważne.
+     */
+    protected function restoreOwnerPasswordHash(): void
+    {
+        $name = 'OWNER_PASSWORD_HASH';
+        if (isset($this->savedEnv[$name])) {
+            $_ENV[$name] = $_SERVER[$name] = $this->savedEnv[$name];
+        }
     }
 
     private function withEmptyEnv(string $name): void

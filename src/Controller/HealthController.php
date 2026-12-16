@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Health\ServiceHealth;
+use App\Owner\OwnerOnly;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,6 +17,7 @@ final class HealthController extends AbstractController
     public const TOKEN_ID = 'health-check';
     public const TOKEN_FIELD = '_csrf_token';
 
+    #[OwnerOnly]
     #[Route('/stan-uslug', name: 'health', methods: ['GET'])]
     public function show(ServiceHealth $health, ClockInterface $clock): Response
     {
@@ -28,6 +30,7 @@ final class HealthController extends AbstractController
      * Bez wiadomości na Discorda: tę wysyła tylko cron.
      * Może potrwać do kilkunastu sekund, gdy GitHub albo Discord nie odpowiada.
      */
+    #[OwnerOnly]
     #[Route('/stan-uslug', name: 'health_check', methods: ['POST'])]
     public function check(Request $request, ServiceHealth $health, ClockInterface $clock): Response
     {

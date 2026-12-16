@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+
+{#
+    Logowanie Właściciela samym hasłem (ADR 0003). Gość trafia tu też z wysłanego formularza w ramce Turbo
+    (np. „journal”), a ta strona nie ma ramek: bez tej meta Turbo wpisałby w ramkę „Content missing”.
+
+    Parametry: form (LoginFormType), configured (czy na serwerze jest hash hasła).
+#}
+{% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
+
+{% block title %}Logowanie{% endblock %}
+
+{% block body %}
+    <div class="login-form">
+        <h1>Logowanie</h1>
+        <p class="muted">Dziennik czyta każdy. Zmieniać go może tylko Właściciel po zalogowaniu.</p>
+        {% if not configured %}
+            <p class="feedback-error" data-login-not-configured>Logowanie nie jest skonfigurowane: na serwerze brakuje hasha hasła. Aplikacja działa tylko do odczytu.</p>
+        {% endif %}
+        {{ form_start(form) }}
+            {{ form_row(form.password) }}
+            {{ form_rest(form) }}
+            <div class="form-actions">
+                <button type="submit">Zaloguj</button>
+                <a href="{{ path('dashboard') }}">Anuluj</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

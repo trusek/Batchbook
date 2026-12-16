@@ -1,0 +1,21 @@
+# Publiczny podgląd przez Tailscale Funnel, zapis za hasłem Właściciela
+
+Dziennik jest dostępny z internetu pod stałym adresem `https://batchbook.<tailnet>.ts.net`, który wystawia Tailscale Funnel z serwera domowego. Każdy Gość może go czytać. Zapis wymaga zalogowania: nastawy, wpisy, „Zgłoś uwagę” i odświeżenie stanu usług. Logowanie to samo hasło Właściciela, bez nazwy użytkownika i bez kont. Jego hash leży w `.env` na serwerze.
+
+Odwracamy tym ustalenie z triage #31: prywatny tunel, dostęp tylko dla Właściciela, bez logowania. Właściciel chce pokazywać dziennik innym. Jedno hasło wystarcza, bo pisze tylko jedna osoba. Konta, role i rejestracja niczego by nie dodały.
+
+## Rozważone opcje
+
+- **Cloudflare Tunnel z własną domeną**: daje ładny adres, ale wymaga kupienia domeny i przeniesienia jej DNS do Cloudflare'a. Bez domeny adres `trycloudflare.com` zmienia się przy każdym restarcie.
+- **Przekierowanie portów + reverse proxy z Let's Encrypt**: otwiera port domowego routera na świat i wymaga domeny lub DDNS.
+- **Prywatny tunel bez logowania** (pierwotny kierunek z #31): nie pozwala pokazać dziennika nikomu poza Właścicielem.
+
+Funnel daje stały adres z HTTPS bez domeny i bez otwierania routera. Cena to mniej czytelny adres i zależność od infrastruktury Tailscale.
+
+## Konsekwencje
+
+- Kontener publikuje port tylko na `127.0.0.1`, a jedynym wejściem jest Funnel, także z sieci domowej. Adres `http://192.168.1.12:8080` przestaje działać, hasło nigdy nie idzie otwartym HTTP, a omijanie `ufw` przez Dockera (#32) traci znaczenie.
+- Gość nie widzi przycisków zapisu, „Zgłoś uwagę” ani niczego ze stanu usług: kropki, komunikatu na pulpicie, strony. Zgłoszenia zakładają issue tokenem serwera w publicznym repozytorium (ADR 0001), a stan usług opisuje infrastrukturę, nie dziennik. Strony mają `noindex`.
+- Pusty hash w `.env` oznacza, że nikt się nie zaloguje (aplikacja działa wtedy tylko do odczytu), a stan usług zgłasza brak konfiguracji. Sesja trwa 90 dni od ostatniej wizyty. Zmiana hasła wylogowuje wszystkie urządzenia.
+- Ochronę przed zgadywaniem daje tylko limit prób: 5 nieudanych na 15 minut, każda zapisana w logu. Tailscale nie dokumentuje, czy Funnel przekazuje IP klienta. Jeśli go nie przekazuje, limit jest wspólny dla wszystkich i ktoś zgadujący hasło może na kwadrans zablokować logowanie. Przyjmujemy to ryzyko: odczyt działa dalej, a zapamiętana sesja chroni urządzenia Właściciela.
+- Funnel wystawiamy dopiero wtedy, gdy logowanie działa na produkcji.

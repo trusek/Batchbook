@@ -134,9 +134,28 @@ docker build --target prod -t batchbook-backup-test .
 docker run --rm -v //var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/repo:ro" docker:cli sh /repo/tests/backup/backup-db.test.sh
 ```
 
+## Logowanie
+
+Dziennik czyta każdy **Gość**, a zmieniać go może tylko **Właściciel** po zalogowaniu samym hasłem, bez nazwy użytkownika i bez kont ([ADR 0003](docs/adr/0003-publiczny-podglad-przez-tailscale-funnel.md), [`GLOSSARY.md`](GLOSSARY.md)). Gość nie widzi przycisków zmiany, „Zgłoś uwagę” ani niczego ze stanu usług. Trasy, które zmieniają dane, wysyłają coś na zewnątrz albo pokazują stan usług, odsyłają Gościa na `/logowanie`, a po zalogowaniu wraca on na otwartą stronę. Te same zasady obowiązują w sieci domowej, bez wyjątków po IP. Strony mają `noindex`, a `/robots.txt` zabrania indeksowania.
+
+Po zalogowaniu Właściciela pamięta ciasteczko przez 90 dni od ostatniej wizyty; „Wyloguj” jest na dole paska bocznego. Ciasteczko jest podpisane z użyciem `APP_SECRET` i hasha hasła, więc zmiana hasła (albo `APP_SECRET`) wylogowuje wszystkie urządzenia.
+
+Na serwerze jest tylko hash hasła, w zmiennej `OWNER_PASSWORD_HASH`. Pusty hash znaczy, że nikt się nie zaloguje: aplikacja działa wtedy tylko do odczytu, a stan usług pokazuje „Logowanie” jako niedziałające. Ustawienie albo zmiana hasła na serwerze:
+
+```sh
+cd ~/batchbook
+read -rsp 'Hasło: ' HASLO; echo
+printf '%s' "$HASLO" | docker compose exec -T app php -r 'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT), PHP_EOL;'
+unset HASLO
+```
+
+Wypisany hash wpisz do `~/batchbook/.env` **w apostrofach**, bo zawiera znaki `$`, które Compose bez apostrofów potraktowałby jak zmienne: `OWNER_PASSWORD_HASH='$2y$12$…'`. Potem `docker compose up -d`. Hasła nie ma ani w historii powłoki, ani w pliku.
+
+Lokalnie (`dev` i dane demo) hasło to `test`: jawny hash jest w `.env.dev`, własny ustaw w `.env.dev.local`. Testy logują się przed każdym testem hasłem z `.env.test` (`AppWebTestCase`).
+
 ## Zgłaszanie uwag
 
-Przycisk „Zgłoś uwagę” na dole paska bocznego zakłada issue w [`trusek/Batchbook`](https://github.com/trusek/Batchbook/issues) z etykietą `needs-triage`, ze ścieżką strony, z której zgłoszono ([ADR 0001](docs/adr/0001-zgloszenia-przez-api-github.md)). Repozytorium jest publiczne: do issue trafia tylko tytuł, opis i ścieżka, bez danych nastawów.
+Przycisk „Zgłoś uwagę” na dole paska bocznego (tylko dla Właściciela) zakłada issue w [`trusek/Batchbook`](https://github.com/trusek/Batchbook/issues) z etykietą `needs-triage`, ze ścieżką strony, z której zgłoszono ([ADR 0001](docs/adr/0001-zgloszenia-przez-api-github.md)). Repozytorium jest publiczne: do issue trafia tylko tytuł, opis i ścieżka, bez danych nastawów.
 
 Zgłaszanie wymaga tokena GitHuba w zmiennej `GITHUB_TOKEN`. Bez niego dialog mówi, że zgłaszanie nie jest skonfigurowane.
 
@@ -178,10 +197,11 @@ Aplikacja sprawdza usługi, od których zależy, a których awarii nie widać od
 - **Kopie zapasowe bazy**: plik stanu zapisany przez `backup-db.sh`. Nie działają, gdy ostatni przebieg się nie udał (np. pendrive niezamontowany), był ponad 26 godzin temu (cron kopii nie działa, wystarczy jedna pominięta kopia) albo pliku stanu nie ma.
 - **Zgłaszanie uwag (GitHub)**: odczyt repozytorium z `GITHUB_TOKEN`, bez zakładania issue. Nie działa przy braku tokena, tokenie odrzuconym lub wygasłym, niedostępnym GitHubie i gdy token wygasa w ciągu 14 dni. Uprawnień tokena (dostęp do repozytorium, zapis issue) nie sprawdza: repozytorium jest publiczne, więc odczyt udaje się każdym ważnym tokenem, a zapisu nie da się sprawdzić bez zakładania issue.
 - **Discord (przypomnienia)**: odczyt webhooka (`GET` na `DISCORD_WEBHOOK_URL`), bez wysyłania wiadomości.
+- **Logowanie**: hash hasła Właściciela w `OWNER_PASSWORD_HASH`. Nie działa, gdy jest pusty albo nie jest hashem hasła (np. wpisany bez apostrofów, więc Compose zjadł znaki `$`). Patrz „Logowanie”.
 
 Ostatni wynik każdej usługi jest w pliku `var/data/service-status.json` (nadpisywany przy każdym sprawdzeniu, bez historii), a nie w bazie: inaczej codzienne sprawdzenie zmieniałoby bazę i skrypt kopii zapisywałby nową kopię każdej nocy.
 
-Kropka na prawym brzegu wiersza z nazwą aplikacji w pasku bocznym pokazuje ostatni wynik: zielona, gdy wszystko działa, pomarańczowa, gdy część usług nie działa, czerwona, gdy żadna, szara, gdy jeszcze nie sprawdzano albo ostatnie sprawdzenie jest starsze niż 48 godzin. Prowadzi do strony `/stan-uslug` z opisem, co poprawić, i przyciskiem „Sprawdź teraz” (bez wiadomości na Discorda). Gdy nie wszystko działa, pulpit pokazuje nad listami komunikat z nazwami niedziałających usług (albo o nieznanym stanie) i linkiem do tej strony.
+Stan usług widzi tylko Właściciel. Kropka na prawym brzegu wiersza z nazwą aplikacji w pasku bocznym pokazuje ostatni wynik: zielona, gdy wszystko działa, pomarańczowa, gdy część usług nie działa, czerwona, gdy żadna, szara, gdy jeszcze nie sprawdzano albo ostatnie sprawdzenie jest starsze niż 48 godzin. Prowadzi do strony `/stan-uslug` z opisem, co poprawić, i przyciskiem „Sprawdź teraz” (bez wiadomości na Discorda). Gdy nie wszystko działa, pulpit pokazuje nad listami komunikat z nazwami niedziałających usług (albo o nieznanym stanie) i linkiem do tej strony.
 
 Na serwerze sprawdzenie uruchamia cron użytkownika `wojtek` codziennie o 7:05 czasu hosta (UTC), po kopii i przypomnieniach. Linijkę ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`. Gdy coś nie działa, na kanał przypomnień przychodzi jedna wiadomość z listą problemów i linkiem do strony stanu (z `APP_URL`); gdy wszystko działa, nic nie przychodzi. Wyjście trafia do `~/batchbook/health.log`.
 

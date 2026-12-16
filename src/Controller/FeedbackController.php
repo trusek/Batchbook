@@ -6,6 +6,7 @@ use App\Feedback\Feedback;
 use App\Feedback\FeedbackFailure;
 use App\Feedback\FeedbackFormFactory;
 use App\Feedback\FeedbackResult;
+use App\Owner\OwnerOnly;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,6 +19,7 @@ final class FeedbackController extends AbstractController
      * Wysyłka formularza „Zgłoś uwagę” z dialogu w pasku bocznym. Formularz jest w ramce Turbo "feedback",
      * więc odpowiedź podmienia tylko zawartość dialogu; bez JS to strona z otwartym dialogiem.
      */
+    #[OwnerOnly]
     #[Route('/uwagi', name: 'feedback_report', methods: ['POST'])]
     public function report(Request $request, FeedbackFormFactory $forms, Feedback $feedback): Response
     {

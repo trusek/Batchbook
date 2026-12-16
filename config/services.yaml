@@ -35,5 +35,9 @@ when@test:
     services:
         # Udawane usługi zewnętrzne (framework.http_client.mock_response_factory).
         App\Tests\Fake\ExternalHttp: ~
+        # Ciasteczka klienta testowego liczą ważność od zamrożonego zegara, nie od prawdziwego czasu.
+        test.client.cookiejar:
+            class: App\Tests\Fake\MockedClockCookieJar
+            shared: false
         App\Tests\Fake\FailingController:
             tags: [controller.service_arguments]
