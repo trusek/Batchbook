@@ -3,9 +3,9 @@
 {% block title %}Pulpit{% endblock %}
 
 {% block body %}
-    {# Komunikat o stanie usług, gdy coś nie działa albo stan jest nieznany; przy wszystkich działających go nie ma. #}
-    {% set health = service_health() %}
-    {% if health.needsNotice %}
+    {# Komunikat o stanie usług dla Właściciela, gdy coś nie działa albo stan jest nieznany; przy wszystkich działających go nie ma. #}
+    {% set health = is_owner() ? service_health() : null %}
+    {% if health and health.needsNotice %}
         <p class="health-notice health-{{ health.level.value }}" data-health-notice>
             <span class="health-dot health-{{ health.level.value }}" aria-hidden="true"></span>
             {% if health.knownFailing is not empty %}
@@ -21,7 +21,9 @@
         <div class="blank">
             <h1>Zacznij dziennik</h1>
             <p>Nie ma jeszcze żadnych nastawów.</p>
-            <a href="{{ path('batch_new') }}" role="button">Dodaj nastaw</a>
+            {% if is_owner() %}
+                <a href="{{ path('batch_new') }}" role="button">Dodaj nastaw</a>
+            {% endif %}
         </div>
     {% else %}
         <h1>Pulpit</h1>

@@ -9,8 +9,8 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Stan usług (#42): polecenie app:health:check sprawdza kopie zapasowe bazy, zgłaszanie uwag (token GitHuba)
- * i webhook Discorda, zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
+ * Stan usług (#42): polecenie app:health:check sprawdza kopie zapasowe bazy, zgłaszanie uwag (token GitHuba),
+ * webhook Discorda i hash hasła Właściciela (#68), zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
  * GitHub i Discord są udawane (Fake\GitHubApi, Fake\DiscordWebhook), stan kopii to plik pisany przez skrypt kopii.
  *
  * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw).
@@ -38,7 +38,7 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('2026-03-15: nie działa: Kopie zapasowe bazy, Zgłaszanie uwag (GitHub). Wysłano wiadomość.', $result['output']);
         self::assertSame(
-            "**Stan usług: nie działa 2 z 3**\n"
+            "**Stan usług: nie działa 2 z 4**\n"
             ."• Kopie zapasowe bazy: Ostatnia kopia (15.03.2026 04:00) nieudana: brak znacznika /mnt/backup/batchbook/.batchbook-backup (pendrive niezamontowany?)\n"
             ."• Zgłaszanie uwag (GitHub): GitHub odrzucił token: jest nieprawidłowy albo wygasł. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env (instrukcja w README).\n"
             .'Szczegóły: http://batchbook.test/stan-uslug',
@@ -100,6 +100,26 @@ final class ServiceHealthTest extends AppWebTestCase
 
         self::assertStringContainsString('• Zgłaszanie uwag (GitHub): Zgłaszanie nie jest skonfigurowane: brak GITHUB_TOKEN w .env', $this->onlyDiscordMessage());
         self::assertSame([], $this->gitHubRequests());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function ownerPasswordProblems(): iterable
+    {
+        yield 'pusty hash' => ['', 'Brak OWNER_PASSWORD_HASH w .env: nikt się nie zaloguje, aplikacja działa tylko do odczytu.'];
+        yield 'hash bez znaków $ (wpisany bez apostrofów)' => ['2y10abc', 'OWNER_PASSWORD_HASH w .env nie jest hashem hasła: nikt się nie zaloguje.'];
+    }
+
+    #[DataProvider('ownerPasswordProblems')]
+    public function testLoginWithoutPasswordHashIsReported(string $hash, string $expected): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withOwnerPasswordHash($hash);
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Logowanie: '.$expected, $this->onlyDiscordMessage());
     }
 
     /**
@@ -171,7 +191,7 @@ final class ServiceHealthTest extends AppWebTestCase
         $result = $this->checkHealth(['--dry-run' => true]);
 
         self::assertSame(0, $result['exitCode']);
-        self::assertStringStartsWith("**Stan usług: nie działa 1 z 3**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $result['output']);
+        self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $result['output']);
         self::assertSame([], $this->discordMessages());
     }
 
@@ -203,6 +223,7 @@ final class ServiceHealthTest extends AppWebTestCase
             ['Kopie zapasowe bazy', 'działa', 'Ostatnia kopia 15.03.2026 04:00: zapisano app-20260315-030000.db'],
             ['Zgłaszanie uwag (GitHub)', 'działa', 'Token działa.'],
             ['Discord (przypomnienia)', 'działa', 'Webhook działa.'],
+            ['Logowanie', 'działa', 'Hasło Właściciela jest ustawione.'],
         ], $this->healthRows($page));
         self::assertSame('15.03.2026 08:05', $page->filter('[data-health-checked-at]')->attr('title'));
     }
@@ -226,7 +247,9 @@ final class ServiceHealthTest extends AppWebTestCase
     {
         $this->withoutGitHubToken();
         $this->withoutDiscordWebhook();
+        $this->withOwnerPasswordHash('');
         $this->checkHealth();
+        $this->restoreOwnerPasswordHash();
 
         $page = $this->client->request('GET', '/');
 

@@ -23,6 +23,8 @@ Ponowne uruchomienie odtwarza dane demo. Daty są liczone od bieżącej chwili.
 
 Otwórz wypisany adres w przeglądarce Brave z rozszerzeniem Claude (narzędzia `mcp__claude-in-chrome__*`).
 
+Bez logowania widać dziennik tak jak Gość: bez przycisków zmiany i stanu usług. Żeby zobaczyć wszystko, kliknij „Zaloguj” na dole paska bocznego i wpisz hasło `test` (jawny hash w `.env.dev`).
+
 Co jest w danych demo (`src/Command/SeedDemoCommand.php`):
 
 - 30 widocznych nastawów. „Miód pitny z czarną porzeczką” ma ponad 50 wpisów.

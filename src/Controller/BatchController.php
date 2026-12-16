@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Batch;
 use App\Form\BatchFormType;
+use App\Owner\OwnerOnly;
 use App\Repository\BatchRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -20,6 +21,7 @@ final class BatchController extends AbstractController
     ) {
     }
 
+    #[OwnerOnly]
     #[Route('/nastawy/nowy', name: 'batch_new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
@@ -45,6 +47,7 @@ final class BatchController extends AbstractController
         return $this->page->show($id);
     }
 
+    #[OwnerOnly]
     #[Route('/nastawy/{id}/edycja', name: 'batch_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
@@ -68,6 +71,7 @@ final class BatchController extends AbstractController
         ]);
     }
 
+    #[OwnerOnly]
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
     {

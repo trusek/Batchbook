@@ -114,7 +114,11 @@ h1 .icon-link { font-size: 1rem; }
 
 .sidebar { display: flex; flex-direction: column; }
 .sidebar-footer { margin-top: auto; padding-top: 1rem; }
-.sidebar-footer > button { width: 100%; margin: 0; padding: .35rem .6rem; font-size: .85rem; }
+.sidebar-footer > button, .sidebar-footer .logout button { width: 100%; margin: 0; padding: .35rem .6rem; font-size: .85rem; }
+.sidebar-footer .logout { margin: .5rem 0 0; }
+/* Gość prawie nigdy się nie loguje, więc link jest dyskretny. */
+.login-link { font-size: .8rem; color: var(--pico-muted-color); }
+.login-form { max-width: 24rem; }
 .feedback-dialog article { width: min(36rem, 100%); }
 .feedback-dialog h2 { font-size: 1.2rem; margin-bottom: .75rem; }
 .feedback-dialog .muted { font-size: .85rem; }

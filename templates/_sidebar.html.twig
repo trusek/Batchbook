@@ -2,19 +2,25 @@
     Pasek boczny: lista nastawów (kolejność listy nastawów, bez usuniętych) na każdej stronie.
     Kropka typu jest ozdobna (aria-hidden), bo typ jest też napisany słowem (WCAG 1.4.1).
 
-    Na dole przycisk „Zgłoś uwagę” z dialogiem (feedback/_dialog.html.twig), widoczny zawsze, także bez konfiguracji.
+    Kropkę stanu usług, „Nowy nastaw”, „Zgłoś uwagę” i „Wyloguj” widzi tylko Właściciel, Gość dostaje tylko „Zaloguj”.
+    „Zgłoś uwagę” otwiera dialog (feedback/_dialog.html.twig), widoczny dla Właściciela zawsze, także bez konfiguracji.
 
     Parametry: current (opcjonalnie: nastaw otwartej strony, oznaczony aria-current),
     feedback (opcjonalnie: stan dialogu po wysłaniu zgłoszenia, z FeedbackController).
 #}
 <aside class="sidebar">
-    {% set health = service_health().level %}
+    {% set owner = is_owner() %}
     <div class="brand-row">
         <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
-        <a class="health-dot health-{{ health.value }}" href="{{ path('health') }}" data-health-dot="{{ health.value }}"
-           aria-label="Stan usług: {{ health.label }}" title="Stan usług: {{ health.label }}"></a>
+        {% if owner %}
+            {% set health = service_health().level %}
+            <a class="health-dot health-{{ health.value }}" href="{{ path('health') }}" data-health-dot="{{ health.value }}"
+               aria-label="Stan usług: {{ health.label }}" title="Stan usług: {{ health.label }}"></a>
+        {% endif %}
     </div>
-    <a class="new-batch" href="{{ path('batch_new') }}">+ Nowy nastaw</a>
+    {% if owner %}
+        <a class="new-batch" href="{{ path('batch_new') }}">+ Nowy nastaw</a>
+    {% endif %}
     <nav aria-label="Nastawy">
         <ul>
             {% for item in sidebar_batches() %}
@@ -50,8 +56,19 @@
             {% endfor %}
         </ul>
     </nav>
-    <div class="sidebar-footer" data-controller="feedback">
-        <button type="button" class="secondary outline" aria-haspopup="dialog" aria-controls="feedback-dialog" data-action="feedback#open">Zgłoś uwagę</button>
-        {{ include('feedback/_dialog.html.twig', {state: feedback ?? null}, with_context = false) }}
-    </div>
+    {% if owner %}
+        <div class="sidebar-footer" data-controller="feedback">
+            <button type="button" class="secondary outline" aria-haspopup="dialog" aria-controls="feedback-dialog" data-action="feedback#open">Zgłoś uwagę</button>
+            {{ include('feedback/_dialog.html.twig', {state: feedback ?? null}, with_context = false) }}
+            <form method="post" action="{{ path('logout') }}" class="logout">
+                <input type="hidden" name="{{ constant('App\\Controller\\LoginController::LOGOUT_TOKEN_FIELD') }}"
+                       value="{{ csrf_token(constant('App\\Controller\\LoginController::LOGOUT_TOKEN_ID')) }}" data-controller="csrf-protection">
+                <button type="submit" class="secondary outline">Wyloguj</button>
+            </form>
+        </div>
+    {% else %}
+        <div class="sidebar-footer">
+            <a class="login-link" href="{{ path('login') }}">Zaloguj</a>
+        </div>
+    {% endif %}
 </aside>

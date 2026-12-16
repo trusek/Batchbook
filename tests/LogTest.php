@@ -36,7 +36,7 @@ final class LogTest extends AppWebTestCase
         foreach ($this->entriesOf('health') as $entry) {
             $entries[(string) ($entry['context']['service'] ?? '')] = $entry;
         }
-        self::assertSame(['backups', 'feedback', 'discord'], array_keys($entries), 'Wpis dla każdej usługi.');
+        self::assertSame(['backups', 'feedback', 'discord', 'login'], array_keys($entries), 'Wpis dla każdej usługi.');
         self::assertSame('WARNING', $entries['backups']['level_name']);
         self::assertStringStartsWith('Brak informacji o kopiach', (string) ($entries['backups']['context']['detail'] ?? ''));
         self::assertSame('INFO', $entries['feedback']['level_name']);
@@ -48,7 +48,7 @@ final class LogTest extends AppWebTestCase
         $crawler = $this->client->request('GET', '/stan-uslug');
         $this->client->submit($crawler->selectButton('Sprawdź teraz')->form());
 
-        self::assertCount(3, $this->entriesOf('health'));
+        self::assertCount(4, $this->entriesOf('health'));
     }
 
     public function testUncaughtExceptionLogsError(): void

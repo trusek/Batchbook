@@ -9,7 +9,9 @@
         <div class="when">
             <time data-entry-occurred-at datetime="{{ entry.occurredAt|date('Y-m-d\\TH:i') }}">{{ when }}</time>
             {% if future %}<span class="plan-tag">plan</span>{% endif %}
-            <a class="icon-link" href="{{ path('entry_edit', {id: entry.id}) }}" title="Edytuj wpis">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj wpis z {{ when }}</span></a>
+            {% if is_owner() %}
+                <a class="icon-link" href="{{ path('entry_edit', {id: entry.id}) }}" title="Edytuj wpis">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj wpis z {{ when }}</span></a>
+            {% endif %}
         </div>
         <div data-entry-note>{{ entry.note|nl2br }}</div>
     </div>

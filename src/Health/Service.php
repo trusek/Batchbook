@@ -11,6 +11,8 @@ enum Service: string
     case Backups = 'backups';
     case Feedback = 'feedback';
     case Discord = 'discord';
+    /** Hasło Właściciela (App\Owner\OwnerLogin). */
+    case Login = 'login';
 
     public function label(): string
     {
@@ -18,6 +20,7 @@ enum Service: string
             self::Backups => 'Kopie zapasowe bazy',
             self::Feedback => 'Zgłaszanie uwag (GitHub)',
             self::Discord => 'Discord (przypomnienia)',
+            self::Login => 'Logowanie',
         };
     }
 }
