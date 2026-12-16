@@ -68,7 +68,7 @@
         </div>
     {% else %}
         <div class="sidebar-footer">
-            <a class="login-link" href="{{ path('login') }}">Zaloguj</a>
+            <a class="login-link" href="{{ path('login', {powrot: app.request.requestUri}) }}">Zaloguj</a>
         </div>
     {% endif %}
 </aside>

@@ -40,15 +40,17 @@ final class LoginController extends AbstractController
 
                 return $response;
             }
-            $form->get('password')->addError(new FormError($login->isConfigured()
-                ? 'Nieprawidłowe hasło.'
-                : 'Żadne hasło nie zadziała, dopóki na serwerze nie ma hasha hasła.'));
+            // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
+            if ($login->isConfigured()) {
+                $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+            }
         }
 
+        // Każde wysłanie, które tu dotarło, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
         return $this->render('login/show.html.twig', [
             'form' => $form,
             'configured' => $login->isConfigured(),
-        ]);
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
     #[Route('/wylogowanie', name: 'logout', methods: ['POST'])]

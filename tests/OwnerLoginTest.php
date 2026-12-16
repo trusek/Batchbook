@@ -72,6 +72,19 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertSame('nastawiono', trim($edit->filter('#entry_edit_note')->text()));
     }
 
+    public function testLoginLinkInSidebarReturnsToTheOpenedPage(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->logOut();
+        $batch = $this->openBatch('Wino z aronii');
+        $batchPath = $this->client->getRequest()->getRequestUri();
+
+        $this->client->click($batch->filter('aside')->selectLink('Zaloguj')->link());
+        $this->client->submitForm('Zaloguj', ['login[password]' => self::OWNER_PASSWORD]);
+
+        self::assertResponseRedirects($batchPath, 303);
+    }
+
     public function testReturnAddressOutsideTheAppLeadsToDashboard(): void
     {
         $this->logOut();
@@ -145,6 +158,7 @@ final class OwnerLoginTest extends AppWebTestCase
 
             self::assertResponseStatusCodeSame(422);
             self::assertStringContainsString('Logowanie nie jest skonfigurowane', $page->filter('main')->text());
+            self::assertCount(0, $page->filter('[aria-invalid="true"]'), 'Brak hasha opisuje jeden komunikat, bez drugiego przy polu.');
         }
         self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
     }
