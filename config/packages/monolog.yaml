@@ -6,26 +6,28 @@ monolog:
         - discord
         # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).
         - health
+        # Nieudane i blokowane próby logowania (App\Owner\LoginAttempts).
+        - login
 
 when@prod: &handlers
     monolog:
         handlers:
             # Błędy z całej aplikacji (niezłapane wyjątki, błędy PHP). Bez kanału http_client: jego wpisy
-            # zawierają URL żądania, a URL webhooka Discorda to sekret. Kanały discord i health zbiera handler app.
+            # zawierają URL żądania, a URL webhooka Discorda to sekret. Kanały discord, health i login zbiera handler app.
             errors:
                 type: rotating_file
                 path: '%kernel.logs_dir%/%kernel.environment%.log'
                 max_files: 30
                 level: error
                 formatter: monolog.formatter.json
-                channels: ['!http_client', '!discord', '!health']
+                channels: ['!http_client', '!discord', '!health', '!login']
             app:
                 type: rotating_file
                 path: '%kernel.logs_dir%/%kernel.environment%.log'
                 max_files: 30
                 level: info
                 formatter: monolog.formatter.json
-                channels: [discord, health]
+                channels: [discord, health, login]
 
 when@dev: *handlers
 
@@ -39,10 +41,10 @@ when@test:
                 path: '%kernel.logs_dir%/test.log'
                 level: error
                 formatter: monolog.formatter.json
-                channels: ['!http_client', '!discord', '!health']
+                channels: ['!http_client', '!discord', '!health', '!login']
             app:
                 type: stream
                 path: '%kernel.logs_dir%/test.log'
                 level: info
                 formatter: monolog.formatter.json
-                channels: [discord, health]
+                channels: [discord, health, login]

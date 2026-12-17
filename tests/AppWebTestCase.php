@@ -46,6 +46,7 @@ abstract class AppWebTestCase extends WebTestCase
         parent::setUp();
 
         $this->client = static::createClient();
+        static::getContainer()->get('login_attempts.cache')->clear();
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
         DiscordWebhook::reset();
