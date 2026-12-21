@@ -9,7 +9,8 @@ use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthentication
 use Symfony\Component\Security\Http\Event\LoginFailureEvent;
 
 /**
- * Każda nieudana próba logowania i blokada trafia do logu (ADR 0003), bez wpisanego hasła.
+ * Limit prób to jedyna ochrona przed zgadywaniem hasła (ADR 0003), więc ślad prób i blokad pozwala zauważyć zgadującego.
+ * Log jest bez wpisanego hasła: nieudana próba to często literówka w prawdziwym haśle.
  */
 #[WithMonologChannel('login')]
 final class LoginFailureLog

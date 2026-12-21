@@ -17,12 +17,13 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 /**
- * Logowanie samym hasłem (ADR 0003): bez nazwy użytkownika, więc każda próba dotyczy jedynego użytkownika, Właściciela.
+ * Logowanie samym hasłem (ADR 0003): formularz nie ma pola nazwy, więc każda próba dotyczy Właściciela, jedynego
+ * InMemoryUser w security.providers.owner.
  * Hasło sprawdza Security z hashem z OWNER_PASSWORD_HASH (security.providers.owner), limit prób to login_throttling.
  */
 final class OwnerAuthenticator extends AbstractAuthenticator
 {
-    /** Klucz użytkownika w security.providers.owner. */
+    /** Klucz InMemoryUser Właściciela w security.providers.owner. */
     public const OWNER = 'wlasciciel';
 
     public function __construct(
