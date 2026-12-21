@@ -41,7 +41,7 @@ final class EntryFormType extends AbstractType
 
         if ($options['with_status']) {
             $builder->add('status', EnumType::class, [
-                'label' => 'Status',
+                'label' => 'Status wpisu',
                 'class' => EntryStatus::class,
                 'choice_label' => static fn (EntryStatus $status): string => $status->label(),
                 'placeholder' => false,

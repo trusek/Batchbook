@@ -82,12 +82,41 @@ final class EditEntryStatusTest extends AppWebTestCase
 
         $page = $this->openEntryEdit('dodano pożywkę');
 
+        self::assertCount(1, $page->filter('form[name="entry"]'));
+        self::assertCount(0, $page->filter('form[name="entry"] [name*="status"]'));
+    }
+
+    public function testEditFormOffersPlannedDoneAndCancelledStatus(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('dodano pożywkę', '2026-03-10');
+
+        $page = $this->openEntryEdit('dodano pożywkę');
+
+        self::assertSame('Status wpisu', trim($page->filter('label[for="entry_edit_status"]')->text()));
         self::assertSame(
             ['zaplanowany', 'zrobiony', 'anulowany'],
             $page->filter('form[name="entry_edit"] select[name="entry_edit[status]"] option')->each(static fn (Crawler $o): string => trim($o->text())),
         );
-        self::assertCount(1, $page->filter('form[name="entry"]'));
-        self::assertCount(0, $page->filter('form[name="entry"] [name*="status"]'));
+    }
+
+    public function testCancelledWithTomorrowsDateIsSaved(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('zlano z osadu', '2026-03-10');
+
+        $journal = $this->editEntry('zlano z osadu', [
+            'entry_edit[status]' => 'cancelled',
+            'entry_edit[occurredAt]' => '2026-03-16',
+        ]);
+
+        self::assertSame([['16.03.2026', 'zlano z osadu']], $this->journal($journal));
+        $entry = $this->entryWithNote($journal, 'zlano z osadu');
+        self::assertCount(1, $entry->filter('[data-entry-cancelled]'));
+        self::assertNull($entry->attr('data-entry-plan'));
+        self::assertSame([], $this->upcomingPlans($this->client->request('GET', '/')));
     }
 
     public function testDoneWithTomorrowsDateIsRejectedSuggestingPlannedStatus(): void

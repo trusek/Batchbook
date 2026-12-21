@@ -71,7 +71,7 @@ class Entry
      */
     public function takeStatusFromDate(Calendar $calendar): void
     {
-        $this->status = null !== $this->occurredAt && $calendar->isFuture($this->occurredAt)
+        $this->status = $this->isDatedInFuture($calendar)
             ? EntryStatus::Planned
             : EntryStatus::Done;
     }
@@ -95,7 +95,12 @@ class Entry
      */
     public function isDoneInFuture(Calendar $calendar): bool
     {
-        return EntryStatus::Done === $this->status && null !== $this->occurredAt && $calendar->isFuture($this->occurredAt);
+        return EntryStatus::Done === $this->status && $this->isDatedInFuture($calendar);
+    }
+
+    private function isDatedInFuture(Calendar $calendar): bool
+    {
+        return null !== $this->occurredAt && $calendar->isFuture($this->occurredAt);
     }
 
     public function isPlan(): bool
