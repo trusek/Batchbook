@@ -15,13 +15,14 @@ final class EntryStatusMigrationTest extends AppWebTestCase
 
     public function testEntriesUpToTodayAreDoneAndLaterArePlannedIncludingDeletedOnes(): void
     {
-        $this->setNow('2026-03-15 23:30');
+        // W Polsce już 16 marca, w UTC jeszcze 15: migracja licząca dzień w UTC uznałaby dzisiejszy wpis za plan.
+        $this->setNow('2026-03-16 00:30');
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('wczoraj', '2026-03-14');
-        $this->addEntry('dziś', '2026-03-15');
-        $this->addEntry('jutro', '2026-03-16');
-        $this->addEntry('usunięty plan', '2026-03-17');
+        $this->addEntry('wczoraj', '2026-03-15');
+        $this->addEntry('dziś', '2026-03-16');
+        $this->addEntry('jutro', '2026-03-17');
+        $this->addEntry('usunięty plan', '2026-03-18');
         $this->deleteEntry('usunięty plan');
         $this->migrate('--down');
 
