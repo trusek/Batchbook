@@ -17,7 +17,7 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
 {
     public function __construct(
         #[Autowire(service: 'limiter.owner_login')]
-        private readonly RateLimiterFactoryInterface $limiter,
+        private readonly RateLimiterFactoryInterface $limiterFactory,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -55,6 +55,6 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
         }
 
         // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
-        return [$this->limiter->create($request->getClientIp() ?? '')];
+        return [$this->limiterFactory->create($request->getClientIp() ?? '')];
     }
 }

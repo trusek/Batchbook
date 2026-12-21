@@ -9,7 +9,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * Hash hasła Właściciela (ADR 0003): na serwerze jest tylko on. Hasło sprawdza Security (security.providers.owner).
  */
-final class OwnerLogin implements ServiceCheck
+final class OwnerPassword implements ServiceCheck
 {
     public function __construct(
         #[Autowire(env: 'trim:OWNER_PASSWORD_HASH')]

@@ -5,7 +5,7 @@ namespace App\Controller;
 use App\Form\LoginFormType;
 use App\Owner\LoginTarget;
 use App\Owner\OwnerAccess;
-use App\Owner\OwnerLogin;
+use App\Owner\OwnerPassword;
 use App\Owner\OwnerLoginRateLimiter;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -28,7 +28,7 @@ final class LoginController extends AbstractController
     public const LOGOUT_TOKEN_FIELD = '_csrf_token';
 
     #[Route('/logowanie', name: 'login', methods: ['GET', 'POST'])]
-    public function logIn(Request $request, OwnerLogin $login, OwnerAccess $access, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
+    public function logIn(Request $request, OwnerPassword $ownerPassword, OwnerAccess $access, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
     {
         if ($access->isOwner()) {
             return new RedirectResponse(LoginTarget::from($request), Response::HTTP_SEE_OTHER);
@@ -52,7 +52,7 @@ final class LoginController extends AbstractController
 
         return $this->render('login/show.html.twig', [
             'form' => $form,
-            'configured' => $login->isConfigured(),
+            'configured' => $ownerPassword->isConfigured(),
             'blockedUntil' => $blockedUntil,
         ], $response);
     }

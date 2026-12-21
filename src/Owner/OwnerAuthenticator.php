@@ -27,7 +27,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator
     public const OWNER = 'wlasciciel';
 
     public function __construct(
-        private readonly OwnerLogin $login,
+        private readonly OwnerPassword $ownerPassword,
         private readonly CsrfTokenManagerInterface $csrfTokens,
     ) {
     }
@@ -42,7 +42,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator
     {
         return 'login' === $request->attributes->get('_route')
             && $request->isMethod('POST')
-            && $this->login->isConfigured()
+            && $this->ownerPassword->isConfigured()
             && $this->hasValidCsrfToken($request);
     }
 
