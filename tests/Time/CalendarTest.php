@@ -49,7 +49,6 @@ final class CalendarTest extends TestCase
     public function testParseDayGivesPolishMidnightOrNullForInvalidDate(): void
     {
         self::assertEquals(self::polishDay('2026-03-29'), Calendar::parseDay('2026-03-29'));
-        // PHP przenosi 30 lutego na 2 marca; taki zapis to błąd, a nie inny dzień.
         self::assertNull(Calendar::parseDay('2026-02-30'));
         self::assertNull(Calendar::parseDay('15.03.2026'));
         self::assertNull(Calendar::parseDay('2026-03-15 12:00'));
