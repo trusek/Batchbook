@@ -96,9 +96,10 @@ class Entry
 
     public function cancel(): void
     {
-        if ($this->isPlan()) {
-            $this->status = EntryStatus::Cancelled;
+        if (!$this->isPlan()) {
+            return;
         }
+        $this->status = EntryStatus::Cancelled;
     }
 
     public function isCancelled(): bool
