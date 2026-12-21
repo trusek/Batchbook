@@ -85,6 +85,7 @@ final class BatchPage
 
         $form = $this->formFactory->createNamed(self::EDIT_FORM_NAME, EntryFormType::class, $entry, [
             'action' => $this->urls->generate('entry_edit', ['id' => $entryId]),
+            'with_status' => true,
         ]);
         $form->handleRequest($request);
 

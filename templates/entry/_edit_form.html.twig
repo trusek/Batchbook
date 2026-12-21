@@ -9,7 +9,10 @@
     <div class="log-row log-edit" data-entry-edit role="group" aria-label="Edycja wpisu z {{ entry.occurredAt|date('d.m.Y') }}">
         {{ form_start(form, {attr: {'data-turbo-frame': 'journal', id: form_id}}) }}
             <div class="edit-grid">
-                <div>{{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Data wpisu'}) }}</div>
+                <div>
+                    {{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Data wpisu'}) }}
+                    {{ include('form/_compact_field.html.twig', {field: form.status}) }}
+                </div>
                 <div>{{ include('form/_compact_field.html.twig', {field: form.note, label: 'Notatka'}) }}</div>
             </div>
             {{ form_rest(form) }}

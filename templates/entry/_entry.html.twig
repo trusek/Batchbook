@@ -10,7 +10,7 @@
             <time data-entry-occurred-at datetime="{{ entry.occurredAt|date('Y-m-d') }}">{{ when }}</time>
             {% if entry.plan %}<span class="plan-tag">plan</span>{% endif %}
             {% if overdue %}<span class="overdue-tag">zaległy</span>{% endif %}
-            {% if entry.cancelled %}<span class="cancelled-tag" data-entry-cancelled>anulowany</span>{% endif %}
+            {% if entry.cancelled %}<span class="cancelled-tag" data-entry-cancelled>{{ entry.status.label }}</span>{% endif %}
             {% if is_granted('ROLE_OWNER') %}
                 <a class="icon-link" href="{{ path('entry_edit', {id: entry.id}) }}" title="Edytuj wpis">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj wpis z {{ when }}</span></a>
             {% endif %}
