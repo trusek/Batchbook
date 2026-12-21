@@ -2,6 +2,7 @@
 
 namespace App\Tests;
 
+use App\Controller\PlanToken;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 
@@ -87,6 +88,7 @@ final class PlanActionsTest extends AppWebTestCase
         $this->addEntry('zlać z osadu', '2026-03-18');
         $this->addEntry('sprawdzić Blg', '2026-03-20');
         $done = $this->journalButton('zlać z osadu', 'Zrobione');
+        $cancel = $this->journalButton('zlać z osadu', 'Anuluj');
         $this->clickInJournal('sprawdzić Blg', 'Anuluj');
 
         $dashboard = $this->logOut();
@@ -96,13 +98,19 @@ final class PlanActionsTest extends AppWebTestCase
         self::assertCount(0, $dashboard->filter('main section')->selectButton('Anuluj'));
         self::assertCount(0, $journal->selectButton('Zrobione'));
         self::assertCount(0, $journal->selectButton('Anuluj'));
-        self::assertCount(1, $this->entryWithNote($journal, 'sprawdzić Blg')->filter('[data-entry-cancelled]'));
+        $cancelled = $this->entryWithNote($journal, 'sprawdzić Blg');
+        self::assertCount(1, $cancelled->filter('[data-entry-cancelled]'));
+        self::assertCount(1, $cancelled->filter('s [data-entry-note], [data-entry-note] s'), 'Gość też widzi anulowany wpis przekreślony.');
 
-        $this->client->submit($done);
-        self::assertResponseRedirects();
-        $journal = $this->openBatch('Wino z aronii');
-        self::assertNotNull($this->entryWithNote($journal, 'zlać z osadu')->attr('data-entry-plan'));
-        self::assertSame(['18.03.2026', 'zlać z osadu'], $this->journal($journal)[1]);
+        foreach ([$done, $cancel] as $form) {
+            $this->client->submit($form);
+            self::assertResponseRedirects();
+            $journal = $this->openBatch('Wino z aronii');
+            $plan = $this->entryWithNote($journal, 'zlać z osadu');
+            self::assertNotNull($plan->attr('data-entry-plan'));
+            self::assertCount(0, $plan->filter('[data-entry-cancelled]'));
+            self::assertSame(['18.03.2026', 'zlać z osadu'], $this->journal($journal)[1]);
+        }
     }
 
     public function testActionsWithoutValidCsrfTokenAreRejected(): void
@@ -112,7 +120,7 @@ final class PlanActionsTest extends AppWebTestCase
         $this->addEntry('zlać z osadu', '2026-03-18');
 
         foreach (['Zrobione', 'Anuluj'] as $button) {
-            $this->client->submit($this->journalButton('zlać z osadu', $button), ['_csrf_token' => 'zly-token']);
+            $this->client->submit($this->journalButton('zlać z osadu', $button), [PlanToken::FIELD => 'zly-token']);
             self::assertResponseStatusCodeSame(403);
             $this->client->request('POST', $this->journalButton('zlać z osadu', $button)->getUri());
             self::assertResponseStatusCodeSame(403);
