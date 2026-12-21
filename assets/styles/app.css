@@ -162,7 +162,7 @@ h1 .icon-link { font-size: 1rem; }
 
 .log-new { background: color-mix(in srgb, var(--pico-primary) 6%, transparent); }
 .log-new input, .log-new textarea, .log-new button { margin: 0; padding: .3rem .5rem; font-size: .9rem; height: auto; }
-.log-new textarea, .edit-grid textarea { resize: vertical; }
+.log-new textarea { resize: vertical; }
 /* Gdy obok notatki brak miejsca na jej minimalną szerokość i „Dodaj”, przycisk schodzi pod pole,
    a notatka zajmuje cały wiersz: na telefonie przycisk nie ściska pola (#74). */
 .new-note { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
@@ -173,6 +173,7 @@ h1 .icon-link { font-size: 1rem; }
 .log-edit form { margin: 0; }
 .edit-grid { display: grid; grid-template-columns: 12.5rem 1fr; gap: .75rem; }
 .edit-grid input, .edit-grid textarea { margin: 0; padding: .3rem .5rem; font-size: .9rem; height: auto; }
+.edit-grid textarea { resize: vertical; }
 .edit-actions { display: flex; gap: 1rem; align-items: center; margin-top: .5rem; font-size: .9rem; }
 .edit-actions > button { width: auto; margin: 0; padding: .3rem .9rem; }
 
