@@ -10,4 +10,5 @@ framework:
             - authenticate
             - !php/const App\Controller\LoginController::LOGOUT_TOKEN_ID
             - !php/const App\Controller\DeleteToken::ID
+            - !php/const App\Controller\PlanToken::ID
             - !php/const App\Controller\HealthController::TOKEN_ID

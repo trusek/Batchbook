@@ -13,5 +13,6 @@
         <small class="muted">· {{ batch.type.label }}</small>
         {% if overdue %}<small class="overdue-tag">zaległy</small>{% endif %}
         <p data-feed-note>{{ entry.note|nl2br }}</p>
+        {{ include('entry/_plan_actions.html.twig', {entry: entry, from: constant('App\\Controller\\PlanToken::FROM_DASHBOARD')}) }}
     </div>
 </li>
