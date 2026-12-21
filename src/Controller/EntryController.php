@@ -9,6 +9,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class EntryController extends AbstractController
@@ -35,14 +36,14 @@ final class EntryController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
+    #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
     #[Route('/wpisy/{id}/usun', name: 'entry_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
+    public function delete(int $id): Response
     {
         $entry = $this->entries->findVisible($id);
         if (null === $entry) {
             return $this->page->notFound();
         }
-        $deleteForm->denyUnlessValid($request);
 
         $entry->markDeleted($this->clock->now());
         $this->entries->save($entry);

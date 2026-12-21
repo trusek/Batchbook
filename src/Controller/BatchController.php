@@ -11,6 +11,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class BatchController extends AbstractController
@@ -73,14 +74,14 @@ final class BatchController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
+    #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
+    public function delete(int $id): Response
     {
         $batch = $this->batches->findVisible($id);
         if (null === $batch) {
             return $this->page->notFound();
         }
-        $deleteForm->denyUnlessValid($request);
 
         $batch->markDeleted($this->clock->now());
         $this->batches->save($batch);

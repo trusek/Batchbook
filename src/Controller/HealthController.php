@@ -6,10 +6,9 @@ use App\Health\ServiceHealth;
 use App\Owner\OwnerAuthenticator;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class HealthController extends AbstractController
@@ -32,13 +31,10 @@ final class HealthController extends AbstractController
      * Może potrwać do kilkunastu sekund, gdy GitHub albo Discord nie odpowiada.
      */
     #[IsGranted(OwnerAuthenticator::ROLE)]
+    #[IsCsrfTokenValid(self::TOKEN_ID, tokenKey: self::TOKEN_FIELD)]
     #[Route('/stan-uslug', name: 'health_check', methods: ['POST'])]
-    public function check(Request $request, ServiceHealth $health, ClockInterface $clock): Response
+    public function check(ServiceHealth $health, ClockInterface $clock): Response
     {
-        if (!$this->isCsrfTokenValid(self::TOKEN_ID, $request->getPayload()->getString(self::TOKEN_FIELD))) {
-            throw new AccessDeniedHttpException('Nieprawidłowy token CSRF.');
-        }
-
         $health->check($clock->now());
 
         return $this->redirectToRoute('health', status: Response::HTTP_SEE_OTHER);
