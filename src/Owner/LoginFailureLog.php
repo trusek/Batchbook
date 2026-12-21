@@ -3,7 +3,6 @@
 namespace App\Owner;
 
 use Monolog\Attribute\WithMonologChannel;
-use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
@@ -17,7 +16,6 @@ final class LoginFailureLog
 {
     public function __construct(
         private readonly OwnerLoginRateLimiter $limiter,
-        private readonly ClockInterface $clock,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -34,22 +32,15 @@ final class LoginFailureLog
         }
         $request = $event->getRequest();
         $ip = $request->getClientIp();
-        if ($event->getException() instanceof TooManyLoginAttemptsAuthenticationException) {
-            $this->blocked('Odrzucone logowanie w trakcie blokady.', $ip, $this->limiter->blockedUntil($request));
-
-            return;
+        $duringBlock = $event->getException() instanceof TooManyLoginAttemptsAuthenticationException;
+        if (!$duringBlock) {
+            $this->logger->warning('Nieudane logowanie.', ['ip' => $ip, 'failures' => $this->limiter->failures($request)]);
         }
 
-        $this->logger->warning('Nieudane logowanie.', ['ip' => $ip, 'failures' => $this->limiter->failures($request)]);
         $until = $this->limiter->blockedUntil($request);
         if (null !== $until) {
-            $this->blocked('Logowanie zablokowane.', $ip, $until);
+            $message = $duringBlock ? 'Odrzucone logowanie w trakcie blokady.' : 'Logowanie zablokowane.';
+            $this->logger->warning($message, ['ip' => $ip, 'until' => $until->format(\DateTimeInterface::ATOM)]);
         }
-    }
-
-    private function blocked(string $message, ?string $ip, ?\DateTimeImmutable $until): void
-    {
-        $until = $until?->setTimezone($this->clock->now()->getTimezone());
-        $this->logger->warning($message, ['ip' => $ip, 'until' => $until?->format(\DateTimeInterface::ATOM)]);
     }
 }

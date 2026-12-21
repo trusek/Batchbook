@@ -178,12 +178,14 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logIn($password);
 
         self::assertResponseStatusCodeSame(429);
-        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        $entries = array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
         self::assertSame([
             ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
             'Logowanie zablokowane.',
             'Odrzucone logowanie w trakcie blokady.',
-        ], $messages);
+        ], array_column($entries, 'message'));
+        $blocks = array_column(\array_slice($entries, -2), 'context');
+        self::assertSame(['2026-03-15T12:15:00+01:00', '2026-03-15T12:15:00+01:00'], array_column($blocks, 'until'), 'Koniec blokady w czasie lokalnym.');
         self::assertStringNotContainsString($password, $this->logContents());
     }
 

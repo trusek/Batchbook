@@ -15,7 +15,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
-use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 /**
@@ -42,15 +41,11 @@ final class LoginController extends AbstractController
         $response = new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
         $error = $authentication->getLastAuthenticationError();
         // Piąta nieudana próba już zaczyna blokadę, więc jej odpowiedź też o niej mówi.
-        $blockedUntil = $error instanceof TooManyLoginAttemptsAuthenticationException || $error instanceof BadCredentialsException
-            ? $limiter->blockedUntil($request)
-            : null;
+        $blockedUntil = null !== $error ? $limiter->blockedUntil($request) : null;
 
         if (null !== $blockedUntil) {
-            $now = $clock->now();
-            $blockedUntil = $blockedUntil->setTimezone($now->getTimezone());
             $response->setStatusCode(Response::HTTP_TOO_MANY_REQUESTS);
-            $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $now->getTimestamp()));
+            $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $clock->now()->getTimestamp()));
         } elseif ($error instanceof BadCredentialsException) {
             $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
         }

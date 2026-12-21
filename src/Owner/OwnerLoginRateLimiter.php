@@ -2,6 +2,7 @@
 
 namespace App\Owner;
 
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RateLimiter\AbstractRequestRateLimiter;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,17 +18,20 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
     public function __construct(
         #[Autowire(service: 'limiter.owner_login')]
         private readonly RateLimiterFactoryInterface $limiter,
+        private readonly ClockInterface $clock,
     ) {
     }
 
     /**
+     * RateLimiter podaje koniec okna w UTC, a Właściciel i log widzą czas lokalny.
+     *
      * @return \DateTimeImmutable|null koniec okna, do którego logowanie z IP żądania jest zablokowane; null, gdy nie jest
      */
     public function blockedUntil(Request $request): ?\DateTimeImmutable
     {
         $limit = $this->peek($request);
 
-        return 0 === $limit->getRemainingTokens() ? $limit->getRetryAfter() : null;
+        return 0 === $limit->getRemainingTokens() ? $limit->getRetryAfter()->setTimezone($this->clock->now()->getTimezone()) : null;
     }
 
     /**
@@ -49,7 +53,6 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
         if ('login' !== $request->attributes->get('_route')) {
             return [];
         }
-
 
         // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
         return [$this->limiter->create($request->getClientIp() ?? '')];
