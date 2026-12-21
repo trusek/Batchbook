@@ -2,6 +2,7 @@
 
 namespace App\Tests;
 
+use App\Discord\DiscordChannel;
 use App\Tests\Fake\DiscordWebhook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -9,7 +10,6 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 /**
  * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z Planami zaległymi i Planami,
  * do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Discord jest udawany (Fake\DiscordWebhook).
- * Wpis z datą do dziś włącznie jest od razu zrobiony, więc testy planów zaległych dodają je przy wcześniejszym zegarze.
  *
  * Domyślny dzień testów (--date) to niedziela 15.03.2026: „jutro” to pn 16.03, „za 3 dni” to śr 18.03.
  */
@@ -42,10 +42,8 @@ final class ReminderTest extends AppWebTestCase
 
     public function testOverduePlansGoToOverdueSectionAtTheStartWithBatchNoteAndLink(): void
     {
-        $this->setNow('2026-03-01 12:00');
-        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-08' => 'zlać znad osadu']);
-        $ipa = $this->addBatchWithEntries('IPA', ['2026-03-14' => 'chmielenie na zimno', '2026-03-16' => 'butelkowanie']);
-        $this->setNow(self::DEFAULT_NOW);
+        $merlot = $this->addPlansBeforeTheirDay('Merlot 2026', ['2026-03-08' => 'zlać znad osadu']);
+        $ipa = $this->addPlansBeforeTheirDay('IPA', ['2026-03-14' => 'chmielenie na zimno', '2026-03-16' => 'butelkowanie']);
 
         $this->sendReminders();
 
@@ -61,9 +59,7 @@ final class ReminderTest extends AppWebTestCase
 
     public function testOnlyOverduePlansStillGiveReminder(): void
     {
-        $this->setNow('2026-03-10 12:00');
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-12' => 'zlać']);
-        $this->setNow(self::DEFAULT_NOW);
+        $this->addPlansBeforeTheirDay('Wino z aronii', ['2026-03-12' => 'zlać']);
 
         $result = $this->sendReminders();
 
@@ -73,7 +69,6 @@ final class ReminderTest extends AppWebTestCase
 
     public function testMessageOverDiscordLimitCutsOverdueSectionLastAndKeepsHeadings(): void
     {
-        $this->setNow('2026-03-01 12:00');
         $entries = [];
         for ($i = 1; $i <= 12; ++$i) {
             $entries[] = ['2026-03-10', sprintf('zaległe %02d ', $i).str_repeat('x', 150)];
@@ -82,13 +77,12 @@ final class ReminderTest extends AppWebTestCase
             $entries[] = ['2026-03-16', sprintf('jutro %02d ', $i).str_repeat('x', 150)];
             $entries[] = ['2026-03-18', sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
         }
-        $this->addBatchWithEntries('Wino z aronii', $entries);
-        $this->setNow(self::DEFAULT_NOW);
+        $this->addPlansBeforeTheirDay('Wino z aronii', $entries);
 
         $this->sendReminders();
 
         $message = $this->sentMessage();
-        self::assertLessThanOrEqual(2000, mb_strlen($message));
+        self::assertLessThanOrEqual(DiscordChannel::MAX_LENGTH, mb_strlen($message));
         self::assertSame(1, preg_match(
             '/^\*\*Zaległe\*\*\n(.*)\n\*\*Za 3 dni\*\* \(śr 18\.03\)\n…i 3 innych\n\*\*Jutro\*\* \(pn 16\.03\)\n…i 3 innych$/su',
             $message,
@@ -132,7 +126,16 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: plan na jutro", $this->withoutLinks($this->sentMessage()));
     }
 
-    public function testEntriesInTwoAndFourDaysTodayAndInThePastAreLeftOut(): void
+    public function testPlanForTodayIsLeftOut(): void
+    {
+        $this->addPlansBeforeTheirDay('Wino z aronii', ['2026-03-15' => 'plan na dziś', '2026-03-16' => 'plan na jutro']);
+
+        $this->sendReminders();
+
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: plan na jutro", $this->withoutLinks($this->sentMessage()));
+    }
+
+    public function testPlansInTwoAndFourDaysAndDoneEntriesForTodayAndYesterdayAreLeftOut(): void
     {
         $this->addBatchWithEntries('Wino z aronii', [
             '2026-03-14' => 'wczoraj',
@@ -251,7 +254,7 @@ final class ReminderTest extends AppWebTestCase
         $this->sendReminders();
 
         $message = $this->sentMessage();
-        self::assertLessThanOrEqual(2000, mb_strlen($message));
+        self::assertLessThanOrEqual(DiscordChannel::MAX_LENGTH, mb_strlen($message));
         self::assertSame(1, preg_match('/\n…i (\d+) innych$/u', $message, $omitted), 'Brak dopisku „…i N innych”.');
         $kept = preg_match_all('/^• /mu', $message);
         self::assertGreaterThan(0, $kept);
@@ -273,7 +276,7 @@ final class ReminderTest extends AppWebTestCase
         $this->sendReminders();
 
         $message = $this->sentMessage();
-        self::assertLessThanOrEqual(2000, mb_strlen($message));
+        self::assertLessThanOrEqual(DiscordChannel::MAX_LENGTH, mb_strlen($message));
         self::assertStringContainsString("\n**Jutro** (pn 16.03)\n", $message, 'Grupa „Jutro” zostaje.');
         [$inThreeDays, $tomorrow] = explode("\n**Jutro** (pn 16.03)\n", $message);
         self::assertSame(6, preg_match_all('/^• Wino z aronii: jutro \d\d x+ → \S+$/mu', $tomorrow), 'Wszystkie pozycje „Jutro” zostają.');
@@ -314,6 +317,23 @@ final class ReminderTest extends AppWebTestCase
     private function withoutLinks(string $message): string
     {
         return (string) preg_replace('/ → \S+$/mu', '', $message);
+    }
+
+    /**
+     * Wpis z datą do dziś włącznie jest od razu zrobiony, więc plany na dziś i zaległe dodaje przy zegarze cofniętym
+     * przed ich dzień, a potem wraca do domyślnego dnia testów.
+     *
+     * @param array<string, string>|list<array{string, string}> $entries jak w addBatchWithEntries, daty od 02.03.2026
+     *
+     * @return string ścieżka strony nastawu, np. /nastawy/7
+     */
+    private function addPlansBeforeTheirDay(string $name, array $entries): string
+    {
+        $this->setNow('2026-03-01 12:00');
+        $path = $this->addBatchWithEntries($name, $entries);
+        $this->setNow(self::DEFAULT_NOW);
+
+        return $path;
     }
 
     /**
