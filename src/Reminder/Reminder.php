@@ -8,12 +8,14 @@ use App\Repository\EntryRepository;
 use App\Time\Calendar;
 
 /**
- * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami, do których dnia zostały
+ * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami zaległymi i Planami, do których dnia zostały
  * DAYS_AHEAD dni kalendarzowe. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
  */
 final class Reminder
 {
-    /** Wyprzedzenia w dniach kalendarzowych => nagłówek grupy, w kolejności w wiadomości. */
+    private const OVERDUE = 'Zaległe';
+
+    /** Wyprzedzenia w dniach kalendarzowych => nagłówek sekcji, w kolejności w wiadomości (po „Zaległe”). */
     private const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
 
     private const MAX_NOTE_LENGTH = 200;
@@ -31,30 +33,27 @@ final class Reminder
      */
     public function compose(\DateTimeImmutable $today): ?string
     {
-        $days = array_keys(self::DAYS_AHEAD);
-        $candidates = $this->entries->findOccurringBetween(
-            $today->modify(sprintf('+%d days', min($days))),
-            $today->modify(sprintf('+%d days', max($days) + 1)),
-        );
+        $plans = $this->entries->findPlansBefore($today->modify(sprintf('+%d days', max(array_keys(self::DAYS_AHEAD)) + 1)));
 
-        /** @var array<int, list<string>> $groups wyprzedzenie => pozycje */
-        $groups = [];
-        foreach ($candidates as $entry) {
-            $occurredAt = $entry->getOccurredAt();
+        /** @var array<string, list<string>> $sections nagłówek => pozycje */
+        $sections = [];
+        foreach ($plans as $plan) {
+            $occurredAt = $plan->getOccurredAt();
             if (null === $occurredAt) {
                 continue;
             }
             $daysAhead = Calendar::daysBetween($today, $occurredAt);
-            if (isset(self::DAYS_AHEAD[$daysAhead])) {
-                $groups[$daysAhead][] = $this->item($entry);
+            $heading = $daysAhead < 0 ? self::OVERDUE : (self::DAYS_AHEAD[$daysAhead] ?? null);
+            if (null !== $heading) {
+                $sections[$heading][] = $this->item($plan);
             }
         }
 
-        if ([] === $groups) {
+        if ([] === $sections) {
             return null;
         }
 
-        return $this->fit($today, $groups);
+        return $this->fit($today, $sections);
     }
 
     private function item(Entry $entry): string
@@ -75,24 +74,24 @@ final class Reminder
     }
 
     /**
-     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca grupy, zaczynając od
-     * najdalszego wyprzedzenia: pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” już nie.
-     * Grupa z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje, nawet gdy nie zmieści się żadna.
+     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca sekcji, zaczynając od najdalszego wyprzedzenia:
+     * pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” jako „Zaległe”, a „Zaległe” wracają
+     * codziennie aż do zmiany statusu. Sekcja z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje,
+     * nawet gdy nie zmieści się żadna.
      *
-     * @param array<int, list<string>> $groups wyprzedzenie => pozycje
+     * @param array<string, list<string>> $sections nagłówek => pozycje
      */
-    private function fit(\DateTimeImmutable $today, array $groups): string
+    private function fit(\DateTimeImmutable $today, array $sections): string
     {
-        /** @var array<int, int> $kept wyprzedzenie => ile pierwszych pozycji zostawić */
-        $kept = array_map(count(...), $groups);
-        $dropOrder = array_keys($groups);
-        rsort($dropOrder);
+        /** @var array<string, int> $kept nagłówek => ile pierwszych pozycji zostawić */
+        $kept = array_map(count(...), $sections);
+        $dropOrder = [...array_values(self::DAYS_AHEAD), self::OVERDUE];
 
-        $message = $this->render($today, $groups, $kept);
-        foreach ($dropOrder as $daysAhead) {
-            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && $kept[$daysAhead] > 0) {
-                --$kept[$daysAhead];
-                $message = $this->render($today, $groups, $kept);
+        $message = $this->render($today, $sections, $kept);
+        foreach ($dropOrder as $heading) {
+            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && ($kept[$heading] ?? 0) > 0) {
+                --$kept[$heading];
+                $message = $this->render($today, $sections, $kept);
             }
         }
 
@@ -100,21 +99,26 @@ final class Reminder
     }
 
     /**
-     * @param array<int, list<string>> $groups wyprzedzenie => pozycje
-     * @param array<int, int>          $kept   wyprzedzenie => ile pierwszych pozycji zostawić
+     * @param array<string, list<string>> $sections nagłówek => pozycje
+     * @param array<string, int>          $kept     nagłówek => ile pierwszych pozycji zostawić
      */
-    private function render(\DateTimeImmutable $today, array $groups, array $kept): string
+    private function render(\DateTimeImmutable $today, array $sections, array $kept): string
     {
-        $lines = [];
+        $titles = [self::OVERDUE => sprintf('**%s**', self::OVERDUE)];
         foreach (self::DAYS_AHEAD as $daysAhead => $heading) {
-            $items = $groups[$daysAhead] ?? [];
+            $day = $today->modify(sprintf('+%d days', $daysAhead));
+            $titles[$heading] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
+        }
+
+        $lines = [];
+        foreach ($titles as $heading => $title) {
+            $items = $sections[$heading] ?? [];
             if ([] === $items) {
                 continue;
             }
-            $day = $today->modify(sprintf('+%d days', $daysAhead));
-            $lines[] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
-            array_push($lines, ...\array_slice($items, 0, $kept[$daysAhead]));
-            $omitted = \count($items) - $kept[$daysAhead];
+            $lines[] = $title;
+            array_push($lines, ...\array_slice($items, 0, $kept[$heading]));
+            $omitted = \count($items) - $kept[$heading];
             if ($omitted > 0) {
                 $lines[] = sprintf('…i %d innych', $omitted);
             }

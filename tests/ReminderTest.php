@@ -7,8 +7,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z Planami,
+ * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z Planami zaległymi i Planami,
  * do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Discord jest udawany (Fake\DiscordWebhook).
+ * Wpis z datą do dziś włącznie jest od razu zrobiony, więc testy planów zaległych dodają je przy wcześniejszym zegarze.
  *
  * Domyślny dzień testów (--date) to niedziela 15.03.2026: „jutro” to pn 16.03, „za 3 dni” to śr 18.03.
  */
@@ -37,6 +38,84 @@ final class ReminderTest extends AppWebTestCase
             ."• IPA: chmielenie na zimno → ".self::APP_URL.$ipa,
             $this->sentMessage(),
         );
+    }
+
+    public function testOverduePlansGoToOverdueSectionAtTheStartWithBatchNoteAndLink(): void
+    {
+        $this->setNow('2026-03-01 12:00');
+        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-08' => 'zlać znad osadu']);
+        $ipa = $this->addBatchWithEntries('IPA', ['2026-03-14' => 'chmielenie na zimno', '2026-03-16' => 'butelkowanie']);
+        $this->setNow(self::DEFAULT_NOW);
+
+        $this->sendReminders();
+
+        self::assertSame(
+            "**Zaległe**\n"
+            ."• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot."\n"
+            ."• IPA: chmielenie na zimno → ".self::APP_URL.$ipa."\n"
+            ."**Jutro** (pn 16.03)\n"
+            ."• IPA: butelkowanie → ".self::APP_URL.$ipa,
+            $this->sentMessage(),
+        );
+    }
+
+    public function testOnlyOverduePlansStillGiveReminder(): void
+    {
+        $this->setNow('2026-03-10 12:00');
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-12' => 'zlać']);
+        $this->setNow(self::DEFAULT_NOW);
+
+        $result = $this->sendReminders();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertSame("**Zaległe**\n• Wino z aronii: zlać", $this->withoutLinks($this->sentMessage()));
+    }
+
+    public function testMessageOverDiscordLimitCutsOverdueSectionLastAndKeepsHeadings(): void
+    {
+        $this->setNow('2026-03-01 12:00');
+        $entries = [];
+        for ($i = 1; $i <= 12; ++$i) {
+            $entries[] = ['2026-03-10', sprintf('zaległe %02d ', $i).str_repeat('x', 150)];
+        }
+        for ($i = 1; $i <= 3; ++$i) {
+            $entries[] = ['2026-03-16', sprintf('jutro %02d ', $i).str_repeat('x', 150)];
+            $entries[] = ['2026-03-18', sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
+        }
+        $this->addBatchWithEntries('Wino z aronii', $entries);
+        $this->setNow(self::DEFAULT_NOW);
+
+        $this->sendReminders();
+
+        $message = $this->sentMessage();
+        self::assertLessThanOrEqual(2000, mb_strlen($message));
+        self::assertSame(1, preg_match(
+            '/^\*\*Zaległe\*\*\n(.*)\n\*\*Za 3 dni\*\* \(śr 18\.03\)\n…i 3 innych\n\*\*Jutro\*\* \(pn 16\.03\)\n…i 3 innych$/su',
+            $message,
+            $overdue,
+        ), 'Nagłówki zostają w kolejności Zaległe, Za 3 dni, Jutro; najpierw ucinane są dalsze sekcje.');
+        self::assertStringStartsWith('• Wino z aronii: zaległe 01 ', $overdue[1], 'Ucinane są pozycje z końca sekcji.');
+        self::assertSame(1, preg_match('/\n…i (\d+) innych$/u', $overdue[1], $omitted), 'Dopisek „…i N innych” zamyka sekcję „Zaległe”.');
+        self::assertSame(12, preg_match_all('/^• /mu', $overdue[1]) + (int) $omitted[1]);
+    }
+
+    /**
+     * Anulowanego wpisu nie da się jeszcze utworzyć przez HTTP (akcja Anuluj: #93), więc test sprawdza wpisy zrobione:
+     * dodane z dzisiejszą datą i przesunięte w edycji na później zostają zrobione.
+     */
+    public function testDoneEntriesInThreeDaysAndTomorrowAreLeftOut(): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', [
+            '2026-03-15' => 'zrobiony, za 3 dni',
+            '2026-03-16' => 'plan na jutro',
+        ]);
+        $this->addEntry('zrobiony, jutro', '2026-03-15');
+        $this->editEntry('zrobiony, za 3 dni', ['entry_edit[occurredAt]' => '2026-03-18']);
+        $this->editEntry('zrobiony, jutro', ['entry_edit[occurredAt]' => '2026-03-16']);
+
+        $this->sendReminders();
+
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: plan na jutro", $this->withoutLinks($this->sentMessage()));
     }
 
     public function testEntriesInTwoAndFourDaysTodayAndInThePastAreLeftOut(): void
