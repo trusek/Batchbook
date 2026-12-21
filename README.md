@@ -193,7 +193,7 @@ Testy nigdy nie łączą się z GitHubem: w środowisku `test` klient HTTP jest 
 
 ## Przypomnienia
 
-Codziennie rano na prywatny kanał Discord przychodzi **przypomnienie** ([`GLOSSARY.md`](GLOSSARY.md)): jedna wiadomość z wpisami przyszłymi, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, w grupach „Za 3 dni” i „Jutro”. Gdy takich wpisów nie ma, nic nie przychodzi. Wiadomość wysyła polecenie konsoli przez webhook Discorda:
+Codziennie rano na prywatny kanał Discord przychodzi **przypomnienie** ([`GLOSSARY.md`](GLOSSARY.md)): jedna wiadomość z Planami, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, w grupach „Za 3 dni” i „Jutro”. Gdy takich Planów nie ma, nic nie przychodzi. Wiadomość wysyła polecenie konsoli przez webhook Discorda:
 
 ```sh
 php bin/console app:reminders:send                    # wysyła przypomnienie na dziś

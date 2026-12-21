@@ -8,7 +8,7 @@ use App\Repository\EntryRepository;
 use App\Time\RelativeDays;
 
 /**
- * Przypomnienie (GLOSSARY): treść porannej wiadomości z wpisami przyszłymi, do których dnia zostały
+ * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami, do których dnia zostały
  * DAYS_AHEAD dni kalendarzowe. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
  */
 final class Reminder

@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\Attribute\When;
 #[When(env: 'test')]
 #[AsCommand(
     name: 'app:seed-demo',
-    description: 'Wypełnia pustą bazę danymi demo (nastawy z wpisami przeszłymi i przyszłymi).',
+    description: 'Wypełnia pustą bazę danymi demo (nastawy z wpisami zrobionymi i Planami).',
 )]
 final class SeedDemoCommand extends Command
 {
