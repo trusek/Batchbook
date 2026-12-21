@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Repository\BatchRepository;
 use App\Repository\EntryRepository;
-use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -18,16 +17,12 @@ final class DashboardController extends AbstractController
     private const RECENT_LIMIT = 15;
 
     #[Route('/', name: 'dashboard', methods: ['GET'])]
-    public function index(BatchRepository $batches, EntryRepository $entries, ClockInterface $clock): Response
+    public function index(BatchRepository $batches, EntryRepository $entries): Response
     {
-        $now = $clock->now();
-
         return $this->render('dashboard/index.html.twig', [
-            // Wyróżnienie planów liczone względem tego samego „teraz”, z którym wybrano listy.
-            'now' => $now,
             'has_batches' => $batches->count() > 0,
-            'upcoming' => $entries->findUpcoming($now, self::UPCOMING_LIMIT),
-            'recent' => $entries->findRecent($now, self::RECENT_LIMIT),
+            'upcoming' => $entries->findUpcoming(self::UPCOMING_LIMIT),
+            'recent' => $entries->findRecent(self::RECENT_LIMIT),
         ]);
     }
 }
