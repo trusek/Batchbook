@@ -77,6 +77,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client->request('GET', '/');
         $this->client->submitForm('Wyloguj');
+        self::assertResponseRedirects('/', 303);
 
         return $this->client->followRedirect();
     }
