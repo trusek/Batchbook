@@ -29,7 +29,7 @@ final class EntryFormType extends AbstractType
             ])
             ->add('note', TextareaType::class, [
                 'label' => 'Notatka',
-                'attr' => ['rows' => 3, 'autofocus' => $options['focus_note']],
+                'attr' => ['rows' => 4, 'autofocus' => $options['focus_note']],
             ]);
     }
 

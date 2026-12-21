@@ -69,6 +69,20 @@ final class EditEntryTest extends AppWebTestCase
         self::assertSame('entry_edit[note]', $focused->attr('name'));
     }
 
+    /**
+     * Edytowana notatka ma tyle samo miejsca co nowa, żeby na telefonie było widać cały wpis (#74).
+     */
+    public function testEditNoteFieldShowsAtLeastFourRows(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('dodano pożywkę', '2026-03-10');
+
+        $page = $this->openEntryEdit('dodano pożywkę');
+
+        self::assertGreaterThanOrEqual(4, (int) $page->filter('textarea[name="entry_edit[note]"]')->attr('rows'));
+    }
+
     public function testEditFormAsksOnlyForDate(): void
     {
         $this->addBatch('Wino z aronii');
