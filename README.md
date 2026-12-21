@@ -88,7 +88,7 @@ W wyjątkowej sytuacji hook można pominąć: `git commit --no-verify`.
 
 ## Wdrożenie na serwer domowy
 
-Aplikacja działa na serwerze domowym i jest dostępna tylko pod adresem `ts.net` Funnela, także z sieci domowej ([Dostęp z internetu](#dostęp-z-internetu)). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
+Aplikacja działa na serwerze domowym pod http://192.168.1.12:8080 (sieć domowa) i pod adresem `ts.net` z internetu ([Dostęp z internetu](#dostęp-z-internetu)). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
 
 ```sh
 powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
@@ -112,9 +112,9 @@ Jednorazowo, w [panelu Tailscale](https://login.tailscale.com/admin):
 
 Sprawdzenie: `ssh serwer "cd batchbook && docker compose exec tailscale tailscale funnel status"` pokazuje adres i `(Funnel on)`. Więcej poleceń w [`docs/agents/server.md`](docs/agents/server.md#tailscale-funnel).
 
-Funnel to jedyne wejście, także z sieci domowej, więc hasło nigdy nie idzie otwartym HTTP. Kontener aplikacji publikuje port 8080 tylko na `127.0.0.1` serwera: dawny adres `http://192.168.1.12:8080` nie odpowiada z innych maszyn w LAN. Do sprawdzeń z pominięciem Funnela służy tunel SSH: `ssh -L 8080:127.0.0.1:8080 serwer`, potem <http://localhost:8080> na PC.
+W sieci domowej aplikacja jest dalej pod `http://192.168.1.12:8080`, także gdy nie ma internetu. To zwykły HTTP, więc hasło idzie tam bez szyfrowania; przyjmujemy to, bo sieć domowa jest zaufana (ADR 0003). Z zewnątrz ten port jest niewidoczny za NAT-em routera.
 
-Funnel podaje aplikacji adres klienta w nagłówku `X-Forwarded-For`. Aplikacja ufa mu tylko od `127.0.0.1`, czyli od Funnela we wspólnej sieci kontenerów (`framework.trusted_proxies`), więc [limit prób logowania](#logowanie) liczy się osobno dla każdego klienta. Żądanie przez tunel SSH przychodzi z bramy sieci Dockera i jego nagłówek jest ignorowany.
+Funnel podaje aplikacji adres klienta w nagłówku `X-Forwarded-For`. Aplikacja ufa mu tylko od `127.0.0.1`, czyli od Funnela we wspólnej sieci kontenerów (`framework.trusted_proxies`), więc [limit prób logowania](#logowanie) liczy się osobno dla każdego klienta. Żądanie z sieci domowej przychodzi z adresu urządzenia i jego nagłówek jest ignorowany.
 
 ## Kopie zapasowe bazy
 

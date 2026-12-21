@@ -15,10 +15,9 @@ services:
     # OWNER_PASSWORD_HASH (README: „Logowanie”). Pusta wartość wyłącza daną funkcję.
     # Bez sekcji environment: z ${X:-…}, bo miałaby pierwszeństwo przed tym plikiem.
     env_file: app.env
-    # Jedynym wejściem z zewnątrz jest Funnel (ADR 0003), więc hasło nie idzie otwartym HTTP także w sieci domowej.
-    # Port tylko na localhost: do sprawdzeń z samego serwera albo przez tunel SSH (README: „Dostęp z internetu”).
+    # Wejście z sieci domowej po HTTP, obok Funnela: działa bez internetu, a sieć domowa jest zaufana (ADR 0003).
     ports:
-      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+      - "${HTTP_PORT:-8080}:80"
     volumes:
       - db_data:/app/var/data
       # Log Monologa (README: „Logi”), osobno od bazy: przetrwa wdrożenie i nie trafia do kopii bazy.

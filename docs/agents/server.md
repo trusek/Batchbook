@@ -83,10 +83,10 @@ Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela,
 
 Jak działa i co ustawia właściciel w panelu Tailscale: [README: Dostęp z internetu](../../README.md#dostęp-z-internetu). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
 
-Funnel to jedyne wejście do aplikacji, port 8080 jest tylko na `127.0.0.1` serwera ([README: Dostęp z internetu](../../README.md#dostęp-z-internetu)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
+Aplikacja ma dwa wejścia: Funnel z internetu i port 8080 w sieci domowej ([README: Dostęp z internetu](../../README.md#dostęp-z-internetu)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
 
 ```sh
-ssh serwer "curl -sI http://127.0.0.1:8080/ | head -n 1"
+ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
 ```
 
 Kontener `tailscale` używa sieci kontenera `app` (`network_mode: service:app`). Compose odtwarza go razem z `app`, więc zwykłe `docker compose up -d` wystarcza. Bez klucza i bez zapisanego stanu kontener czeka na logowanie (link `login.tailscale.com` w logu), a aplikacja działa dalej.

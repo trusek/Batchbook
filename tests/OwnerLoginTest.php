@@ -330,11 +330,11 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Przez port opublikowany na hoście (np. tunel SSH) połączenie przychodzi z bramy sieci Dockera, z dowolnym nagłówkiem.
+     * Z sieci domowej przez port opublikowany na hoście połączenie przychodzi z adresu urządzenia, z dowolnym nagłówkiem.
      */
     private function throughHostPort(string $forwardedFor): void
     {
-        $this->client->setServerParameter('REMOTE_ADDR', '172.18.0.1');
+        $this->client->setServerParameter('REMOTE_ADDR', '192.168.1.50');
         $this->client->setServerParameter('HTTP_X_FORWARDED_FOR', $forwardedFor);
     }
 
