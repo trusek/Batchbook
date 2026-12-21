@@ -28,3 +28,7 @@
 ###< friendsofphp/php-cs-fixer ###
 
 /.claude/settings.local.json
+
+# Sekrety usług z serwera (compose.yaml: env_file); lokalnie nie powinny istnieć.
+/app.env
+/tailscale.env

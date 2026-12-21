@@ -5,9 +5,10 @@
 #   powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 #
 # Serwer to alias SSH "serwer" z ~/.ssh/config. Na serwerze w ~/batchbook
-# leżą compose.yaml (nadpisywany przy każdym wdrożeniu) i .env z APP_SECRET
-# (tworzony raz, potem nieruszany). Dane są na wolumenie batchbook_db_data,
-# log aplikacji na batchbook_log_data; oba przetrwają wdrożenie.
+# leżą compose.yaml (nadpisywany przy każdym wdrożeniu), app.env z APP_SECRET
+# i tailscale.env z pustym TS_AUTHKEY (tworzone raz, potem nieruszane). Dane
+# są na wolumenie batchbook_db_data, log aplikacji na batchbook_log_data,
+# tożsamość węzła Tailscale na batchbook_tailscale_state; przetrwają wdrożenie.
 # Skrypt instaluje też w crontabie użytkownika linijki z przypomnieniami
 # (README: "Przypomnienia"), kopią bazy (README: "Kopie zapasowe bazy") i stanem
 # usług (README: "Stan usług"): usuwa
@@ -63,13 +64,16 @@ function Invoke-Native {
 $RemoteScript = @(
     'set -e'
     "cd $RemoteDir"
+    # Najpierw pliki dotenv: bez nich kazde polecenie docker compose konczy sie bledem.
+    'test -f app.env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > app.env)'
+    # Bez klucza kontener Tailscale czeka na logowanie, a aplikacja dziala; klucz wpisuje wlasciciel (README: "Dostep z internetu").
+    'test -f tailscale.env || (umask 077 && echo TS_AUTHKEY= > tailscale.env)'
     # Wolumen z danymi bez dzialajacego kontenera: kopii przed migracjami nie da
     # sie zrobic. Przerywamy przed docker load, zeby tag wskazywal stary obraz
     # i docker compose up -d uruchomil stara wersje.
     "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old version on the server: cd ~/$RemoteDir, docker compose up -d. Then deploy again.; exit 1; fi"
     'docker load -i dziennik-nastawow.tar'
     'rm dziennik-nastawow.tar'
-    'test -f .env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > .env)'
     # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
     # Bez dzialajacego kontenera jest tu tylko pierwsze wdrozenie (brak wolumenu,
     # sprawdzone wyzej), wiec nie ma czego kopiowac.

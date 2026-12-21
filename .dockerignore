@@ -11,3 +11,5 @@ public/bundles
 assets/vendor
 compose*.yaml
 Dockerfile
+app.env
+tailscale.env

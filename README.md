@@ -88,15 +88,29 @@ W wyjątkowej sytuacji hook można pominąć: `git commit --no-verify`.
 
 ## Wdrożenie na serwer domowy
 
-Aplikacja działa na serwerze domowym pod http://192.168.1.12:8080 (tylko sieć domowa). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
+Aplikacja działa na serwerze domowym pod http://192.168.1.12:8080 (sieć domowa) i pod adresem `ts.net` z internetu ([Dostęp z internetu](#dostęp-z-internetu)). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
 
 ```sh
 powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 ```
 
-Skrypt buduje lokalnie obraz `prod` z bieżącego katalogu roboczego (także niezacommitowane zmiany), przesyła go przez SSH (alias `serwer` z `~/.ssh/config`) i uruchamia w `~/batchbook` na serwerze. Obraz `prod` zawiera kod i zależności, a przy starcie wykonuje migracje. Dane są na wolumenie `batchbook_db_data` i przetrwają kolejne wdrożenia. `APP_SECRET` jest tylko w `~/batchbook/.env` na serwerze: skrypt tworzy go przy pierwszym wdrożeniu i potem nie zmienia.
+Skrypt buduje lokalnie obraz `prod` z bieżącego katalogu roboczego (także niezacommitowane zmiany), przesyła go przez SSH (alias `serwer` z `~/.ssh/config`) i uruchamia w `~/batchbook` na serwerze. Obraz `prod` zawiera kod i zależności, a przy starcie wykonuje migracje. Dane są na wolumenie `batchbook_db_data` i przetrwają kolejne wdrożenia. Zmienne aplikacji (`APP_SECRET` i sekrety z kolejnych rozdziałów) są tylko w `~/batchbook/app.env` na serwerze, zmienne Tailscale w `~/batchbook/tailscale.env`. Skrypt tworzy oba pliki przy pierwszym wdrożeniu (`app.env` z losowym `APP_SECRET`, `tailscale.env` z pustym kluczem) i potem ich nie zmienia. `~/batchbook/.env` czyta tylko sam Compose (np. `HTTP_PORT`), do kontenerów nie trafia. Po zmianie któregoś z plików: `cd ~/batchbook && docker compose up -d`.
 
 Jeśli nowy obraz ma migracje do wykonania (`doctrine:migrations:up-to-date` na wolumenie produkcyjnym), skrypt przed podmianą kontenera robi kopię bazy ([Kopie zapasowe bazy](#kopie-zapasowe-bazy)). Gdy kopia się nie uda (np. pendrive niezamontowany), wdrożenie się przerywa, a stary kontener działa dalej. Bez nowych migracji i przy pierwszym wdrożeniu (brak wolumenu `batchbook_db_data`) kopii nie ma. Gdy wolumen jest, ale kontener aplikacji nie działa, skrypt przerywa wdrożenie przed załadowaniem obrazu: uruchom starą wersję (`cd ~/batchbook && docker compose up -d` na serwerze) i wdróż ponownie.
+
+## Dostęp z internetu
+
+Dziennik jest dostępny z internetu pod `https://batchbook.<tailnet>.ts.net` przez Tailscale Funnel ([ADR 0003](docs/adr/0003-publiczny-podglad-przez-tailscale-funnel.md)). Robi to usługa `tailscale` w `compose.yaml`: kontener `tailscale/tailscale` we wspólnej sieci z aplikacją przekazuje ruch HTTPS z portu 443 na port 80 aplikacji. Nie wymaga instalacji niczego na serwerze ani sudo. Tożsamość węzła leży na wolumenie `batchbook_tailscale_state`, więc przetrwa wdrożenia i restart serwera. Lokalnie (`compose.override.yaml`) usługa jest wyłączona.
+
+Jednorazowo, w [panelu Tailscale](https://login.tailscale.com/admin):
+
+1. *DNS*: włączone *MagicDNS* i *HTTPS Certificates*. Nazwa tailnetu (`<tailnet>.ts.net`) jest na tej samej stronie.
+2. *Access controls*: polityka ma w `nodeAttrs` atrybut `funnel` dla węzła. Domyślna polityka daje go `autogroup:member`, co obejmuje węzeł dodany kluczem właściciela.
+3. *Settings → Keys → Generate auth key*: klucz jednorazowy, **bez** *Ephemeral* (węzeł ephemeral znika po rozłączeniu).
+4. Na serwerze wpisz klucz do `~/batchbook/tailscale.env` (`TS_AUTHKEY=tskey-auth-…`) i uruchom `cd ~/batchbook && docker compose up -d`. Klucz jest potrzebny tylko do pierwszego dołączenia; potem możesz go z pliku usunąć.
+5. *Machines → batchbook → Disable key expiry*. Bez tego po 180 dniach węzeł wypada z tailnetu, a adres przestaje działać.
+
+Sprawdzenie: `ssh serwer "cd batchbook && docker compose exec tailscale tailscale funnel status"` pokazuje adres i `(Funnel on)`. Więcej poleceń w [`docs/agents/server.md`](docs/agents/server.md#tailscale-funnel).
 
 ## Kopie zapasowe bazy
 
@@ -151,7 +165,7 @@ printf '%s' "$HASLO" | docker compose exec -T app php -r 'echo password_hash(str
 unset HASLO
 ```
 
-Wypisany hash wpisz do `~/batchbook/.env` **w apostrofach**, bo zawiera znaki `$`, które Compose bez apostrofów potraktowałby jak zmienne: `OWNER_PASSWORD_HASH='$2y$12$…'`. Potem `docker compose up -d`. Hasła nie ma ani w historii powłoki, ani w pliku.
+Wypisany hash wpisz do `~/batchbook/app.env` **w apostrofach**, bo zawiera znaki `$`, które Compose bez apostrofów potraktowałby jak zmienne: `OWNER_PASSWORD_HASH='$2y$12$…'`. Potem `docker compose up -d`. Hasła nie ma ani w historii powłoki, ani w pliku.
 
 Lokalnie (`dev` i dane demo) hasło to `test`: jawny hash jest w `.env.dev`, własny ustaw w `.env.dev.local`. Testy logują się przed każdym testem hasłem z `.env.test` (`AppWebTestCase`).
 
@@ -166,7 +180,7 @@ Zgłaszanie wymaga tokena GitHuba w zmiennej `GITHUB_TOKEN`. Bez niego dialog m�
 3. *Permissions → Repository permissions → Issues*: *Read and write*. Nic więcej nie jest potrzebne.
 4. Ustaw datę wygaśnięcia (najwyżej rok) i zapisz ją sobie: po wygaśnięciu dialog pokaże, że GitHub odrzucił token, i trzeba wygenerować nowy.
 5. Wpisz token:
-   - na serwerze dopisz do `~/batchbook/.env` linię `GITHUB_TOKEN=github_pat_…` i uruchom ponownie aplikację (`cd ~/batchbook && docker compose up -d`). Skrypt wdrożenia nie zmienia tego pliku, więc token przetrwa kolejne wdrożenia;
+   - na serwerze dopisz do `~/batchbook/app.env` linię `GITHUB_TOKEN=github_pat_…` i uruchom ponownie aplikację (`cd ~/batchbook && docker compose up -d`). Skrypt wdrożenia nie zmienia tego pliku, więc token przetrwa kolejne wdrożenia;
    - lokalnie (opcjonalnie, zgłoszenia trafią do prawdziwego repozytorium) dopisz tę samą linię do `.env.dev.local`.
 
 Testy nigdy nie łączą się z GitHubem: w środowisku `test` klient HTTP jest zastąpiony udawanymi usługami (`tests/Fake/ExternalHttp.php` kieruje żądania do `tests/Fake/GitHubApi.php`).
@@ -183,9 +197,9 @@ php bin/console app:reminders:send --date=2026-03-15  # liczy tak, jakby dziś b
 
 Polecenie niczego nie zapisuje: ponowne uruchomienie tego samego dnia wyśle wiadomość drugi raz, a dni, w których serwer był wyłączony, przepadają. Błąd Discorda (odpowiedź spoza 2xx, brak odpowiedzi w 10 s) kończy je kodem różnym od 0, bez ponawiania.
 
-Konfiguracja w zmiennych środowiskowych (na serwerze w `~/batchbook/.env`, potem `cd ~/batchbook && docker compose up -d`):
+Konfiguracja w zmiennych środowiskowych (na serwerze w `~/batchbook/app.env`, potem `cd ~/batchbook && docker compose up -d`):
 
-- `DISCORD_WEBHOOK_URL`: URL webhooka kanału (*Ustawienia kanału → Integracje → Webhooki*). To sekret: tylko w `.env` na serwerze, nigdy w repo. Pusty wyłącza przypomnienia i wiadomości o stanie usług (polecenia kończą się kodem 0).
+- `DISCORD_WEBHOOK_URL`: URL webhooka kanału (*Ustawienia kanału → Integracje → Webhooki*). To sekret: tylko w `app.env` na serwerze, nigdy w repo. Pusty wyłącza przypomnienia i wiadomości o stanie usług (polecenia kończą się kodem 0).
 - `APP_URL`: adres aplikacji do linków przy pozycjach, np. `http://192.168.1.12:8080`. Pusty pomija linki.
 
 Na serwerze polecenie uruchamia cron użytkownika `wojtek` codziennie o 7:00 czasu hosta (UTC, czyli 8:00 zimą i 9:00 latem). Linijkę crona instaluje `bin/deploy.ps1` przy każdym wdrożeniu (podmienia poprzednią po znaczniku `# batchbook-reminders`). Wyjście trafia do `~/batchbook/reminders.log`, patrz [`docs/agents/server.md`](docs/agents/server.md).
