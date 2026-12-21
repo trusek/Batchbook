@@ -87,7 +87,7 @@ class Entry
     }
 
     /**
-     * Plan z tą datą jest zaległy: jego dzień już minął.
+     * Plan na dziś nie jest jeszcze zaległy: staje się nim dopiero od następnego dnia w Polsce.
      */
     public static function isOverdue(\DateTimeImmutable $planDate, \DateTimeImmutable $now): bool
     {
