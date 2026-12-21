@@ -17,7 +17,7 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log;
 
 ## Podgląd instancji
 
-Projekt Compose to `batchbook` w `~/batchbook`, kontener `batchbook-app-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`.
+Projekt Compose to `batchbook` w `~/batchbook`, kontenery `batchbook-app-1` i `batchbook-tailscale-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`. Zmienne aplikacji są w `~/batchbook/app.env`, Tailscale w `~/batchbook/tailscale.env` (oba 600); `~/batchbook/.env` czyta tylko Compose.
 
 ```sh
 ssh serwer "cd batchbook && docker compose ps && docker compose logs --tail 50"
@@ -78,3 +78,26 @@ ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:healt
 ```
 
 Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela, jeśli coś nie działa. `--dry-run` też zapisuje wynik do `var/data/service-status.json` (kropka na stronie się odświeży), to jest nieszkodliwe: plik leży poza bazą, więc nie zmienia jej i nie wywołuje nowej kopii.
+
+## Tailscale Funnel
+
+Jak działa i co ustawia właściciel w panelu Tailscale: [README: Dostęp z internetu](../../README.md#dostęp-z-internetu). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
+
+Kontener `tailscale` używa sieci kontenera `app` (`network_mode: service:app`). Compose odtwarza go razem z `app`, więc zwykłe `docker compose up -d` wystarcza. Bez klucza i bez zapisanego stanu kontener czeka na logowanie (link `login.tailscale.com` w logu), a aplikacja działa dalej.
+
+```sh
+ssh serwer "cd batchbook && docker compose logs --tail 50 tailscale"
+ssh serwer "cd batchbook && docker compose exec tailscale tailscale status"
+ssh serwer "cd batchbook && docker compose exec tailscale tailscale funnel status"
+```
+
+Nagłówki, które dochodzą do aplikacji przez Funnel (np. z IP klienta), widać w logu dostępu Caddy. Domyślnie jest wyłączony; włącza go zmienna obrazu FrankenPHP, bez przebudowy:
+
+```sh
+ssh serwer "cd batchbook && echo CADDY_SERVER_EXTRA_DIRECTIVES=log >> app.env && docker compose up -d"
+# otwórz stronę przez adres ts.net, potem:
+ssh serwer "cd batchbook && docker compose logs --since 10m app" | grep '"request"'
+ssh serwer "cd batchbook && sed -i '/^CADDY_SERVER_EXTRA_DIRECTIVES=/d' app.env && docker compose up -d"
+```
+
+Log ma pola `request.remote_ip` (adres, z którego połączenie przyszło do Caddy) i `request.headers`. Caddy domyślnie ukrywa w nim `Cookie` i `Authorization`.

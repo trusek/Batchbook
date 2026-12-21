@@ -1,6 +1,9 @@
-# Konfiguracja docelowa: jeden kontener FrankenPHP, baza SQLite na wolumenie.
+# Konfiguracja docelowa: kontener FrankenPHP z bazą SQLite na wolumenie i Tailscale Funnel przed nim.
 # Na serwer trafia przez bin/deploy.ps1 (obraz budowany lokalnie, patrz README).
-# Lokalnie compose.override.yaml przełącza obraz na development z kodem z hosta.
+# Lokalnie compose.override.yaml przełącza obraz na development z kodem z hosta i wyłącza Tailscale.
+#
+# Każda usługa ma swój plik dotenv w ~/batchbook na serwerze (app.env, tailscale.env).
+# .env czyta tylko sam Compose (np. HTTP_PORT), do kontenerów nie trafia.
 services:
   app:
     image: dziennik-nastawow:prod
@@ -8,16 +11,10 @@ services:
       context: .
       target: prod
     restart: unless-stopped
-    environment:
-      APP_SECRET: ${APP_SECRET:-zmien-mnie-na-serwerze}
-      # Token do zgłaszania uwag (README: „Zgłaszanie uwag”); na serwerze w ~/batchbook/.env, pusty = wyłączone.
-      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-      # Przypomnienia na Discordzie (README: „Przypomnienia”); na serwerze w ~/batchbook/.env.
-      # Pusty DISCORD_WEBHOOK_URL = przypomnienia wyłączone, pusty APP_URL = przypomnienia bez linków.
-      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
-      APP_URL: ${APP_URL:-}
-      # Hash hasła Właściciela (README: „Logowanie”); na serwerze w ~/batchbook/.env, pusty = tylko odczyt.
-      OWNER_PASSWORD_HASH: ${OWNER_PASSWORD_HASH:-}
+    # APP_SECRET, GITHUB_TOKEN (README: „Zgłaszanie uwag”), DISCORD_WEBHOOK_URL i APP_URL (README: „Przypomnienia”),
+    # OWNER_PASSWORD_HASH (README: „Logowanie”). Pusta wartość wyłącza daną funkcję.
+    # Bez sekcji environment: z ${X:-…}, bo miałaby pierwszeństwo przed tym plikiem.
+    env_file: app.env
     ports:
       - "${HTTP_PORT:-8080}:80"
     volumes:
@@ -25,6 +22,40 @@ services:
       # Log Monologa (README: „Logi”), osobno od bazy: przetrwa wdrożenie i nie trafia do kopii bazy.
       - log_data:/app/var/log
 
+  # Wystawia aplikację pod https://batchbook.<tailnet>.ts.net (ADR 0003, README: „Dostęp z internetu”).
+  # Dzieli sieć z app, więc Funnel przekazuje ruch na port 80 tego kontenera, bez portu na hoście.
+  # Tryb userspace nie potrzebuje /dev/net/tun ani uprawnień NET_ADMIN.
+  tailscale:
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    network_mode: "service:app"
+    # TS_AUTHKEY: jednorazowy klucz z panelu Tailscale. Potrzebny tylko do pierwszego dołączenia,
+    # potem tożsamość węzła leży na wolumenie tailscale_state, a TS_AUTH_ONCE nie loguje ponownie.
+    env_file: tailscale.env
+    environment:
+      # Docker nie przyjmuje hostname: przy network_mode: service:…, nazwę węzła (i adresu) ustawia ta zmienna.
+      TS_HOSTNAME: batchbook
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    configs:
+      - source: tailscale_serve
+        target: /config/serve.json
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+
+configs:
+  # Funnel na porcie 443 do aplikacji. ${TS_CERT_DOMAIN} podstawia kontener Tailscale ($$ chroni go przed Compose).
+  tailscale_serve:
+    content: |
+      {
+        "TCP": {"443": {"HTTPS": true}},
+        "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:80"}}}},
+        "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}
+      }
+
 volumes:
   db_data:
   log_data:
+  tailscale_state:
