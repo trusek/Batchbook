@@ -9,7 +9,7 @@ security:
                 users:
                     # Nazwa jest tylko wewnętrzna; Właściciel jej nie wpisuje.
                     # Pusty albo zniekształcony hash nie pasuje do żadnego hasła, a OwnerAuthenticator nawet go nie sprawdza.
-                    !php/const App\Owner\OwnerAuthenticator::OWNER: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [!php/const App\Owner\OwnerAccess::ROLE] }
+                    !php/const App\Owner\OwnerAuthenticator::OWNER: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [!php/const App\Owner\OwnerAuthenticator::ROLE] }
 
     firewalls:
         dev:
