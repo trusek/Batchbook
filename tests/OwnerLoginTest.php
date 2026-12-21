@@ -13,6 +13,9 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class OwnerLoginTest extends AppWebTestCase
 {
+    /** framework.rate_limiter.owner_login.limit */
+    private const LOGIN_LIMIT = 5;
+
     public function testGuestReadsDashboardBatchAndJournalWithoutAnyWayToChangeThem(): void
     {
         $this->addBatch('Wino z aronii', description: 'Aronia z cukrem');
@@ -151,7 +154,7 @@ final class OwnerLoginTest extends AppWebTestCase
     public function testLoginIsBlockedAfterFiveFailuresUntilWindowEnds(): void
     {
         $this->logOut();
-        $this->failLogIns(5);
+        $this->failLogIns(self::LOGIN_LIMIT);
 
         $page = $this->logIn(self::OWNER_PASSWORD);
 
@@ -171,13 +174,13 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logOut();
         $password = 'haslo-nie-do-logowania';
 
-        $this->failLogIns(5, $password);
+        $this->failLogIns(self::LOGIN_LIMIT, $password);
         $this->logIn($password);
 
         self::assertResponseStatusCodeSame(429);
         $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
         self::assertSame([
-            ...array_fill(0, 5, 'Nieudane logowanie.'),
+            ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
             'Logowanie zablokowane.',
             'Odrzucone logowanie w trakcie blokady.',
         ], $messages);
@@ -187,13 +190,13 @@ final class OwnerLoginTest extends AppWebTestCase
     public function testSuccessfulLoginAfterFourFailuresResetsCounter(): void
     {
         $this->logOut();
-        $this->failLogIns(4);
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
 
         $this->logIn(self::OWNER_PASSWORD);
         self::assertResponseRedirects('/', 303);
         $this->logOut();
 
-        $this->failLogIns(4);
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
         $this->logIn(self::OWNER_PASSWORD);
 
         self::assertResponseRedirects('/', 303);
@@ -286,14 +289,11 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertSame("User-agent: *\nDisallow: /\n", $this->client->getResponse()->getContent());
     }
 
-    /**
-     * Piąta nieudana próba wyczerpuje limit, więc już ona odpowiada blokadą (429), a nie błędem hasła (422).
-     */
     private function failLogIns(int $count, string $password = 'niepoprawne-haslo'): void
     {
         for ($attempt = 1; $attempt <= $count; ++$attempt) {
             $this->logIn($password);
-            self::assertResponseStatusCodeSame($attempt < 5 ? 422 : 429);
+            self::assertResponseStatusCodeSame($attempt < self::LOGIN_LIMIT ? 422 : 429);
         }
     }
 

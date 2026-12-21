@@ -4,7 +4,7 @@
     Logowanie Właściciela samym hasłem (ADR 0003). Gość trafia tu też z wysłanego formularza w ramce Turbo
     (np. „journal”), a ta strona nie ma ramek: bez tej meta Turbo wpisałby w ramkę „Content missing”.
 
-    Parametry: form (LoginFormType), configured (czy na serwerze jest hash hasła), blockedUntil (koniec blokady).
+    Parametry: form (LoginFormType), configured (czy na serwerze jest hash hasła), blockedUntil (koniec blokady albo null).
 #}
 {% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
 
@@ -17,7 +17,7 @@
         {% if not configured %}
             <p class="feedback-error" data-login-not-configured>Logowanie nie jest skonfigurowane: na serwerze brakuje hasha hasła. Aplikacja działa tylko do odczytu.</p>
         {% endif %}
-        {% if blockedUntil is defined %}
+        {% if blockedUntil %}
             <p class="feedback-error" data-login-blocked>Za dużo nieudanych prób logowania. Spróbuj ponownie po {{ blockedUntil|date('H:i') }}.</p>
         {% endif %}
         {{ form_start(form) }}

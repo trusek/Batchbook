@@ -4,13 +4,13 @@ namespace App\Controller;
 
 use App\Form\LoginFormType;
 use App\Owner\LoginAttempts;
+use App\Owner\LoginOutcome;
 use App\Owner\LoginTarget;
 use App\Owner\OwnerAccess;
 use App\Owner\OwnerLogin;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
-use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,44 +34,38 @@ final class LoginController extends AbstractController
         $form = $this->createForm(LoginFormType::class);
         $form->handleRequest($request);
 
+        // Każde wysłanie, które dotrze do renderowania, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
+        $response = new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+        $blockedUntil = null;
+
         if ($form->isSubmitted() && $form->isValid()) {
             $now = $clock->now();
             // IP widziane przez aplikację, bez nagłówków od proxy: zaufanie do nich ustawia dopiero #31.
             // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
-            $result = $attempts->attempt((string) $form->get('password')->getData(), $request->getClientIp() ?? '', $now);
-            if (null !== $result->cookie) {
-                $response = new RedirectResponse($target, Response::HTTP_SEE_OTHER);
-                $response->headers->setCookie($result->cookie);
+            $result = $attempts->logIn((string) $form->get('password')->getData(), $request->getClientIp() ?? '', $now);
+            switch ($result->outcome) {
+                case LoginOutcome::LoggedIn:
+                    $redirect = new RedirectResponse($target, Response::HTTP_SEE_OTHER);
+                    $redirect->headers->setCookie($result->cookie());
 
-                return $response;
-            }
-            if (null !== $result->blockedUntil) {
-                return $this->blockedResponse($form, $result->blockedUntil, $now);
-            }
-            // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
-            if ($login->isConfigured()) {
-                $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+                    return $redirect;
+                case LoginOutcome::Blocked:
+                    $blockedUntil = $result->blockedUntil();
+                    $response->setStatusCode(Response::HTTP_TOO_MANY_REQUESTS);
+                    $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $now->getTimestamp()));
+                    break;
+                case LoginOutcome::WrongPassword:
+                    $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+                    break;
+                case LoginOutcome::NotConfigured:
+                    // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
+                    break;
             }
         }
 
-        // Każde wysłanie, które tu dotarło, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
         return $this->render('login/show.html.twig', [
             'form' => $form,
             'configured' => $login->isConfigured(),
-        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
-    }
-
-    /**
-     * @param FormInterface<array{password: ?string}|null> $form
-     */
-    private function blockedResponse(FormInterface $form, \DateTimeImmutable $blockedUntil, \DateTimeImmutable $now): Response
-    {
-        $response = new Response(status: Response::HTTP_TOO_MANY_REQUESTS);
-        $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $now->getTimestamp()));
-
-        return $this->render('login/show.html.twig', [
-            'form' => $form,
-            'configured' => true,
             'blockedUntil' => $blockedUntil,
         ], $response);
     }
