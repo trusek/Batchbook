@@ -88,7 +88,7 @@ W wyjątkowej sytuacji hook można pominąć: `git commit --no-verify`.
 
 ## Wdrożenie na serwer domowy
 
-Aplikacja działa na serwerze domowym pod http://192.168.1.12:8080 (sieć domowa) i pod adresem `ts.net` z internetu ([Dostęp z internetu](#dostęp-z-internetu)). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
+Aplikacja działa na serwerze domowym i jest dostępna tylko pod adresem `ts.net` Funnela, także z sieci domowej ([Dostęp z internetu](#dostęp-z-internetu)). Wdrożenie z PC (PowerShell albo cmd, przy uruchomionym Docker Desktop):
 
 ```sh
 powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
@@ -111,6 +111,10 @@ Jednorazowo, w [panelu Tailscale](https://login.tailscale.com/admin):
 5. *Machines → batchbook → Disable key expiry*. Bez tego po 180 dniach węzeł wypada z tailnetu, a adres przestaje działać.
 
 Sprawdzenie: `ssh serwer "cd batchbook && docker compose exec tailscale tailscale funnel status"` pokazuje adres i `(Funnel on)`. Więcej poleceń w [`docs/agents/server.md`](docs/agents/server.md#tailscale-funnel).
+
+Funnel to jedyne wejście, także z sieci domowej, więc hasło nigdy nie idzie otwartym HTTP. Kontener aplikacji publikuje port 8080 tylko na `127.0.0.1` serwera: dawny adres `http://192.168.1.12:8080` nie odpowiada z innych maszyn w LAN. Do sprawdzeń z pominięciem Funnela służy tunel SSH: `ssh -L 8080:127.0.0.1:8080 serwer`, potem <http://localhost:8080> na PC.
+
+Funnel podaje aplikacji adres klienta w nagłówku `X-Forwarded-For`. Aplikacja ufa mu tylko od `127.0.0.1`, czyli od Funnela we wspólnej sieci kontenerów (`framework.trusted_proxies`), więc [limit prób logowania](#logowanie) liczy się osobno dla każdego klienta. Żądanie przez tunel SSH przychodzi z bramy sieci Dockera i jego nagłówek jest ignorowany.
 
 ## Kopie zapasowe bazy
 
@@ -152,7 +156,7 @@ docker run --rm -v //var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/repo:r
 
 Dziennik czyta każdy **Gość**, a zmieniać go może tylko **Właściciel** po zalogowaniu samym hasłem, bez nazwy użytkownika i bez kont ([ADR 0003](docs/adr/0003-publiczny-podglad-przez-tailscale-funnel.md), [`GLOSSARY.md`](GLOSSARY.md)). Gość nie widzi przycisków zmiany, „Zgłoś uwagę” ani niczego ze stanu usług. Trasy, które zmieniają dane, wysyłają coś na zewnątrz albo pokazują stan usług, odsyłają Gościa na `/logowanie`, a po zalogowaniu wraca on na otwartą stronę. Te same zasady obowiązują w sieci domowej, bez wyjątków po IP. Strony mają `noindex`, a `/robots.txt` zabrania indeksowania.
 
-Po pięciu nieudanych próbach z IP widzianego przez aplikację w ciągu 15 minut logowanie jest zablokowane do końca okna, nawet dla poprawnego hasła. Aplikacja nie ufa nagłówkom z IP klienta.
+Po pięciu nieudanych próbach z jednego IP w ciągu 15 minut logowanie z tego IP jest zablokowane do końca okna, nawet dla poprawnego hasła. Za Funnelem IP klienta pochodzi z nagłówka `X-Forwarded-For` ([Dostęp z internetu](#dostęp-z-internetu)).
 
 Po zalogowaniu Właściciela pamięta ciasteczko przez 90 dni od ostatniej wizyty; „Wyloguj” jest na dole paska bocznego. Ciasteczko jest podpisane z użyciem `APP_SECRET` i hasha hasła, więc zmiana hasła (albo `APP_SECRET`) wylogowuje wszystkie urządzenia.
 
@@ -200,7 +204,7 @@ Polecenie niczego nie zapisuje: ponowne uruchomienie tego samego dnia wyśle wia
 Konfiguracja w zmiennych środowiskowych (na serwerze w `~/batchbook/app.env`, potem `cd ~/batchbook && docker compose up -d`):
 
 - `DISCORD_WEBHOOK_URL`: URL webhooka kanału (*Ustawienia kanału → Integracje → Webhooki*). To sekret: tylko w `app.env` na serwerze, nigdy w repo. Pusty wyłącza przypomnienia i wiadomości o stanie usług (polecenia kończą się kodem 0).
-- `APP_URL`: adres aplikacji do linków przy pozycjach, np. `http://192.168.1.12:8080`. Pusty pomija linki.
+- `APP_URL`: adres aplikacji do linków przy pozycjach, na serwerze adres Funnela `https://batchbook.<tailnet>.ts.net`. Pusty pomija linki.
 
 Na serwerze polecenie uruchamia cron użytkownika `wojtek` codziennie o 7:00 czasu hosta (UTC, czyli 8:00 zimą i 9:00 latem). Linijkę crona instaluje `bin/deploy.ps1` przy każdym wdrożeniu (podmienia poprzednią po znaczniku `# batchbook-reminders`). Wyjście trafia do `~/batchbook/reminders.log`, patrz [`docs/agents/server.md`](docs/agents/server.md).
 

@@ -5,6 +5,12 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
+    # Funnel łączy się z aplikacją z 127.0.0.1 w sieci kontenera (compose.yaml: network_mode service:app) i podaje
+    # adres klienta w X-Forwarded-For, nadpisując ten od klienta. Limit prób logowania (ADR 0003) liczy więc po
+    # prawdziwym IP. Połączenie przez port na hoście przychodzi z bramy Dockera, więc jego nagłówek jest ignorowany.
+    trusted_proxies: '127.0.0.1'
+    trusted_headers: ['x-forwarded-for']
+
     #esi: true
     #fragments: true
 

@@ -83,6 +83,12 @@ Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela,
 
 Jak działa i co ustawia właściciel w panelu Tailscale: [README: Dostęp z internetu](../../README.md#dostęp-z-internetu). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
 
+Funnel to jedyne wejście do aplikacji, port 8080 jest tylko na `127.0.0.1` serwera ([README: Dostęp z internetu](../../README.md#dostęp-z-internetu)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
+
+```sh
+ssh serwer "curl -sI http://127.0.0.1:8080/ | head -n 1"
+```
+
 Kontener `tailscale` używa sieci kontenera `app` (`network_mode: service:app`). Compose odtwarza go razem z `app`, więc zwykłe `docker compose up -d` wystarcza. Bez klucza i bez zapisanego stanu kontener czeka na logowanie (link `login.tailscale.com` w logu), a aplikacja działa dalej.
 
 ```sh
@@ -100,4 +106,4 @@ ssh serwer "cd batchbook && docker compose logs --since 10m app" | grep '"reques
 ssh serwer "cd batchbook && sed -i '/^CADDY_SERVER_EXTRA_DIRECTIVES=/d' app.env && docker compose up -d"
 ```
 
-Log ma pola `request.remote_ip` (adres, z którego połączenie przyszło do Caddy) i `request.headers`. Caddy domyślnie ukrywa w nim `Cookie` i `Authorization`.
+Log ma pola `request.remote_ip` (adres, z którego połączenie przyszło do Caddy) i `request.headers`. Caddy domyślnie ukrywa w nim `Cookie` i `Authorization`. Przez Funnel `remote_ip` to `127.0.0.1`, a adres klienta jest w `X-Forwarded-For`. Nieudane logowania w [logu](#logi) (kanał `login`) mają to IP w polu `ip`.

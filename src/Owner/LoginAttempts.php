@@ -11,7 +11,7 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 /**
  * Logowanie samym hasłem chroni tylko limit prób z jednego IP (ADR 0003, framework.rate_limiter.owner_login):
  * po jego wyczerpaniu blokada trwa do końca okna, także dla poprawnego hasła.
- * Za Tailscale Funnel wszyscy mogą mieć jedno IP i wtedy limit jest wspólny; to ryzyko ADR 0003 przyjmuje.
+ * Za Tailscale Funnel IP klienta pochodzi z X-Forwarded-For (framework.trusted_proxies).
  */
 #[WithMonologChannel('login')]
 final class LoginAttempts
@@ -40,8 +40,7 @@ final class LoginAttempts
 
         $cookie = $this->login->logIn($password, $now);
         if (null !== $cookie) {
-            // Za Funnelem daje to atakującemu ze wspólnego IP świeży limit, ale Właściciel loguje się rzadko
-            // (ciasteczko na 90 dni), a bez zerowania sam mógłby się zablokować po kilku literówkach.
+            // Bez zerowania Właściciel mógłby się sam zablokować po kilku literówkach.
             $limiter->reset();
 
             return LoginResult::loggedIn($cookie);

@@ -40,7 +40,7 @@ final class LoginController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $now = $clock->now();
-            // IP widziane przez aplikację, bez nagłówków od proxy: zaufanie do nich ustawia dopiero #31.
+            // Za Funnelem to adres klienta z X-Forwarded-For (framework.trusted_proxies).
             // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
             $result = $attempts->logIn((string) $form->get('password')->getData(), $request->getClientIp() ?? '', $now);
             switch ($result->outcome) {
