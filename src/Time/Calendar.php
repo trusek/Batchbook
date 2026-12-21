@@ -34,6 +34,14 @@ final class Calendar
     }
 
     /**
+     * Plan na dziś nie jest jeszcze zaległy: staje się nim dopiero od następnego dnia w Polsce.
+     */
+    public function isOverdue(\DateTimeInterface $planDate): bool
+    {
+        return $planDate < $this->today();
+    }
+
+    /**
      * @return int dodatnia, gdy dzień $to jest później niż dzień $from
      */
     public static function daysBetween(\DateTimeInterface $from, \DateTimeInterface $to): int

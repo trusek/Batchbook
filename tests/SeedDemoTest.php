@@ -5,7 +5,7 @@ namespace App\Tests;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Dane demo: polecenie app:seed-demo wypełnia pustą bazę nastawami z wpisami przeszłymi i przyszłymi
+ * Dane demo: polecenie app:seed-demo wypełnia pustą bazę nastawami z wpisami zrobionymi i Planami
  * względem zegara, żeby aplikację dało się obejrzeć bez ręcznego wpisywania (README: „Dane demo”).
  */
 final class SeedDemoTest extends AppWebTestCase

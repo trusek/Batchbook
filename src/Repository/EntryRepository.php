@@ -4,7 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Batch;
 use App\Entity\Entry;
-use App\Time\Calendar;
+use App\Entity\EntryStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
@@ -15,9 +15,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class EntryRepository extends ServiceEntityRepository
 {
-    private const string FUTURE_CONDITION = 'e.occurredAt >= :firstFutureDay';
-
-    public function __construct(ManagerRegistry $registry, private readonly Calendar $calendar)
+    public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Entry::class);
     }
@@ -38,38 +36,44 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<int, \DateTimeImmutable> id nastawu => data ostatniego wpisu
+     * Plan zaległy ani anulowany wpis nie udaje ostatniej czynności nastawu.
+     *
+     * @return array<int, \DateTimeImmutable> id nastawu => data ostatniego zrobionego wpisu
      */
     public function findLastEntryDates(): array
     {
-        return $this->findDatePerBatch('MAX', $this->wherePast($this->createQueryBuilder('e')));
+        return $this->findDatePerBatch('MAX', $this->whereStatus(EntryStatus::Done, $this->createQueryBuilder('e')));
     }
 
     /**
-     * @return array<int, \DateTimeImmutable> id nastawu => czas najbliższego planu
+     * Najwcześniejszy Plan, także zaległy.
+     *
+     * @return array<int, \DateTimeImmutable> id nastawu => data najbliższego planu
      */
     public function findNextPlanDates(): array
     {
-        return $this->findDatePerBatch('MIN', $this->whereFuture($this->createQueryBuilder('e')));
+        return $this->findDatePerBatch('MIN', $this->whereStatus(EntryStatus::Planned, $this->createQueryBuilder('e')));
     }
 
     /**
-     * @return list<Entry> wpisy z załadowanym nastawem
+     * Rosnąco po dacie, więc plany zaległe są na początku.
+     *
+     * @return list<Entry> plany z załadowanym nastawem
      */
     public function findUpcoming(int $limit): array
     {
-        return $this->inJournalOrder($this->whereFuture($this->withBatch()), 'ASC')
+        return $this->inJournalOrder($this->whereStatus(EntryStatus::Planned, $this->withBatch()), 'ASC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
     }
 
     /**
-     * @return list<Entry> wpisy z załadowanym nastawem
+     * @return list<Entry> zrobione wpisy z załadowanym nastawem
      */
     public function findRecent(int $limit): array
     {
-        return $this->inJournalOrder($this->wherePast($this->withBatch()), 'DESC')
+        return $this->inJournalOrder($this->whereStatus(EntryStatus::Done, $this->withBatch()), 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -96,21 +100,11 @@ class EntryRepository extends ServiceEntityRepository
             ->join('e.batch', 'b');
     }
 
-    private function whereFuture(QueryBuilder $query): QueryBuilder
-    {
-        return $this->whereFutureIs(true, $query);
-    }
-
-    private function wherePast(QueryBuilder $query): QueryBuilder
-    {
-        return $this->whereFutureIs(false, $query);
-    }
-
-    private function whereFutureIs(bool $future, QueryBuilder $query): QueryBuilder
+    private function whereStatus(EntryStatus $status, QueryBuilder $query): QueryBuilder
     {
         return $query
-            ->andWhere($future ? self::FUTURE_CONDITION : 'NOT ('.self::FUTURE_CONDITION.')')
-            ->setParameter('firstFutureDay', $this->calendar->firstFutureDay(), Types::DATETIME_IMMUTABLE);
+            ->andWhere('e.status = :status')
+            ->setParameter('status', $status);
     }
 
     /**

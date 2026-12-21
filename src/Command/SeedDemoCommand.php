@@ -25,7 +25,7 @@ use Symfony\Component\DependencyInjection\Attribute\When;
 #[When(env: 'test')]
 #[AsCommand(
     name: 'app:seed-demo',
-    description: 'Wypełnia pustą bazę danymi demo (nastawy z wpisami przeszłymi i przyszłymi).',
+    description: 'Wypełnia pustą bazę danymi demo (nastawy z wpisami zrobionymi i Planami).',
 )]
 final class SeedDemoCommand extends Command
 {
@@ -240,6 +240,7 @@ final class SeedDemoCommand extends Command
             $createdAt = min($occurredAt, $this->now)->modify(sprintf('+%d seconds', $i));
             $entry = new Entry($batch, $createdAt);
             $entry->setOccurredAt($occurredAt);
+            $entry->takeStatusFromDate($this->calendar);
             $entry->setNote($note);
             if ($row[2] ?? false) {
                 $entry->markDeleted($this->now);

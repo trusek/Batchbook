@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z wpisami przyszłymi,
+ * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z Planami,
  * do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Discord jest udawany (Fake\DiscordWebhook).
  *
  * Domyślny dzień testów (--date) to niedziela 15.03.2026: „jutro” to pn 16.03, „za 3 dni” to śr 18.03.

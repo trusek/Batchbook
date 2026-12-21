@@ -20,7 +20,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 #[AsCommand(
     name: 'app:reminders:send',
-    description: 'Wysyła na Discorda przypomnienie o wpisach przyszłych za 3 dni i jutro.',
+    description: 'Wysyła na Discorda przypomnienie o Planach za 3 dni i jutro.',
 )]
 final class SendRemindersCommand extends Command
 {

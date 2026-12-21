@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga Calendar.
+ * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga jego status.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
@@ -30,6 +30,9 @@ class Entry
     #[ORM\Column(type: Types::TEXT)]
     #[Assert\NotBlank(message: 'Wpisz notatkę.', normalizer: 'trim')]
     private ?string $note = null;
+
+    #[ORM\Column(enumType: EntryStatus::class)]
+    private EntryStatus $status = EntryStatus::Done;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -61,6 +64,26 @@ class Entry
     public function setOccurredAt(?\DateTimeImmutable $occurredAt): void
     {
         $this->occurredAt = null === $occurredAt ? null : Calendar::dayInPoland($occurredAt);
+    }
+
+    /**
+     * Data rozstrzyga o statusie tylko przy dodaniu; potem Plan zostaje Planem, aż ktoś zmieni status.
+     */
+    public function takeStatusFromDate(Calendar $calendar): void
+    {
+        $this->status = null !== $this->occurredAt && $calendar->isFuture($this->occurredAt)
+            ? EntryStatus::Planned
+            : EntryStatus::Done;
+    }
+
+    public function isPlan(): bool
+    {
+        return EntryStatus::Planned === $this->status;
+    }
+
+    public function isOverduePlan(Calendar $calendar): bool
+    {
+        return $this->isPlan() && null !== $this->occurredAt && $calendar->isOverdue($this->occurredAt);
     }
 
     public function getNote(): ?string

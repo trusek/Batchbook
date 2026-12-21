@@ -5,6 +5,7 @@ namespace App\Sidebar;
 use App\Entity\Batch;
 use App\Repository\BatchRepository;
 use App\Repository\EntryRepository;
+use App\Time\Calendar;
 
 /**
  * Dane paska bocznego. Trzy zapytania niezależnie od liczby nastawów (daty liczone zbiorczo, bez N+1).
@@ -14,6 +15,7 @@ final class Sidebar
     public function __construct(
         private readonly BatchRepository $batches,
         private readonly EntryRepository $entries,
+        private readonly Calendar $calendar,
     ) {
     }
 
@@ -26,11 +28,16 @@ final class Sidebar
         $nextPlanDates = $this->entries->findNextPlanDates();
 
         return array_map(
-            static fn (Batch $batch): SidebarBatch => new SidebarBatch(
-                $batch,
-                $lastEntryDates[$batch->getId()] ?? null,
-                $nextPlanDates[$batch->getId()] ?? null,
-            ),
+            function (Batch $batch) use ($lastEntryDates, $nextPlanDates): SidebarBatch {
+                $nextPlanAt = $nextPlanDates[$batch->getId()] ?? null;
+
+                return new SidebarBatch(
+                    $batch,
+                    $lastEntryDates[$batch->getId()] ?? null,
+                    $nextPlanAt,
+                    null !== $nextPlanAt && $this->calendar->isOverdue($nextPlanAt),
+                );
+            },
             $this->batches->findForList(),
         );
     }
