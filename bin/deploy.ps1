@@ -25,7 +25,6 @@ $ErrorActionPreference = 'Stop'
 $Server = 'serwer'
 $RemoteDir = 'batchbook'
 $Image = 'dziennik-nastawow:prod'
-$Url = 'http://192.168.1.12:8080'
 
 $Root = Split-Path $PSScriptRoot -Parent
 $Compose = Join-Path $Root 'compose.yaml'
@@ -86,6 +85,8 @@ $RemoteScript = @(
     "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
     "rm $CronFileName"
     'docker compose ps'
+    # Adres z Funnela, nie ze skryptu: nazwa tailnetu nie trafia do repozytorium. Bez zalogowanego Tailscale tylko ostrzezenie.
+    'docker compose exec -T tailscale tailscale funnel status || echo WARNING: Tailscale Funnel not running, see README: Dostep z internetu'
 ) -join '; '
 
 try {
@@ -110,4 +111,4 @@ finally {
     if (Test-Path $CronFile) { Remove-Item $CronFile }
 }
 
-Write-Host "==> Deployed: $Url"
+Write-Host '==> Deployed, address: see Funnel status above'

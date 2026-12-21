@@ -202,6 +202,32 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseRedirects('/', 303);
     }
 
+    public function testBehindFunnelEachClientIpHasItsOwnLimit(): void
+    {
+        $this->logOut();
+        $this->fromFunnelClient('203.0.113.7');
+        $this->failLogIns(self::LOGIN_LIMIT);
+
+        $this->fromFunnelClient('198.51.100.20');
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseRedirects('/', 303);
+    }
+
+    public function testClientIpHeaderFromOutsideLocalProxyIsIgnored(): void
+    {
+        $this->logOut();
+        for ($attempt = 1; $attempt <= self::LOGIN_LIMIT; ++$attempt) {
+            $this->throughHostPort('203.0.113.'.$attempt);
+            $this->logIn('niepoprawne-haslo');
+        }
+
+        $this->throughHostPort('198.51.100.20');
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseStatusCodeSame(429);
+    }
+
     public function testWithEmptyHashNoPasswordLogsIn(): void
     {
         $this->logOut();
@@ -295,6 +321,21 @@ final class OwnerLoginTest extends AppWebTestCase
             $this->logIn($password);
             self::assertResponseStatusCodeSame($attempt < self::LOGIN_LIMIT ? 422 : 429);
         }
+    }
+
+    private function fromFunnelClient(string $ip): void
+    {
+        $this->client->setServerParameter('REMOTE_ADDR', '127.0.0.1');
+        $this->client->setServerParameter('HTTP_X_FORWARDED_FOR', $ip);
+    }
+
+    /**
+     * Z sieci domowej przez port opublikowany na hoście połączenie przychodzi z adresu urządzenia, z dowolnym nagłówkiem.
+     */
+    private function throughHostPort(string $forwardedFor): void
+    {
+        $this->client->setServerParameter('REMOTE_ADDR', '192.168.1.50');
+        $this->client->setServerParameter('HTTP_X_FORWARDED_FOR', $forwardedFor);
     }
 
     private function localTime(int $timestamp): string
