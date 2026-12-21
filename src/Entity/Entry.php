@@ -2,14 +2,14 @@
 
 namespace App\Entity;
 
-use App\Kernel;
 use App\Repository\EntryRepository;
+use App\Time\Calendar;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis ma samą datę (dzień w strefie Europe/Warsaw), zapisaną jako północ tego dnia.
+ * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga Calendar.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
@@ -60,24 +60,7 @@ class Entry
 
     public function setOccurredAt(?\DateTimeImmutable $occurredAt): void
     {
-        $this->occurredAt = $occurredAt?->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
-    }
-
-    /**
-     * Wpis przyszły to plan; wpis z dzisiejszą datą należy już do dziennika.
-     * Ten sam warunek stosuje EntryRepository::whereFuture() w zapytaniach.
-     */
-    public function isFutureAt(\DateTimeImmutable $now): bool
-    {
-        return null !== $this->occurredAt && $this->occurredAt >= self::firstFutureDay($now);
-    }
-
-    /**
-     * Dzień liczy się w strefie aplikacji, nawet gdy zegar podaje czas w innej.
-     */
-    public static function firstFutureDay(\DateTimeImmutable $now): \DateTimeImmutable
-    {
-        return $now->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->modify('tomorrow');
+        $this->occurredAt = null === $occurredAt ? null : Calendar::dayInPoland($occurredAt);
     }
 
     public function getNote(): ?string
