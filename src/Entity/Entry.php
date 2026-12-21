@@ -2,14 +2,14 @@
 
 namespace App\Entity;
 
-use App\Kernel;
 use App\Repository\EntryRepository;
+use App\Time\Calendar;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis ma samą datę (dzień w strefie Europe/Warsaw), zapisaną jako północ tego dnia.
+ * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga jego status.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
@@ -63,15 +63,15 @@ class Entry
 
     public function setOccurredAt(?\DateTimeImmutable $occurredAt): void
     {
-        $this->occurredAt = $occurredAt?->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
+        $this->occurredAt = null === $occurredAt ? null : Calendar::dayInPoland($occurredAt);
     }
 
     /**
      * Data rozstrzyga o statusie tylko przy dodaniu; potem Plan zostaje Planem, aż ktoś zmieni status.
      */
-    public function takeStatusFromDate(\DateTimeImmutable $now): void
+    public function takeStatusFromDate(Calendar $calendar): void
     {
-        $this->status = null !== $this->occurredAt && $this->occurredAt > self::today($now)
+        $this->status = null !== $this->occurredAt && $calendar->isFuture($this->occurredAt)
             ? EntryStatus::Planned
             : EntryStatus::Done;
     }
@@ -81,25 +81,9 @@ class Entry
         return EntryStatus::Planned === $this->status;
     }
 
-    public function isOverduePlanAt(\DateTimeImmutable $now): bool
+    public function isOverduePlan(Calendar $calendar): bool
     {
-        return $this->isPlan() && null !== $this->occurredAt && self::isOverdue($this->occurredAt, $now);
-    }
-
-    /**
-     * Plan na dziś nie jest jeszcze zaległy: staje się nim dopiero od następnego dnia w Polsce.
-     */
-    public static function isOverdue(\DateTimeImmutable $planDate, \DateTimeImmutable $now): bool
-    {
-        return $planDate < self::today($now);
-    }
-
-    /**
-     * Dzień liczy się w strefie aplikacji, nawet gdy zegar podaje czas w innej.
-     */
-    private static function today(\DateTimeImmutable $now): \DateTimeImmutable
-    {
-        return $now->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
+        return $this->isPlan() && null !== $this->occurredAt && $calendar->isOverdue($this->occurredAt);
     }
 
     public function getNote(): ?string

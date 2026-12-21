@@ -7,6 +7,7 @@ use App\Entity\Entry;
 use App\Form\EntryFormType;
 use App\Repository\BatchRepository;
 use App\Repository\EntryRepository;
+use App\Time\Calendar;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -32,6 +33,7 @@ final class BatchPage
         private readonly BatchRepository $batches,
         private readonly EntryRepository $entries,
         private readonly ClockInterface $clock,
+        private readonly Calendar $calendar,
         private readonly FormFactoryInterface $formFactory,
         private readonly UrlGeneratorInterface $urls,
         private readonly Environment $twig,
@@ -60,7 +62,7 @@ final class BatchPage
 
         if ($form->isSubmitted() && $form->isValid()) {
             $entry = $form->getData();
-            $entry->takeStatusFromDate($this->clock->now());
+            $entry->takeStatusFromDate($this->calendar);
             $this->entries->save($entry);
 
             return $this->redirectTo($batch);

@@ -3,13 +3,13 @@
 namespace App\Twig;
 
 use App\Entity\Entry;
-use Psr\Clock\ClockInterface;
+use App\Time\Calendar;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigTest;
 
 final class EntryExtension extends AbstractExtension
 {
-    public function __construct(private readonly ClockInterface $clock)
+    public function __construct(private readonly Calendar $calendar)
     {
     }
 
@@ -22,6 +22,6 @@ final class EntryExtension extends AbstractExtension
 
     public function isOverduePlan(Entry $entry): bool
     {
-        return $entry->isOverduePlanAt($this->clock->now());
+        return $entry->isOverduePlan($this->calendar);
     }
 }

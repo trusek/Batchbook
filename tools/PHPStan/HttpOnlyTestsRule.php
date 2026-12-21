@@ -10,8 +10,8 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Testy (przestrzeń App\Tests) sprawdzają aplikację wyłącznie przez HTTP:
- * nie sięgają do repozytoriów ani bezpośrednio do bazy.
+ * Testy funkcji aplikacji (przestrzeń App\Tests) idą przez HTTP: nie sięgają do repozytoriów ani bezpośrednio do bazy.
+ * Czysty kod bez zależności (np. Calendar) może mieć własne testy jednostkowe.
  *
  * Łapie każde odwołanie do zakazanej klasy: import (use), ::class, typ, new.
  *
