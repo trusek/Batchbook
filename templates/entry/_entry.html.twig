@@ -5,15 +5,20 @@
 {% set overdue = entry is overdue_plan %}
 {% set when = entry.occurredAt|date('d.m.Y') %}
 <turbo-frame id="entry-{{ entry.id }}">
-    <div class="log-row{{ entry.plan ? ' is-plan' }}{{ overdue ? ' is-overdue' }}" data-entry{% if entry.plan %} data-entry-plan{% endif %}{% if overdue %} data-overdue{% endif %}>
+    <div class="log-row{{ entry.plan ? ' is-plan' }}{{ overdue ? ' is-overdue' }}{{ entry.cancelled ? ' is-cancelled' }}" data-entry{% if entry.plan %} data-entry-plan{% endif %}{% if overdue %} data-overdue{% endif %}>
         <div class="when">
             <time data-entry-occurred-at datetime="{{ entry.occurredAt|date('Y-m-d') }}">{{ when }}</time>
             {% if entry.plan %}<span class="plan-tag">plan</span>{% endif %}
             {% if overdue %}<span class="overdue-tag">zaległy</span>{% endif %}
+            {% if entry.cancelled %}<span class="cancelled-tag" data-entry-cancelled>anulowany</span>{% endif %}
             {% if is_granted('ROLE_OWNER') %}
                 <a class="icon-link" href="{{ path('entry_edit', {id: entry.id}) }}" title="Edytuj wpis">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj wpis z {{ when }}</span></a>
             {% endif %}
         </div>
-        <div data-entry-note>{{ entry.note|nl2br }}</div>
+        <div>
+            {# <s>: treść już nieaktualna, ale zostaje w historii nastawu. #}
+            <div data-entry-note>{% if entry.cancelled %}<s>{{ entry.note|nl2br }}</s>{% else %}{{ entry.note|nl2br }}{% endif %}</div>
+            {{ include('entry/_plan_actions.html.twig', {entry: entry, frame: 'journal'}) }}
+        </div>
     </div>
 </turbo-frame>

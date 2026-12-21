@@ -81,6 +81,32 @@ class Entry
         return EntryStatus::Planned === $this->status;
     }
 
+    /**
+     * Data zrobionego wpisu to dzień wykonania, nie dzień planu. Na wpisie, który nie jest Planem, nic nie zmienia,
+     * bo klik może przyjść z nieaktualnej karty.
+     */
+    public function markDone(Calendar $calendar): void
+    {
+        if (!$this->isPlan()) {
+            return;
+        }
+        $this->status = EntryStatus::Done;
+        $this->occurredAt = $calendar->today();
+    }
+
+    public function cancel(): void
+    {
+        if (!$this->isPlan()) {
+            return;
+        }
+        $this->status = EntryStatus::Cancelled;
+    }
+
+    public function isCancelled(): bool
+    {
+        return EntryStatus::Cancelled === $this->status;
+    }
+
     public function isOverduePlan(Calendar $calendar): bool
     {
         return $this->isPlan() && null !== $this->occurredAt && $calendar->isOverdue($this->occurredAt);
