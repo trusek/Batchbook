@@ -8,13 +8,19 @@ use App\Repository\EntryRepository;
 use App\Time\Calendar;
 
 /**
- * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami, do których dnia zostały
- * DAYS_AHEAD dni kalendarzowe. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
+ * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami zaległymi i Planami, do których dnia zostało
+ * tyle dni kalendarzowych, ile daysAhead którejś z SECTIONS. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
  */
 final class Reminder
 {
-    /** Wyprzedzenia w dniach kalendarzowych => nagłówek grupy, w kolejności w wiadomości. */
-    private const DAYS_AHEAD = [3 => 'Za 3 dni', 1 => 'Jutro'];
+    /**
+     * Sekcje w kolejności w wiadomości. daysAhead: wyprzedzenie w dniach kalendarzowych, null dla Planów zaległych.
+     */
+    private const SECTIONS = [
+        'overdue' => ['heading' => 'Zaległe', 'daysAhead' => null],
+        'inThreeDays' => ['heading' => 'Za 3 dni', 'daysAhead' => 3],
+        'tomorrow' => ['heading' => 'Jutro', 'daysAhead' => 1],
+    ];
 
     private const MAX_NOTE_LENGTH = 200;
 
@@ -31,30 +37,62 @@ final class Reminder
      */
     public function compose(\DateTimeImmutable $today): ?string
     {
-        $days = array_keys(self::DAYS_AHEAD);
-        $candidates = $this->entries->findOccurringBetween(
-            $today->modify(sprintf('+%d days', min($days))),
-            $today->modify(sprintf('+%d days', max($days) + 1)),
-        );
+        $plans = $this->entries->findPlansBefore($this->dayAfterFarthestSection($today));
 
-        /** @var array<int, list<string>> $groups wyprzedzenie => pozycje */
-        $groups = [];
-        foreach ($candidates as $entry) {
-            $occurredAt = $entry->getOccurredAt();
+        /** @var array<string, list<string>> $sections klucz sekcji => pozycje */
+        $sections = [];
+        foreach ($plans as $plan) {
+            $occurredAt = $plan->getOccurredAt();
             if (null === $occurredAt) {
                 continue;
             }
-            $daysAhead = Calendar::daysBetween($today, $occurredAt);
-            if (isset(self::DAYS_AHEAD[$daysAhead])) {
-                $groups[$daysAhead][] = $this->item($entry);
+            $section = $this->sectionFor(Calendar::daysBetween($today, $occurredAt));
+            if (null !== $section) {
+                $sections[$section][] = $this->item($plan);
             }
         }
 
-        if ([] === $groups) {
+        if ([] === $sections) {
             return null;
         }
 
-        return $this->fit($today, $groups);
+        return $this->fit($this->titles($today), $sections);
+    }
+
+    private function dayAfterFarthestSection(\DateTimeImmutable $today): \DateTimeImmutable
+    {
+        $farthest = max(array_map(static fn (array $section): int => $section['daysAhead'] ?? 0, self::SECTIONS));
+
+        return $today->modify(sprintf('+%d days', $farthest + 1));
+    }
+
+    private function sectionFor(int $daysAhead): ?string
+    {
+        foreach (self::SECTIONS as $key => $section) {
+            if (null === $section['daysAhead'] ? $daysAhead < 0 : $daysAhead === $section['daysAhead']) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, string> klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     */
+    private function titles(\DateTimeImmutable $today): array
+    {
+        $titles = [];
+        foreach (self::SECTIONS as $key => ['heading' => $heading, 'daysAhead' => $daysAhead]) {
+            if (null === $daysAhead) {
+                $titles[$key] = sprintf('**%s**', $heading);
+                continue;
+            }
+            $day = $today->modify(sprintf('+%d days', $daysAhead));
+            $titles[$key] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
+        }
+
+        return $titles;
     }
 
     private function item(Entry $entry): string
@@ -75,24 +113,24 @@ final class Reminder
     }
 
     /**
-     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca grupy, zaczynając od
-     * najdalszego wyprzedzenia: pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” już nie.
-     * Grupa z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje, nawet gdy nie zmieści się żadna.
+     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca sekcji, zaczynając od najdalszego wyprzedzenia:
+     * pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” jako „Zaległe”, a „Zaległe” wracają
+     * codziennie aż do zmiany statusu. Sekcja z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje,
+     * nawet gdy nie zmieści się żadna.
      *
-     * @param array<int, list<string>> $groups wyprzedzenie => pozycje
+     * @param array<string, string>       $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     * @param array<string, list<string>> $sections klucz sekcji => pozycje
      */
-    private function fit(\DateTimeImmutable $today, array $groups): string
+    private function fit(array $titles, array $sections): string
     {
-        /** @var array<int, int> $kept wyprzedzenie => ile pierwszych pozycji zostawić */
-        $kept = array_map(count(...), $groups);
-        $dropOrder = array_keys($groups);
-        rsort($dropOrder);
+        /** @var array<string, int> $kept klucz sekcji => ile pierwszych pozycji zostawić */
+        $kept = array_map(count(...), $sections);
 
-        $message = $this->render($today, $groups, $kept);
-        foreach ($dropOrder as $daysAhead) {
-            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && $kept[$daysAhead] > 0) {
-                --$kept[$daysAhead];
-                $message = $this->render($today, $groups, $kept);
+        $message = $this->render($titles, $sections, $kept);
+        foreach ($this->dropOrder() as $section) {
+            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && ($kept[$section] ?? 0) > 0) {
+                --$kept[$section];
+                $message = $this->render($titles, $sections, $kept);
             }
         }
 
@@ -100,21 +138,32 @@ final class Reminder
     }
 
     /**
-     * @param array<int, list<string>> $groups wyprzedzenie => pozycje
-     * @param array<int, int>          $kept   wyprzedzenie => ile pierwszych pozycji zostawić
+     * @return list<string> klucze sekcji
      */
-    private function render(\DateTimeImmutable $today, array $groups, array $kept): string
+    private function dropOrder(): array
+    {
+        $daysAhead = array_map(static fn (array $section): int => $section['daysAhead'] ?? -1, self::SECTIONS);
+        arsort($daysAhead);
+
+        return array_keys($daysAhead);
+    }
+
+    /**
+     * @param array<string, string>       $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     * @param array<string, list<string>> $sections klucz sekcji => pozycje
+     * @param array<string, int>          $kept     klucz sekcji => ile pierwszych pozycji zostawić
+     */
+    private function render(array $titles, array $sections, array $kept): string
     {
         $lines = [];
-        foreach (self::DAYS_AHEAD as $daysAhead => $heading) {
-            $items = $groups[$daysAhead] ?? [];
+        foreach ($titles as $section => $title) {
+            $items = $sections[$section] ?? [];
             if ([] === $items) {
                 continue;
             }
-            $day = $today->modify(sprintf('+%d days', $daysAhead));
-            $lines[] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
-            array_push($lines, ...\array_slice($items, 0, $kept[$daysAhead]));
-            $omitted = \count($items) - $kept[$daysAhead];
+            $lines[] = $title;
+            array_push($lines, ...\array_slice($items, 0, $kept[$section]));
+            $omitted = \count($items) - $kept[$section];
             if ($omitted > 0) {
                 $lines[] = sprintf('…i %d innych', $omitted);
             }

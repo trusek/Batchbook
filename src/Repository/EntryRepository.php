@@ -80,14 +80,14 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<Entry> wpisy z załadowanym nastawem
+     * Bez dolnej granicy, bo Plan zaległy wisi, dopóki ktoś nie zmieni jego statusu.
+     *
+     * @return list<Entry> plany z załadowanym nastawem, rosnąco po dacie
      */
-    public function findOccurringBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    public function findPlansBefore(\DateTimeImmutable $to): array
     {
-        return $this->inJournalOrder($this->withBatch(), 'ASC')
-            ->andWhere('e.occurredAt >= :from')
+        return $this->inJournalOrder($this->whereStatus(EntryStatus::Planned, $this->withBatch()), 'ASC')
             ->andWhere('e.occurredAt < :to')
-            ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
             ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
             ->getQuery()
             ->getResult();
