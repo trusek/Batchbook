@@ -10,7 +10,7 @@
                 <input type="hidden" name="{{ constant('App\\Controller\\PlanToken::FIELD') }}"
                        value="{{ csrf_token(constant('App\\Controller\\PlanToken::ID')) }}" data-controller="csrf-protection">
                 {% if from is defined %}
-                    <input type="hidden" name="{{ constant('App\\Controller\\PlanToken::FROM_FIELD') }}" value="{{ from }}">
+                    <input type="hidden" name="{{ constant('App\\Controller\\ReturnTo::FIELD') }}" value="{{ from }}">
                 {% endif %}
                 <button type="submit" class="secondary outline">{{ action.label }}</button>
             </form>

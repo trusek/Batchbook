@@ -83,7 +83,7 @@ final class EntryController extends AbstractController
         $close($entry);
         $this->entries->save($entry);
 
-        if (PlanToken::FROM_DASHBOARD === $request->request->get(PlanToken::FROM_FIELD)) {
+        if (ReturnTo::DASHBOARD === $request->request->get(ReturnTo::FIELD)) {
             return $this->redirectToRoute('dashboard', status: Response::HTTP_SEE_OTHER);
         }
 

@@ -10,10 +10,4 @@ final class PlanToken
 {
     public const ID = 'plan';
     public const FIELD = '_csrf_token';
-
-    /**
-     * Stała wartość zamiast adresu powrotu z żądania: przekierowanie nie może prowadzić poza aplikację.
-     */
-    public const FROM_FIELD = 'from';
-    public const FROM_DASHBOARD = 'dashboard';
 }
