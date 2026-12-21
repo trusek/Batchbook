@@ -29,6 +29,18 @@ final class AddEntryTest extends AppWebTestCase
         self::assertNotNull($crawler->filter('textarea[name="entry[note]"]')->attr('autofocus'));
     }
 
+    /**
+     * Na telefonie notatka z jednym wierszem nie mieści dłuższego wpisu (#74).
+     */
+    public function testNoteFieldShowsAtLeastFourRows(): void
+    {
+        $this->addBatch('Wino z aronii');
+
+        $crawler = $this->openBatch('Wino z aronii');
+
+        self::assertGreaterThanOrEqual(4, (int) $crawler->filter('textarea[name="entry[note]"]')->attr('rows'));
+    }
+
     public function testEntrySavedWithDateOnlyLandsInJournalWithThatDate(): void
     {
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');

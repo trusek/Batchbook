@@ -38,7 +38,7 @@
             {{ form_start(entry_form, {attr: {class: 'log-row log-new'}}) }}
                 <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Data wpisu'}) }}</div>
                 <div class="new-note">
-                    <div class="grow">{{ include('form/_compact_field.html.twig', {field: entry_form.note, label: 'Notatka', attr: {rows: 1, placeholder: 'Co się wydarzyło?'}}) }}</div>
+                    <div class="grow">{{ include('form/_compact_field.html.twig', {field: entry_form.note, label: 'Notatka', attr: {placeholder: 'Co się wydarzyło?'}}) }}</div>
                     <button type="submit">Dodaj</button>
                 </div>
             {{ form_end(entry_form) }}
