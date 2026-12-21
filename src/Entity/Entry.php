@@ -76,6 +76,28 @@ class Entry
             : EntryStatus::Done;
     }
 
+    public function getStatus(): EntryStatus
+    {
+        return $this->status;
+    }
+
+    /**
+     * Edycja może ustawić każdy status, także cofnąć zatwierdzenie; data zostaje taka, jaką poda Właściciel.
+     */
+    public function setStatus(EntryStatus $status): void
+    {
+        $this->status = $status;
+    }
+
+    /**
+     * Zrobione może być tylko to, co już się wydarzyło. Taki stan odrzuca walidacja, a nie przełączenie statusu:
+     * Właściciel sam decyduje, czy poprawić datę, czy zostawić plan.
+     */
+    public function isDoneInFuture(Calendar $calendar): bool
+    {
+        return EntryStatus::Done === $this->status && null !== $this->occurredAt && $calendar->isFuture($this->occurredAt);
+    }
+
     public function isPlan(): bool
     {
         return EntryStatus::Planned === $this->status;

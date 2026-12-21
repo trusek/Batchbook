@@ -392,7 +392,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Edytuje wpis o podanej notatce (pola entry_edit[occurredAt|note]).
+     * Edytuje wpis o podanej notatce (pola entry_edit[occurredAt|status|note], status: planned|done|cancelled).
      *
      * @param array<string, string> $values
      */
