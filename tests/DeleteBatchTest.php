@@ -50,8 +50,9 @@ final class DeleteBatchTest extends AppWebTestCase
         $this->openBatch('Pomyłka');
         $this->addEntry('Wpis przed usunięciem');
         $batchUrl = $this->client->getRequest()->getUri();
+        $deleteForm = $this->openBatchEdit('Pomyłka')->selectButton('Usuń nastaw')->form();
 
-        $this->deleteBatch('Pomyłka');
+        $this->client->submit($deleteForm);
 
         $this->client->request('GET', $batchUrl);
         $this->assertBatchNotFoundPage();
@@ -62,7 +63,7 @@ final class DeleteBatchTest extends AppWebTestCase
         $this->client->request('POST', $batchUrl.'/wpisy', ['entry' => ['note' => 'Po usunięciu']]);
         $this->assertBatchNotFoundPage();
 
-        $this->client->request('POST', $batchUrl.'/usun');
+        $this->client->submit($deleteForm);
         $this->assertBatchNotFoundPage();
     }
 
