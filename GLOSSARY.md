@@ -13,15 +13,24 @@ Rodzaj napoju w nastawie: wino albo piwo. Miód pitny, cydr i podobne zapisujemy
 _Unikaj_: kategoria, rodzaj
 
 **Wpis** (kod: `Entry`):
-Notatka z datą należąca do nastawu. Wpisy z przeszłości i z dzisiejszą datą tworzą dziennik, a wpis z datą późniejszą niż dzisiejsza jest **wpisem przyszłym** i służy za prosty plan.
-_Unikaj_: krok (w MVP), notatka, log
+Notatka z datą należąca do nastawu, w jednym ze statusów: **zaplanowany**, **zrobiony** albo **anulowany**. Wpis dodany z dzisiejszą lub wcześniejszą datą od razu jest zrobiony, a z późniejszą jest **Planem**.
+„Dziś” to zawsze dzień kalendarzowy w Polsce, niezależnie od tego, gdzie jest Właściciel, Gość czy serwer.
+_Unikaj_: notatka, log, wpis przyszły
+
+**Plan**:
+**Wpis** w statusie zaplanowany: czynność, którą Właściciel zamierza wykonać w danym dniu. Przestaje być planem dopiero, gdy Właściciel oznaczy go jako zrobiony (data zmienia się wtedy na dzień oznaczenia) albo anulowany; sam upływ czasu niczego nie zmienia.
+_Unikaj_: krok, zadanie, todo
+
+**Plan zaległy**:
+**Plan**, którego data już minęła, a który nie został ani zrobiony, ani anulowany.
+_Unikaj_: przeterminowany, spóźniony
 
 **Dziennik**:
-Wszystkie wpisy nastawu ułożone chronologicznie.
+Wszystkie wpisy nastawu ułożone chronologicznie, łącznie z anulowanymi.
 _Unikaj_: historia, timeline
 
 **Przypomnienie** (kod: `Reminder`):
-Poranna wiadomość na Discordzie z listą wpisów przyszłych, do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Najwyżej jedna dziennie; gdy nie ma takich wpisów, nie powstaje. Przypomina o wpisach, niczego w nich nie zmienia.
+Poranna wiadomość na Discordzie z listą **Planów**, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, oraz wszystkich **Planów zaległych**. Najwyżej jedna dziennie; gdy nie ma takich planów, nie powstaje. Przypomina o wpisach, niczego w nich nie zmienia.
 _Unikaj_: powiadomienie, alert, notyfikacja
 
 **Stan usług** (kod: `ServiceHealth`):
@@ -35,7 +44,3 @@ _Unikaj_: admin, administrator, użytkownik, konto
 **Gość**:
 Każdy, kto ogląda dziennik bez logowania. Widzi nastawy i ich wpisy, ale niczego nie zmienia.
 _Unikaj_: anonim, użytkownik niezalogowany
-
-**Krok** (kod: `Step`):
-Zarezerwowane na etap planowania. Oznacza zaplanowaną czynność w nastawie ze statusem (zaplanowany, wykonany, pominięty). Wykonanie kroku tworzy wpis. W MVP nie występuje.
-_Unikaj_: zadanie, todo
