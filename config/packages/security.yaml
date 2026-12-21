@@ -7,9 +7,9 @@ security:
         owner:
             memory:
                 users:
-                    # Nazwa jest tylko wewnętrzna (App\Owner\OwnerAuthenticator::OWNER); Właściciel jej nie wpisuje.
+                    # Nazwa jest tylko wewnętrzna; Właściciel jej nie wpisuje.
                     # Pusty albo zniekształcony hash nie pasuje do żadnego hasła, a OwnerAuthenticator nawet go nie sprawdza.
-                    wlasciciel: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [ROLE_OWNER] }
+                    !php/const App\Owner\OwnerAuthenticator::OWNER: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [!php/const App\Owner\OwnerAccess::ROLE] }
 
     firewalls:
         dev:
@@ -24,7 +24,7 @@ security:
                 - App\Owner\OwnerAuthenticator
             remember_me:
                 secret: '%kernel.secret%'
-                name: wlasciciel
+                name: !php/const App\Owner\OwnerAuthenticator::REMEMBER_ME_COOKIE
                 # 90 dni liczone od ostatniej wizyty: każde rozpoznanie ciasteczka wystawia nowe.
                 lifetime: 7776000
                 # Nowy hash hasła unieważnia podpis, więc wylogowuje wszystkie urządzenia.

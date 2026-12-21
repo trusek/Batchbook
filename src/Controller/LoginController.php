@@ -26,8 +26,9 @@ final class LoginController extends AbstractController
     /** Jest na liście bezstanowych tokenów w config/packages/csrf.yaml i w security.firewalls.main.logout. */
     public const LOGOUT_TOKEN_ID = 'logout';
     public const LOGOUT_TOKEN_FIELD = '_csrf_token';
+    public const ROUTE = 'login';
 
-    #[Route('/logowanie', name: 'login', methods: ['GET', 'POST'])]
+    #[Route('/logowanie', name: self::ROUTE, methods: ['GET', 'POST'])]
     public function logIn(Request $request, OwnerPassword $ownerPassword, OwnerAccess $access, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
     {
         if ($access->isOwner()) {

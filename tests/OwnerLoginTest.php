@@ -3,6 +3,7 @@
 namespace App\Tests;
 
 use App\Kernel;
+use App\Owner\OwnerAuthenticator;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -257,7 +258,7 @@ final class OwnerLoginTest extends AppWebTestCase
      */
     public function testBlockedIpKeepsRememberedOwnerLoggedIn(): void
     {
-        $remembered = $this->client->getCookieJar()->get('wlasciciel');
+        $remembered = $this->client->getCookieJar()->get(OwnerAuthenticator::REMEMBER_ME_COOKIE);
         self::assertNotNull($remembered);
         $this->logOut();
         $this->failLogIns(self::LOGIN_LIMIT);
@@ -312,7 +313,7 @@ final class OwnerLoginTest extends AppWebTestCase
     {
         $this->client->request('GET', '/');
         $cookie = $this->client->getResponse()->headers->getCookies()[0];
-        self::assertSame('wlasciciel', $cookie->getName());
+        self::assertSame(OwnerAuthenticator::REMEMBER_ME_COOKIE, $cookie->getName());
         self::assertSame('2026-06-13 13:00', $this->localTime($cookie->getExpiresTime()));
         self::assertTrue($cookie->isHttpOnly());
 

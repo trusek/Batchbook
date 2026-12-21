@@ -2,6 +2,7 @@
 
 namespace App\Owner;
 
+use App\Controller\LoginController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -16,6 +17,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 final class OwnerAccess implements EventSubscriberInterface
 {
+    /** Rola Właściciela w security.providers.owner. */
+    public const ROLE = 'ROLE_OWNER';
+
     public function __construct(
         private readonly Security $security,
         private readonly UrlGeneratorInterface $urls,
@@ -31,7 +35,7 @@ final class OwnerAccess implements EventSubscriberInterface
 
     public function isOwner(): bool
     {
-        return $this->security->isGranted('ROLE_OWNER');
+        return $this->security->isGranted(self::ROLE);
     }
 
     /**
@@ -45,7 +49,7 @@ final class OwnerAccess implements EventSubscriberInterface
         }
         $request = $event->getRequest();
         $parameters = $request->isMethodSafe() ? [LoginTarget::PARAMETER => $request->getRequestUri()] : [];
-        $loginUrl = $this->urls->generate('login', $parameters);
+        $loginUrl = $this->urls->generate(LoginController::ROUTE, $parameters);
 
         $event->setController(static fn (): Response => new RedirectResponse($loginUrl, Response::HTTP_SEE_OTHER));
     }

@@ -2,6 +2,7 @@
 
 namespace App\Owner;
 
+use App\Controller\LoginController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +26,8 @@ final class OwnerAuthenticator extends AbstractAuthenticator
 {
     /** Klucz InMemoryUser Właściciela w security.providers.owner. */
     public const OWNER = 'wlasciciel';
+    /** security.firewalls.main.remember_me.name */
+    public const REMEMBER_ME_COOKIE = 'wlasciciel';
 
     public function __construct(
         private readonly OwnerPassword $ownerPassword,
@@ -40,7 +43,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator
      */
     public function supports(Request $request): bool
     {
-        return 'login' === $request->attributes->get('_route')
+        return LoginController::ROUTE === $request->attributes->get('_route')
             && $request->isMethod('POST')
             && $this->ownerPassword->isConfigured()
             && $this->hasValidCsrfToken($request);

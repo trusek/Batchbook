@@ -2,6 +2,7 @@
 
 namespace App\Owner;
 
+use App\Controller\LoginController;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RateLimiter\AbstractRequestRateLimiter;
@@ -50,7 +51,7 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
      */
     protected function getLimiters(Request $request): array
     {
-        if ('login' !== $request->attributes->get('_route')) {
+        if (LoginController::ROUTE !== $request->attributes->get('_route')) {
             return [];
         }
 
