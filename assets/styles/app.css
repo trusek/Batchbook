@@ -55,13 +55,16 @@ body {
 .icon-link:hover { color: var(--pico-primary); background: var(--pico-muted-border-color); }
 h1 .icon-link { font-size: 1rem; }
 
-/* Wpis przyszły (plan): czas i etykieta w odcieniu akcentu ≥ 6.6:1 na tle wiersza. */
-.plan-tag {
+/* Plan: czas i etykieta w odcieniu akcentu ≥ 6.6:1 na tle wiersza. */
+.plan-tag, .overdue-tag {
     font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700;
     padding: .05rem .35rem; margin-left: .1rem; border-radius: 3px; border: 1px solid currentColor; vertical-align: 1px;
     color: var(--pico-primary-hover);
 }
 .plan-text { color: var(--pico-primary); }
+/* Plan zaległy: kolor del Pico (7.9:1 / 5.9:1), a na pulpicie i w dzienniku także słowo „zaległy”, nie tylko kolor. */
+.overdue-tag, .plan-text.is-overdue { color: var(--pico-del-color); }
+.plan-text.is-overdue { font-weight: 600; }
 
 /* Rzadkie, niszczące akcje (Usuń): tekstowy link, cel min. 24 px; kolor del Pico 7.9:1 / 5.9:1. */
 .danger { margin-left: auto; }
@@ -134,7 +137,9 @@ h1 .icon-link { font-size: 1rem; }
     list-style: none; display: grid; grid-template-columns: 8rem 1fr; gap: .75rem; margin: 0;
     padding: .5rem 0; border-top: 1px solid var(--pico-muted-border-color);
 }
-.feed li.is-future time { color: var(--pico-primary-hover); font-weight: 600; }
+.feed li.is-plan time { color: var(--pico-primary-hover); font-weight: 600; }
+.feed li.is-overdue time { color: var(--pico-del-color); }
+.feed .overdue-tag { margin-left: .4rem; }
 .feed time { font-size: .85rem; display: flex; flex-direction: column; }
 .feed time small { color: var(--pico-muted-color); font-weight: 400; }
 .feed p { margin: 0; font-size: .9rem; }
@@ -155,8 +160,9 @@ h1 .icon-link { font-size: 1rem; }
 }
 .log-head { border-top: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pico-muted-color); }
 .log-row time { font-variant-numeric: tabular-nums; color: var(--pico-muted-color); }
-.log-row.is-future { background: color-mix(in srgb, var(--pico-primary) 10%, transparent); }
-.log-row.is-future time { color: var(--pico-primary-hover); font-weight: 600; }
+.log-row.is-plan { background: color-mix(in srgb, var(--pico-primary) 10%, transparent); }
+.log-row.is-plan time { color: var(--pico-primary-hover); font-weight: 600; }
+.log-row.is-overdue time { color: var(--pico-del-color); }
 .log-empty { padding: .75rem; margin: 0; }
 .when { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
 

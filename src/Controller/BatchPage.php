@@ -59,7 +59,9 @@ final class BatchPage
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $this->entries->save($form->getData());
+            $entry = $form->getData();
+            $entry->takeStatusFromDate($this->clock->now());
+            $this->entries->save($entry);
 
             return $this->redirectTo($batch);
         }

@@ -3,6 +3,7 @@
 namespace App\Sidebar;
 
 use App\Entity\Batch;
+use App\Entity\Entry;
 use App\Repository\BatchRepository;
 use App\Repository\EntryRepository;
 use Psr\Clock\ClockInterface;
@@ -25,15 +26,20 @@ final class Sidebar
     public function batches(): array
     {
         $now = $this->clock->now();
-        $lastEntryDates = $this->entries->findLastEntryDates($now);
-        $nextPlanDates = $this->entries->findNextPlanDates($now);
+        $lastEntryDates = $this->entries->findLastEntryDates();
+        $nextPlanDates = $this->entries->findNextPlanDates();
 
         return array_map(
-            static fn (Batch $batch): SidebarBatch => new SidebarBatch(
-                $batch,
-                $lastEntryDates[$batch->getId()] ?? null,
-                $nextPlanDates[$batch->getId()] ?? null,
-            ),
+            static function (Batch $batch) use ($lastEntryDates, $nextPlanDates, $now): SidebarBatch {
+                $nextPlanAt = $nextPlanDates[$batch->getId()] ?? null;
+
+                return new SidebarBatch(
+                    $batch,
+                    $lastEntryDates[$batch->getId()] ?? null,
+                    $nextPlanAt,
+                    null !== $nextPlanAt && Entry::isOverdue($nextPlanAt, $now),
+                );
+            },
             $this->batches->findForList(),
         );
     }

@@ -10,6 +10,7 @@ final readonly class SidebarBatch
         public Batch $batch,
         public ?\DateTimeImmutable $lastEntryAt,
         public ?\DateTimeImmutable $nextPlanAt,
+        public bool $nextPlanOverdue,
     ) {
     }
 }

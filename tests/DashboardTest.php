@@ -60,7 +60,7 @@ final class DashboardTest extends AppWebTestCase
         self::assertSame([['01.03.2026', 'Wino z aronii', 'nastawiono']], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
-    public function testPlanBecomesActivityOnItsDay(): void
+    public function testPlanStaysPlanOnItsDay(): void
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
@@ -69,11 +69,11 @@ final class DashboardTest extends AppWebTestCase
         $this->setNow('2026-03-18 00:00');
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame([], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSame([['18.03.2026', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([['18.03.2026', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Najbliższe plany'));
+        self::assertSame([], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
-    public function testMarksPlansAsFutureButNotTodaysEntry(): void
+    public function testMarksPlansButNotTodaysEntry(): void
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
@@ -82,8 +82,8 @@ final class DashboardTest extends AppWebTestCase
 
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame(['sprawdzić Blg' => true], $this->futureFlags($dashboard, 'Najbliższe plany'));
-        self::assertSame(['nastawione' => false], $this->futureFlags($dashboard, 'Ostatnia aktywność'));
+        self::assertSame(['sprawdzić Blg' => true], $this->planFlags($dashboard, 'Najbliższe plany'));
+        self::assertSame(['nastawione' => false], $this->planFlags($dashboard, 'Ostatnia aktywność'));
     }
 
     public function testBatchNameLeadsToBatchPage(): void
@@ -133,11 +133,11 @@ final class DashboardTest extends AppWebTestCase
     /**
      * @return array<string, bool> notatka => czy wpis jest wyróżniony jak plan
      */
-    private function futureFlags(Crawler $dashboard, string $heading): array
+    private function planFlags(Crawler $dashboard, string $heading): array
     {
         $flags = [];
         $this->feedSection($dashboard, $heading)->filter('[data-feed-entry]')->each(static function (Crawler $e) use (&$flags): void {
-            $flags[trim($e->filter('[data-feed-note]')->text())] = str_contains((string) $e->attr('class'), 'is-future');
+            $flags[trim($e->filter('[data-feed-note]')->text())] = str_contains((string) $e->attr('class'), 'is-plan');
         });
 
         return $flags;

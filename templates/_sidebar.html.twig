@@ -45,7 +45,8 @@
                                     <span data-batch-last-entry-at>brak wpisów</span>
                                 {% endif %}
                                 {% if item.nextPlanAt %}
-                                    · <time class="plan-text" data-batch-next-plan datetime="{{ item.nextPlanAt|date('Y-m-d') }}" title="{{ item.nextPlanAt|date('d.m.Y') }}">plan {{ item.nextPlanAt|relative_day }}</time>
+                                    · <time class="plan-text{{ item.nextPlanOverdue ? ' is-overdue' }}" data-batch-next-plan{% if item.nextPlanOverdue %} data-overdue{% endif %}
+                                            datetime="{{ item.nextPlanAt|date('Y-m-d') }}" title="{{ item.nextPlanAt|date('d.m.Y') }}">plan {{ item.nextPlanAt|relative_day }}</time>
                                 {% endif %}
                             </small>
                         </span>

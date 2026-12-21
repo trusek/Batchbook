@@ -31,6 +31,9 @@ class Entry
     #[Assert\NotBlank(message: 'Wpisz notatkę.', normalizer: 'trim')]
     private ?string $note = null;
 
+    #[ORM\Column(enumType: EntryStatus::class)]
+    private EntryStatus $status = EntryStatus::Done;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -64,20 +67,39 @@ class Entry
     }
 
     /**
-     * Wpis przyszły to plan; wpis z dzisiejszą datą należy już do dziennika.
-     * Ten sam warunek stosuje EntryRepository::whereFuture() w zapytaniach.
+     * Data rozstrzyga o statusie tylko przy dodaniu; potem Plan zostaje Planem, aż ktoś zmieni status.
      */
-    public function isFutureAt(\DateTimeImmutable $now): bool
+    public function takeStatusFromDate(\DateTimeImmutable $now): void
     {
-        return null !== $this->occurredAt && $this->occurredAt >= self::firstFutureDay($now);
+        $this->status = null !== $this->occurredAt && $this->occurredAt > self::today($now)
+            ? EntryStatus::Planned
+            : EntryStatus::Done;
+    }
+
+    public function isPlan(): bool
+    {
+        return EntryStatus::Planned === $this->status;
+    }
+
+    public function isOverduePlanAt(\DateTimeImmutable $now): bool
+    {
+        return $this->isPlan() && null !== $this->occurredAt && self::isOverdue($this->occurredAt, $now);
+    }
+
+    /**
+     * Plan z tą datą jest zaległy: jego dzień już minął.
+     */
+    public static function isOverdue(\DateTimeImmutable $planDate, \DateTimeImmutable $now): bool
+    {
+        return $planDate < self::today($now);
     }
 
     /**
      * Dzień liczy się w strefie aplikacji, nawet gdy zegar podaje czas w innej.
      */
-    public static function firstFutureDay(\DateTimeImmutable $now): \DateTimeImmutable
+    private static function today(\DateTimeImmutable $now): \DateTimeImmutable
     {
-        return $now->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->modify('tomorrow');
+        return $now->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
     }
 
     public function getNote(): ?string

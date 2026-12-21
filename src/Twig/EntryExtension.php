@@ -16,12 +16,12 @@ final class EntryExtension extends AbstractExtension
     public function getTests(): array
     {
         return [
-            new TwigTest('future', $this->isFuture(...)),
+            new TwigTest('overdue_plan', $this->isOverduePlan(...)),
         ];
     }
 
-    public function isFuture(Entry $entry): bool
+    public function isOverduePlan(Entry $entry): bool
     {
-        return $entry->isFutureAt($this->clock->now());
+        return $entry->isOverduePlanAt($this->clock->now());
     }
 }

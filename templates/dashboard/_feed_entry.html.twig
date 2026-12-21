@@ -1,8 +1,9 @@
 {#
-    Parametry: entry, now (chwila, względem której wpis jest przyszły).
+    Parametry: entry.
 #}
 {% set batch = entry.batch %}
-<li data-feed-entry{% if entry.isFutureAt(now) %} class="is-future"{% endif %}>
+{% set overdue = entry is overdue_plan %}
+<li data-feed-entry class="{{ entry.plan ? 'is-plan' }}{{ overdue ? ' is-overdue' }}"{% if overdue %} data-overdue{% endif %}>
     <time datetime="{{ entry.occurredAt|date('Y-m-d') }}">
         <span data-feed-occurred-at>{{ entry.occurredAt|date('d.m.Y') }}</span>
         <small>{{ entry.occurredAt|relative_day }}</small>
@@ -10,6 +11,7 @@
     <div>
         <a href="{{ path('batch_show', {id: batch.id}) }}" data-feed-batch><span class="type-dot type-{{ batch.type.value }}" aria-hidden="true"></span>{{ batch.name }}</a>
         <small class="muted">· {{ batch.type.label }}</small>
+        {% if overdue %}<small class="overdue-tag">zaległy</small>{% endif %}
         <p data-feed-note>{{ entry.note|nl2br }}</p>
     </div>
 </li>
