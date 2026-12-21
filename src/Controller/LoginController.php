@@ -36,28 +36,20 @@ final class LoginController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $now = $clock->now();
-            $ip = $request->getClientIp() ?? 'unknown';
-            if ($login->isConfigured()) {
-                $blockedUntil = $attempts->blockedUntil($ip, $now);
-                if (null !== $blockedUntil) {
-                    return $this->blockedResponse($form, $blockedUntil, $now);
-                }
-            }
-
-            $cookie = $login->logIn((string) $form->get('password')->getData(), $now);
-            if (null !== $cookie) {
-                $attempts->recordSuccess($ip);
+            // IP widziane przez aplikację, bez nagłówków od proxy: zaufanie do nich ustawia dopiero #31.
+            // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
+            $result = $attempts->attempt((string) $form->get('password')->getData(), $request->getClientIp() ?? '', $now);
+            if (null !== $result->cookie) {
                 $response = new RedirectResponse($target, Response::HTTP_SEE_OTHER);
-                $response->headers->setCookie($cookie);
+                $response->headers->setCookie($result->cookie);
 
                 return $response;
             }
+            if (null !== $result->blockedUntil) {
+                return $this->blockedResponse($form, $result->blockedUntil, $now);
+            }
             // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
             if ($login->isConfigured()) {
-                $blockedUntil = $attempts->recordFailure($ip, $now);
-                if (null !== $blockedUntil) {
-                    return $this->blockedResponse($form, $blockedUntil, $now);
-                }
                 $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
             }
         }
@@ -75,7 +67,7 @@ final class LoginController extends AbstractController
     private function blockedResponse(FormInterface $form, \DateTimeImmutable $blockedUntil, \DateTimeImmutable $now): Response
     {
         $response = new Response(status: Response::HTTP_TOO_MANY_REQUESTS);
-        $response->headers->set('Retry-After', (string) ($blockedUntil->getTimestamp() - $now->getTimestamp()));
+        $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $now->getTimestamp()));
 
         return $this->render('login/show.html.twig', [
             'form' => $form,

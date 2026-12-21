@@ -151,11 +151,7 @@ final class OwnerLoginTest extends AppWebTestCase
     public function testLoginIsBlockedAfterFiveFailuresUntilWindowEnds(): void
     {
         $this->logOut();
-
-        for ($attempt = 0; $attempt < 5; ++$attempt) {
-            $this->logIn('niepoprawne-haslo');
-            self::assertResponseStatusCodeSame($attempt < 4 ? 422 : 429);
-        }
+        $this->failLogIns(5);
 
         $page = $this->logIn(self::OWNER_PASSWORD);
 
@@ -164,7 +160,7 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertSame('Za dużo nieudanych prób logowania. Spróbuj ponownie po 12:15.', trim($page->filter('[data-login-blocked]')->text()));
         self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
 
-        $this->setNow('2026-03-15 12:15:00');
+        $this->setNow('2026-03-15 12:15:01');
         $this->logIn(self::OWNER_PASSWORD);
 
         self::assertResponseRedirects('/', 303);
@@ -175,37 +171,29 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logOut();
         $password = 'haslo-nie-do-logowania';
 
-        for ($attempt = 0; $attempt < 5; ++$attempt) {
-            $this->logIn($password);
-            self::assertResponseStatusCodeSame($attempt < 4 ? 422 : 429);
-        }
+        $this->failLogIns(5, $password);
         $this->logIn($password);
 
         self::assertResponseStatusCodeSame(429);
-        $entries = array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
-        self::assertCount(7, $entries);
-        self::assertCount(5, array_filter($entries, static fn (array $entry): bool => 'Login failed.' === $entry['message']));
-        self::assertCount(1, array_filter($entries, static fn (array $entry): bool => 'Login blocked.' === $entry['message']));
-        self::assertCount(1, array_filter($entries, static fn (array $entry): bool => 'Login rejected while blocked.' === $entry['message']));
+        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        self::assertSame([
+            ...array_fill(0, 5, 'Nieudane logowanie.'),
+            'Logowanie zablokowane.',
+            'Odrzucone logowanie w trakcie blokady.',
+        ], $messages);
         self::assertStringNotContainsString($password, $this->logContents());
     }
 
     public function testSuccessfulLoginAfterFourFailuresResetsCounter(): void
     {
         $this->logOut();
-        for ($attempt = 0; $attempt < 4; ++$attempt) {
-            $this->logIn('niepoprawne-haslo');
-            self::assertResponseStatusCodeSame(422);
-        }
+        $this->failLogIns(4);
 
         $this->logIn(self::OWNER_PASSWORD);
         self::assertResponseRedirects('/', 303);
         $this->logOut();
 
-        for ($attempt = 0; $attempt < 4; ++$attempt) {
-            $this->logIn('niepoprawne-haslo');
-            self::assertResponseStatusCodeSame(422);
-        }
+        $this->failLogIns(4);
         $this->logIn(self::OWNER_PASSWORD);
 
         self::assertResponseRedirects('/', 303);
@@ -296,6 +284,17 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'text/plain; charset=UTF-8');
         self::assertSame("User-agent: *\nDisallow: /\n", $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * Piąta nieudana próba wyczerpuje limit, więc już ona odpowiada blokadą (429), a nie błędem hasła (422).
+     */
+    private function failLogIns(int $count, string $password = 'niepoprawne-haslo'): void
+    {
+        for ($attempt = 1; $attempt <= $count; ++$attempt) {
+            $this->logIn($password);
+            self::assertResponseStatusCodeSame($attempt < 5 ? 422 : 429);
+        }
     }
 
     private function localTime(int $timestamp): string

@@ -27,6 +27,14 @@ framework:
                 timeout: 10
                 max_duration: 10
 
+    rate_limiter:
+        # Limit prób logowania Właściciela (App\Owner\LoginAttempts, ADR 0003). Stałe okno, bo blokada trwa do końca
+        # okna i komunikat podaje, po której godzinie spróbować. Liczniki są w cache.app (var/cache), więc wdrożenie je zeruje.
+        owner_login:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+
     # Błędy klienta (strona nie istnieje, boty, zły token CSRF, zła metoda) to nie błędy aplikacji. Symfony loguje
     # je domyślnie na poziomie error, więc w logu (README: „Logi”) zasłaniałyby prawdziwe błędy.
     exceptions:

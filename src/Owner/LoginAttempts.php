@@ -3,111 +3,61 @@
 namespace App\Owner;
 
 use Monolog\Attribute\WithMonologChannel;
-use Psr\Cache\CacheItemInterface;
-use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\RateLimiter\RateLimit;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
+/**
+ * Logowanie samym hasłem chroni tylko limit prób (ADR 0003): 5 prób z jednego IP w oknie 15 minut
+ * (framework.rate_limiter.owner_login), potem blokada do końca okna, także dla poprawnego hasła.
+ * Za Tailscale Funnel wszyscy mogą mieć jedno IP i wtedy limit jest wspólny; to ryzyko ADR 0003 przyjmuje.
+ */
 #[WithMonologChannel('login')]
 final class LoginAttempts
 {
-    private const LIMIT = 5;
-    private const WINDOW = 15 * 60;
-
     public function __construct(
-        #[Autowire(service: 'login_attempts.cache')]
-        private readonly CacheItemPoolInterface $cache,
+        private readonly OwnerLogin $login,
+        #[Autowire(service: 'limiter.owner_login')]
+        private readonly RateLimiterFactoryInterface $limiter,
         private readonly LoggerInterface $logger,
     ) {
     }
 
-    public function blockedUntil(string $ip, \DateTimeImmutable $now): ?\DateTimeImmutable
+    public function attempt(string $password, string $ip, \DateTimeImmutable $now): LoginResult
     {
-        $key = $this->key($ip);
-        $item = $this->cache->getItem($key);
-        if (!$item->isHit()) {
-            return null;
+        // Bez hasha nikt się nie zaloguje, więc nie ma czego chronić ani czego zapisywać w logu.
+        if (!$this->login->isConfigured()) {
+            return LoginResult::wrongPassword();
         }
 
-        $state = $this->state($item);
-        if (null === $state) {
-            $this->cache->deleteItem($key);
-
-            return null;
+        // Próba jest liczona pod blokadą przed wolnym password_verify: równoległe żądania nie przejdą razem przez limit.
+        $limiter = $this->limiter->create($ip);
+        $limit = $limiter->consume();
+        if (!$limit->isAccepted()) {
+            return $this->blocked('Odrzucone logowanie w trakcie blokady.', $ip, $limit, $now);
         }
 
-        $until = $this->windowEnd($state['windowStart'], $now);
-        if ($now >= $until) {
-            $this->cache->deleteItem($key);
+        $cookie = $this->login->logIn($password, $now);
+        if (null !== $cookie) {
+            $limiter->reset();
 
-            return null;
-        }
-        if ($state['failures'] < self::LIMIT) {
-            return null;
+            return LoginResult::loggedIn($cookie);
         }
 
-        $this->logger->warning('Login rejected while blocked.', [
-            'ip' => $ip,
-            'until' => $until->format(\DateTimeInterface::ATOM),
-        ]);
+        $this->logger->warning('Nieudane logowanie.', ['ip' => $ip, 'failures' => $limit->getLimit() - $limit->getRemainingTokens()]);
+        if (0 === $limit->getRemainingTokens()) {
+            return $this->blocked('Logowanie zablokowane.', $ip, $limit, $now);
+        }
 
-        return $until;
+        return LoginResult::wrongPassword();
     }
 
-    public function recordFailure(string $ip, \DateTimeImmutable $now): ?\DateTimeImmutable
+    private function blocked(string $message, string $ip, RateLimit $limit, \DateTimeImmutable $now): LoginResult
     {
-        $key = $this->key($ip);
-        $item = $this->cache->getItem($key);
-        $state = $item->isHit() ? $this->state($item) : null;
+        $until = $limit->getRetryAfter()->setTimezone($now->getTimezone());
+        $this->logger->warning($message, ['ip' => $ip, 'until' => $until->format(\DateTimeInterface::ATOM)]);
 
-        if (null === $state || $now >= $this->windowEnd($state['windowStart'], $now)) {
-            $state = ['windowStart' => $now->getTimestamp(), 'failures' => 0];
-        }
-
-        ++$state['failures'];
-        $item->set($state);
-        $item->expiresAfter(self::WINDOW);
-        $this->cache->save($item);
-
-        $this->logger->warning('Login failed.', [
-            'ip' => $ip,
-            'failures' => $state['failures'],
-        ]);
-
-        $until = $this->windowEnd($state['windowStart'], $now);
-        if (self::LIMIT === $state['failures']) {
-            $this->logger->warning('Login blocked.', [
-                'ip' => $ip,
-                'until' => $until->format(\DateTimeInterface::ATOM),
-            ]);
-        }
-
-        return $state['failures'] >= self::LIMIT ? $until : null;
-    }
-
-    public function recordSuccess(string $ip): void
-    {
-        $this->cache->deleteItem($this->key($ip));
-    }
-
-    /** @return array{windowStart: int, failures: int}|null */
-    private function state(CacheItemInterface $item): ?array
-    {
-        $state = $item->get();
-        if (!is_array($state) || !is_int($state['windowStart'] ?? null) || !is_int($state['failures'] ?? null)) {
-            return null;
-        }
-
-        return ['windowStart' => $state['windowStart'], 'failures' => $state['failures']];
-    }
-
-    private function windowEnd(int $windowStart, \DateTimeImmutable $now): \DateTimeImmutable
-    {
-        return $now->setTimestamp($windowStart)->modify('+'.self::WINDOW.' seconds');
-    }
-
-    private function key(string $ip): string
-    {
-        return 'owner_login_'.hash('sha256', $ip);
+        return LoginResult::blocked($until);
     }
 }

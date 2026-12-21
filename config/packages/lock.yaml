@@ -1,0 +1,4 @@
+framework:
+    # Jedyny użytkownik to limit prób logowania (framework.rate_limiter). Aplikacja działa w jednym kontenerze,
+    # więc wystarczy blokada na pliku.
+    lock: flock
