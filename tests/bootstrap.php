@@ -3,7 +3,7 @@
 use Symfony\Component\Dotenv\Dotenv;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-require __DIR__.'/rate-limiter-clock.php';
+require __DIR__.'/frozen-clock.php';
 
 (new Dotenv())->bootEnv(dirname(__DIR__).'/.env');
 

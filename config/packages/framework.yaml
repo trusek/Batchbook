@@ -34,7 +34,7 @@ framework:
                 max_duration: 10
 
     rate_limiter:
-        # Limit prób logowania Właściciela (App\Owner\LoginAttempts, ADR 0003). Stałe okno, bo blokada trwa do końca
+        # Limit prób logowania Właściciela (App\Owner\OwnerLoginRateLimiter, ADR 0003). Stałe okno, bo blokada trwa do końca
         # okna i komunikat podaje, po której godzinie spróbować. Liczniki są w cache.app (var/cache), więc wdrożenie je zeruje.
         owner_login:
             policy: fixed_window

@@ -228,6 +228,22 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(429);
     }
 
+    /**
+     * Z sieci domowej wszyscy mogą mieć jedno IP, więc czyjeś nieudane próby nie mogą wylogować Właściciela.
+     */
+    public function testBlockedIpKeepsRememberedOwnerLoggedIn(): void
+    {
+        $remembered = $this->client->getCookieJar()->get('wlasciciel');
+        self::assertNotNull($remembered);
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT);
+
+        $this->client->getCookieJar()->set($remembered);
+
+        $this->assertOwnerControls($this->client->request('GET', '/'));
+        $this->assertOwnerControls($this->client->request('GET', '/'));
+    }
+
     public function testWithEmptyHashNoPasswordLogsIn(): void
     {
         $this->logOut();
@@ -265,14 +281,15 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Zalogowanie w setUp() o 15.03.2026 12:00; każda wizyta liczy 90 dni od nowa.
+     * Zalogowanie w setUp() o 15.03.2026 12:00; każda wizyta liczy 90 dni od nowa. Remember-me liczy dni po 24 godziny,
+     * więc po zmianie czasu na letni (29.03) ciasteczko wygasa godzinę później w czasie ściennym.
      */
     public function testOwnerIsRemembered90DaysFromLastVisit(): void
     {
         $this->client->request('GET', '/');
         $cookie = $this->client->getResponse()->headers->getCookies()[0];
         self::assertSame('wlasciciel', $cookie->getName());
-        self::assertSame('2026-06-13 12:00', $this->localTime($cookie->getExpiresTime()));
+        self::assertSame('2026-06-13 13:00', $this->localTime($cookie->getExpiresTime()));
         self::assertTrue($cookie->isHttpOnly());
 
         $this->setNow('2026-06-13 11:59');

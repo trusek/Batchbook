@@ -1,0 +1,38 @@
+# Logowanie Właściciela samym hasłem (ADR 0003): jeden użytkownik w pamięci, bez kont i bez nazwy użytkownika.
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: auto
+
+    providers:
+        owner:
+            memory:
+                users:
+                    # Nazwa jest tylko wewnętrzna (App\Owner\OwnerAuthenticator::OWNER); Właściciel jej nie wpisuje.
+                    # Pusty albo zniekształcony hash nie pasuje do żadnego hasła, a OwnerAuthenticator nawet go nie sprawdza.
+                    wlasciciel: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [ROLE_OWNER] }
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            # Właściciela pamięta tylko ciasteczko remember-me, bez sesji na serwerze.
+            stateless: true
+            provider: owner
+            custom_authenticators:
+                - App\Owner\OwnerAuthenticator
+            remember_me:
+                secret: '%kernel.secret%'
+                name: wlasciciel
+                # 90 dni liczone od ostatniej wizyty: każde rozpoznanie ciasteczka wystawia nowe.
+                lifetime: 7776000
+                # Nowy hash hasła unieważnia podpis, więc wylogowuje wszystkie urządzenia.
+                signature_properties: [password]
+            login_throttling:
+                limiter: App\Owner\OwnerLoginRateLimiter
+            logout:
+                path: logout
+                target: dashboard
+                enable_csrf: true
+                csrf_parameter: !php/const App\Controller\LoginController::LOGOUT_TOKEN_FIELD
+                csrf_token_id: !php/const App\Controller\LoginController::LOGOUT_TOKEN_ID
