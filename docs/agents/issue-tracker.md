@@ -4,7 +4,7 @@ Issues and specs live in GitHub Issues of `trusek/Batchbook`. Use the `gh` CLI f
 
 ## Conventions
 
-- **Spec** (PRD): one issue per feature, label `spec`. Implementation tickets link to it with `Part of #<spec>` in the body.
+- **Spec** (PRD): one issue per feature, label `spec` alone; triage labels go on its tickets. Implementation tickets link to it with `Part of #<spec>` in the body.
 - **Ticket**: one issue per vertical slice. Dependencies as a `Blocked by: #N, #M` line near the top of the body; a ticket is unblocked when every listed issue is closed.
 - **Triage state**: a label from `triage-labels.md`.
 - **Comments and conversation history**: issue comments (`gh issue comment <n> --body-file <file>`).
@@ -21,7 +21,7 @@ Issues and specs live in GitHub Issues of `trusek/Batchbook`. Use the `gh` CLI f
 
 ## Frontier
 
-`gh issue list --label ready-for-agent --state open`, then drop issues whose `Blocked by:` issues are still open. Lowest number wins.
+`gh issue list --label ready-for-agent --state open --search "-label:spec"`, then drop issues whose `Blocked by:` issues are still open. Lowest number wins.
 
 ## History
 
