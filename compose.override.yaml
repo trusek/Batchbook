@@ -7,8 +7,7 @@ services:
     build:
       target: dev
     restart: "no"
-    # Bez app.env z serwera: APP_SECRET, GITHUB_TOKEN, DISCORD_WEBHOOK_URL, APP_URL i OWNER_PASSWORD_HASH biorą się z plików .env
-    # Symfony (.env.dev, .env.dev.local, w testach .env.test).
+    # Bez app.env z serwera: te zmienne biorą się z plików .env Symfony (.env.dev, .env.dev.local, w testach .env.test).
     env_file: !reset []
     # Bez wolumenu logów z compose.yaml: lokalnie log leży w var/log kopii roboczej, pod ręką.
     volumes: !override
@@ -17,5 +16,5 @@ services:
 
   # Funnel tylko na serwerze: lokalnie nie ma klucza ani tailscale.env. Profil, którego nikt nie włącza, wyłącza usługę.
   tailscale:
-    profiles: [serwer]
+    profiles: [wylaczone]
     env_file: !reset []
