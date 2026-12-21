@@ -13,17 +13,17 @@ final class DeleteEntryTest extends AppWebTestCase
     {
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01T18:00');
-        $this->addEntry('pomyłka', '2026-03-10T08:00');
-        $this->addEntry('dodano cukier', '2026-03-14T12:00');
+        $this->addEntry('nastawiono', '2026-03-01');
+        $this->addEntry('pomyłka', '2026-03-10');
+        $this->addEntry('dodano cukier', '2026-03-14');
 
-        $this->editEntry('dodano cukier', ['entry_edit[occurredAt]' => '2026-03-05T12:00']);
+        $this->editEntry('dodano cukier', ['entry_edit[occurredAt]' => '2026-03-05']);
         $this->deleteEntry('pomyłka');
 
         self::assertResponseRedirects(null, 303);
         self::assertSame([
-            ['05.03.2026 12:00', 'dodano cukier'],
-            ['01.03.2026 18:00', 'nastawiono'],
+            ['05.03.2026', 'dodano cukier'],
+            ['01.03.2026', 'nastawiono'],
         ], $this->journal($this->client->followRedirect()));
     }
 
@@ -64,17 +64,17 @@ final class DeleteEntryTest extends AppWebTestCase
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->addBatch('Miód z lipy', 'wine', '2026-02-01');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01T18:00');
-        $this->addEntry('pomyłka', '2026-03-14T08:00');
+        $this->addEntry('nastawiono', '2026-03-01');
+        $this->addEntry('pomyłka', '2026-03-14');
         $this->openBatch('Miód z lipy');
-        $this->addEntry('jedyny wpis, pomyłka', '2026-03-02T10:00');
+        $this->addEntry('jedyny wpis, pomyłka', '2026-03-02');
 
         $this->deleteEntry('jedyny wpis, pomyłka');
         $this->openBatch('Wino z aronii');
         $this->deleteEntry('pomyłka');
 
         $list = $this->client->request('GET', '/');
-        self::assertSame(['Wino z aronii' => '01.03.2026 18:00', 'Miód z lipy' => ''], $this->lastEntryDates($list));
+        self::assertSame(['Wino z aronii' => '01.03.2026', 'Miód z lipy' => ''], $this->lastEntryDates($list));
     }
 
     public function testDeleteWithoutValidCsrfTokenIsRejected(): void

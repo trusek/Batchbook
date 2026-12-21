@@ -14,25 +14,26 @@ final class DashboardTest extends AppWebTestCase
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->addBatch('Piwo pszeniczne', 'beer', '2026-03-12');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01T18:00');
-        $this->addEntry('sprawdzić Blg', '2026-03-18T12:00');
-        $this->addEntry('dodać pożywkę', '2026-03-16T09:00');
+        $this->addEntry('nastawiono', '2026-03-01');
+        $this->addEntry('sprawdzić Blg', '2026-03-18');
+        $this->addEntry('dodać pożywkę', '2026-03-16');
         $this->openBatch('Piwo pszeniczne');
-        $this->addEntry('zadano drożdże', '2026-03-15T12:00');
-        $this->addEntry('zlać do butelek', '2026-03-20T10:00');
-        $this->addEntry('zacieranie', '2026-03-12T10:00');
+        $this->addEntry('zadano drożdże', '2026-03-15');
+        $this->addEntry('zlać do butelek', '2026-03-20');
+        $this->addEntry('zacieranie', '2026-03-12');
 
         $dashboard = $this->client->request('GET', '/');
 
         self::assertSame([
-            ['16.03.2026 09:00', 'Wino z aronii', 'dodać pożywkę'],
-            ['18.03.2026 12:00', 'Wino z aronii', 'sprawdzić Blg'],
-            ['20.03.2026 10:00', 'Piwo pszeniczne', 'zlać do butelek'],
+            ['16.03.2026', 'Wino z aronii', 'dodać pożywkę'],
+            ['18.03.2026', 'Wino z aronii', 'sprawdzić Blg'],
+            ['20.03.2026', 'Piwo pszeniczne', 'zlać do butelek'],
         ], $this->feed($dashboard, 'Najbliższe plany'));
+        self::assertSame('2026-03-16', $this->feedSection($dashboard, 'Najbliższe plany')->filter('[data-feed-entry] time')->attr('datetime'));
         self::assertSame([
-            ['15.03.2026 12:00', 'Piwo pszeniczne', 'zadano drożdże'],
-            ['12.03.2026 10:00', 'Piwo pszeniczne', 'zacieranie'],
-            ['01.03.2026 18:00', 'Wino z aronii', 'nastawiono'],
+            ['15.03.2026', 'Piwo pszeniczne', 'zadano drożdże'],
+            ['12.03.2026', 'Piwo pszeniczne', 'zacieranie'],
+            ['01.03.2026', 'Wino z aronii', 'nastawiono'],
         ], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
@@ -41,43 +42,43 @@ final class DashboardTest extends AppWebTestCase
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->addBatch('Pomyłka', 'beer', '2026-03-10');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01T18:00');
-        $this->addEntry('zły wpis', '2026-03-14T08:00');
-        $this->addEntry('zły plan', '2026-03-17T08:00');
+        $this->addEntry('nastawiono', '2026-03-01');
+        $this->addEntry('zły wpis', '2026-03-14');
+        $this->addEntry('zły plan', '2026-03-17');
         $this->deleteEntry('zły wpis');
         $this->openBatch('Wino z aronii');
         $this->deleteEntry('zły plan');
         $this->openBatch('Pomyłka');
-        $this->addEntry('wpis pomyłki', '2026-03-13T08:00');
-        $this->addEntry('plan pomyłki', '2026-03-19T08:00');
+        $this->addEntry('wpis pomyłki', '2026-03-13');
+        $this->addEntry('plan pomyłki', '2026-03-19');
         $this->deleteBatch('Pomyłka');
 
         $dashboard = $this->client->request('GET', '/');
 
         self::assertSame([], $this->feed($dashboard, 'Najbliższe plany'));
         self::assertSelectorTextContains('main', 'Nic nie zaplanowano.');
-        self::assertSame([['01.03.2026 18:00', 'Wino z aronii', 'nastawiono']], $this->feed($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([['01.03.2026', 'Wino z aronii', 'nastawiono']], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
-    public function testPlanBecomesActivityOnceItsTimePasses(): void
+    public function testPlanBecomesActivityOnItsDay(): void
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('sprawdzić Blg', '2026-03-18T09:00');
+        $this->addEntry('sprawdzić Blg', '2026-03-18');
 
-        $this->setNow('2026-03-18 09:00');
+        $this->setNow('2026-03-18 00:00');
         $dashboard = $this->client->request('GET', '/');
 
         self::assertSame([], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSame([['18.03.2026 09:00', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([['18.03.2026', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Ostatnia aktywność'));
     }
 
-    public function testMarksPlansAsFutureButNotEntryAtExactlyNow(): void
+    public function testMarksPlansAsFutureButNotTodaysEntry(): void
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawione', '2026-03-15T12:00');
-        $this->addEntry('sprawdzić Blg', '2026-03-15T12:01');
+        $this->addEntry('nastawione', '2026-03-15');
+        $this->addEntry('sprawdzić Blg', '2026-03-16');
 
         $dashboard = $this->client->request('GET', '/');
 

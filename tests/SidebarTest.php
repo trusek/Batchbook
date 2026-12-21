@@ -14,11 +14,11 @@ final class SidebarTest extends AppWebTestCase
         $this->addBatch('Piwo na święta', 'beer', '2026-03-18');
         $this->addBatch('Miód bez daty', 'wine', '');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('zlano znad osadu', '2026-03-14T20:00');
-        $this->addEntry('sprawdzić Blg', '2026-03-19T08:00');
-        $this->addEntry('zlać ponownie', '2026-03-25T08:00');
+        $this->addEntry('zlano znad osadu', '2026-03-14');
+        $this->addEntry('sprawdzić Blg', '2026-03-19');
+        $this->addEntry('zlać ponownie', '2026-03-25');
         $this->openBatch('Piwo na święta');
-        $this->addEntry('kupić słód', '2026-03-12T10:00');
+        $this->addEntry('kupić słód', '2026-03-12');
 
         $page = $this->client->request('GET', '/');
 
@@ -31,10 +31,10 @@ final class SidebarTest extends AppWebTestCase
         $wine = $this->sidebarItem($page, 'Wino z aronii');
         self::assertSame('2026-02-19', $wine->filter('time[data-batch-start-date]')->attr('datetime'));
         self::assertSame('19.02.2026', $wine->filter('time[data-batch-start-date]')->attr('title'));
-        self::assertSame('2026-03-14T20:00', $wine->filter('time[data-batch-last-entry-at]')->attr('datetime'));
-        self::assertSame('14.03.2026 20:00', $wine->filter('time[data-batch-last-entry-at]')->attr('title'));
-        self::assertSame('2026-03-19T08:00', $wine->filter('time[data-batch-next-plan]')->attr('datetime'));
-        self::assertSame('19.03.2026 08:00', $wine->filter('time[data-batch-next-plan]')->attr('title'));
+        self::assertSame('2026-03-14', $wine->filter('time[data-batch-last-entry-at]')->attr('datetime'));
+        self::assertSame('14.03.2026', $wine->filter('time[data-batch-last-entry-at]')->attr('title'));
+        self::assertSame('2026-03-19', $wine->filter('time[data-batch-next-plan]')->attr('datetime'));
+        self::assertSame('19.03.2026', $wine->filter('time[data-batch-next-plan]')->attr('title'));
     }
 
     public function testRelativeDatesCountCalendarDays(): void
@@ -43,24 +43,23 @@ final class SidebarTest extends AppWebTestCase
         $this->addBatch('Wino z aronii', 'wine', '2026-03-15');
         $this->addBatch('Piwo', 'beer', '2026-03-16');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('późny wieczór', '2026-03-14T23:55');
-        $this->addEntry('rano', '2026-03-16T07:00');
+        $this->addEntry('wczoraj', '2026-03-14');
+        $this->addEntry('jutro', '2026-03-16');
         $this->openBatch('Piwo');
-        $this->addEntry('przed chwilą', '2026-03-15T00:01');
-        $this->addEntry('za chwilę', '2026-03-15T00:10');
+        $this->addEntry('dziś', '2026-03-15');
 
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
 
         self::assertSame(['type' => 'Wino', 'start' => 'dzień 1', 'last' => 'wczoraj', 'plan' => 'plan jutro'], $sidebar['Wino z aronii']);
-        self::assertSame(['type' => 'Piwo', 'start' => 'start jutro', 'last' => 'dziś', 'plan' => 'plan dziś'], $sidebar['Piwo']);
+        self::assertSame(['type' => 'Piwo', 'start' => 'start jutro', 'last' => 'dziś', 'plan' => ''], $sidebar['Piwo']);
     }
 
     public function testNextPlanSkipsDeletedEntries(): void
     {
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('odwołany plan', '2026-03-16T08:00');
-        $this->addEntry('właściwy plan', '2026-03-20T08:00');
+        $this->addEntry('odwołany plan', '2026-03-16');
+        $this->addEntry('właściwy plan', '2026-03-20');
         $this->deleteEntry('odwołany plan');
 
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
@@ -73,10 +72,10 @@ final class SidebarTest extends AppWebTestCase
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
         $this->addBatch('Pomyłka', 'beer', '2026-03-10');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01T18:00');
+        $this->addEntry('nastawiono', '2026-03-01');
         $this->openBatch('Pomyłka');
-        $this->addEntry('wpis pomyłki', '2026-03-14T08:00');
-        $this->addEntry('plan pomyłki', '2026-03-16T08:00');
+        $this->addEntry('wpis pomyłki', '2026-03-14');
+        $this->addEntry('plan pomyłki', '2026-03-16');
         $this->deleteBatch('Pomyłka');
 
         $dashboard = $this->client->request('GET', '/');

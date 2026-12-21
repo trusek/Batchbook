@@ -18,10 +18,10 @@ final class ReminderTest extends AppWebTestCase
     private const WEBHOOK_URL = 'https://discord.com/api/webhooks/1/test-token';
     private const APP_URL = 'http://batchbook.test';
 
-    public function testEntriesInThreeDaysAndTomorrowGoToOneMessageGroupedWithBatchTimeNoteAndLink(): void
+    public function testEntriesInThreeDaysAndTomorrowGoToOneMessageGroupedWithBatchNoteAndLinkWithoutTime(): void
     {
-        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-18T18:00' => 'zlać znad osadu']);
-        $ipa = $this->addBatchWithEntries('IPA', ['2026-03-16T09:00' => 'chmielenie na zimno']);
+        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-18' => 'zlać znad osadu']);
+        $ipa = $this->addBatchWithEntries('IPA', ['2026-03-16' => 'chmielenie na zimno']);
 
         $result = $this->sendReminders();
 
@@ -32,9 +32,9 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame(self::WEBHOOK_URL, $requests[0]['url']);
         self::assertSame(
             "**Za 3 dni** (śr 18.03)\n"
-            ."• Merlot 2026: 18:00, zlać znad osadu → ".self::APP_URL.$merlot."\n"
+            ."• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot."\n"
             ."**Jutro** (pn 16.03)\n"
-            ."• IPA: 09:00, chmielenie na zimno → ".self::APP_URL.$ipa,
+            ."• IPA: chmielenie na zimno → ".self::APP_URL.$ipa,
             $this->sentMessage(),
         );
     }
@@ -42,50 +42,32 @@ final class ReminderTest extends AppWebTestCase
     public function testEntriesInTwoAndFourDaysTodayAndInThePastAreLeftOut(): void
     {
         $this->addBatchWithEntries('Wino z aronii', [
-            '2026-03-14T10:00' => 'wczoraj',
-            '2026-03-15T08:00' => 'dziś rano',
-            '2026-03-15T18:00' => 'dziś wieczorem',
-            '2026-03-16T12:00' => 'jutro',
-            '2026-03-17T12:00' => 'za 2 dni',
-            '2026-03-19T12:00' => 'za 4 dni',
+            '2026-03-14' => 'wczoraj',
+            '2026-03-15' => 'dziś',
+            '2026-03-16' => 'jutro',
+            '2026-03-17' => 'za 2 dni',
+            '2026-03-19' => 'za 4 dni',
         ]);
 
         $this->sendReminders();
 
-        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: 12:00, jutro", $this->withoutLinks($this->sentMessage()));
-    }
-
-    public function testCalendarDaysCountNotHoursSoTomorrowLateAndInThreeDaysAtMidnightAreIncluded(): void
-    {
-        $this->addBatchWithEntries('Wino z aronii', [
-            '2026-03-16T23:59' => 'jutro przed północą',
-            '2026-03-18T00:00' => 'za 3 dni o północy',
-            '2026-03-19T00:00' => 'za 4 dni o północy',
-        ]);
-
-        $this->sendReminders();
-
-        self::assertSame(
-            "**Za 3 dni** (śr 18.03)\n• Wino z aronii: 00:00, za 3 dni o północy\n"
-            ."**Jutro** (pn 16.03)\n• Wino z aronii: 23:59, jutro przed północą",
-            $this->withoutLinks($this->sentMessage()),
-        );
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: jutro", $this->withoutLinks($this->sentMessage()));
     }
 
     public function testWithoutDateTodayComesFromAppClock(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-18T12:00' => 'zlać']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-18' => 'zlać']);
         $this->setNow('2026-03-17 07:00');
 
         $result = $this->console(['command' => 'app:reminders:send']);
 
         self::assertSame(0, $result['exitCode']);
-        self::assertSame("**Jutro** (śr 18.03)\n• Wino z aronii: 12:00, zlać", $this->withoutLinks($this->sentMessage()));
+        self::assertSame("**Jutro** (śr 18.03)\n• Wino z aronii: zlać", $this->withoutLinks($this->sentMessage()));
     }
 
     public function testNothingToRemindSendsNothingAndSucceeds(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-17T12:00' => 'za 2 dni']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-17' => 'za 2 dni']);
 
         $result = $this->sendReminders();
 
@@ -96,25 +78,25 @@ final class ReminderTest extends AppWebTestCase
 
     public function testDeletedEntryAndEntryOfDeletedBatchAreLeftOut(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => 'zostaje', '2026-03-16T11:00' => 'usunięty wpis']);
+        $this->addBatchWithEntries('Wino z aronii', [['2026-03-16', 'zostaje'], ['2026-03-16', 'usunięty wpis']]);
         $this->deleteEntry('usunięty wpis');
-        $this->addBatchWithEntries('Piwo usunięte', ['2026-03-16T12:00' => 'wpis usuniętego nastawu']);
+        $this->addBatchWithEntries('Piwo usunięte', ['2026-03-16' => 'wpis usuniętego nastawu']);
         $this->deleteBatch('Piwo usunięte');
 
         $this->sendReminders();
 
-        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: 10:00, zostaje", $this->withoutLinks($this->sentMessage()));
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: zostaje", $this->withoutLinks($this->sentMessage()));
     }
 
     public function testDryRunPrintsMessageAndSendsNothing(): void
     {
-        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-16T18:00' => 'zlać znad osadu']);
+        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-16' => 'zlać znad osadu']);
 
         $result = $this->sendReminders(['--dry-run' => true]);
 
         self::assertSame(0, $result['exitCode']);
         self::assertSame(
-            "**Jutro** (pn 16.03)\n• Merlot 2026: 18:00, zlać znad osadu → ".self::APP_URL.$merlot."\n",
+            "**Jutro** (pn 16.03)\n• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot."\n",
             $result['output'],
         );
         self::assertSame([], $this->discordRequests());
@@ -122,7 +104,7 @@ final class ReminderTest extends AppWebTestCase
 
     public function testEmptyWebhookUrlDisablesRemindersWithoutError(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => 'zlać']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
         $this->withoutDiscordWebhook();
 
         $result = $this->sendReminders();
@@ -146,30 +128,30 @@ final class ReminderTest extends AppWebTestCase
 
     public function testEmptyAppUrlGivesMessageWithoutLinks(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => 'zlać']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
         $this->withoutAppUrl();
 
         $this->sendReminders();
 
-        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: 10:00, zlać", $this->sentMessage());
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: zlać", $this->sentMessage());
     }
 
     public function testNoteLongerThan200CharactersIsCut(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => str_repeat('a', 150).' '.str_repeat('b', 150)]);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => str_repeat('a', 150).' '.str_repeat('b', 150)]);
 
         $this->sendReminders();
 
         $expectedNote = str_repeat('a', 150).' '.str_repeat('b', 48).'…';
         self::assertSame(200, mb_strlen($expectedNote));
-        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: 10:00, ".$expectedNote, $this->withoutLinks($this->sentMessage()));
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: ".$expectedNote, $this->withoutLinks($this->sentMessage()));
     }
 
     public function testMessageOverDiscordLimitEndsWithCountOfOmittedItemsAndFits(): void
     {
         $entries = [];
         for ($i = 1; $i <= 15; ++$i) {
-            $entries[] = [sprintf('2026-03-16T%02d:00', $i), sprintf('pozycja %02d ', $i).str_repeat('x', 180)];
+            $entries[] = ['2026-03-16', sprintf('pozycja %02d ', $i).str_repeat('x', 180)];
         }
         $this->addBatchWithEntries('Wino z aronii', $entries);
 
@@ -188,10 +170,10 @@ final class ReminderTest extends AppWebTestCase
     {
         $entries = [];
         for ($i = 1; $i <= 6; ++$i) {
-            $entries[] = [sprintf('2026-03-16T%02d:00', $i), sprintf('jutro %02d ', $i).str_repeat('x', 150)];
+            $entries[] = ['2026-03-16', sprintf('jutro %02d ', $i).str_repeat('x', 150)];
         }
         for ($i = 1; $i <= 10; ++$i) {
-            $entries[] = [sprintf('2026-03-18T%02d:00', $i), sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
+            $entries[] = ['2026-03-18', sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
         }
         $this->addBatchWithEntries('Wino z aronii', $entries);
 
@@ -201,9 +183,9 @@ final class ReminderTest extends AppWebTestCase
         self::assertLessThanOrEqual(2000, mb_strlen($message));
         self::assertStringContainsString("\n**Jutro** (pn 16.03)\n", $message, 'Grupa „Jutro” zostaje.');
         [$inThreeDays, $tomorrow] = explode("\n**Jutro** (pn 16.03)\n", $message);
-        self::assertSame(6, preg_match_all('/^• Wino z aronii: \d\d:00, jutro \d\d x+ → \S+$/mu', $tomorrow), 'Wszystkie pozycje „Jutro” zostają.');
+        self::assertSame(6, preg_match_all('/^• Wino z aronii: jutro \d\d x+ → \S+$/mu', $tomorrow), 'Wszystkie pozycje „Jutro” zostają.');
         self::assertSame(6, substr_count($tomorrow, "\n") + 1, 'Pod „Jutro” nie ma dopisku „…i N innych”.');
-        self::assertStringStartsWith("**Za 3 dni** (śr 18.03)\n• Wino z aronii: 01:00, za 3 dni 01 ", $inThreeDays, 'Ucinane są pozycje z końca grupy.');
+        self::assertStringStartsWith("**Za 3 dni** (śr 18.03)\n• Wino z aronii: za 3 dni 01 ", $inThreeDays, 'Ucinane są pozycje z końca grupy.');
         self::assertSame(1, preg_match('/\n…i (\d+) innych$/u', $inThreeDays, $omitted), 'Dopisek „…i N innych” zamyka grupę „Za 3 dni”.');
         self::assertSame(10, preg_match_all('/^• /mu', $inThreeDays) + (int) $omitted[1]);
     }
@@ -222,7 +204,7 @@ final class ReminderTest extends AppWebTestCase
     #[DataProvider('discordFailures')]
     public function testDiscordFailureGivesErrorMessageAndNonZeroExitCode(MockResponse $response): void
     {
-        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16T10:00' => 'zlać']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
         DiscordWebhook::respondWith($response);
 
         $result = $this->sendReminders();
@@ -242,8 +224,8 @@ final class ReminderTest extends AppWebTestCase
     }
 
     /**
-     * @param array<string, string>|list<array{string, string}> $entries czas wpisu (datetime-local) => notatka
-     *                                                                     albo lista par [czas, notatka]
+     * @param array<string, string>|list<array{string, string}> $entries data wpisu (rrrr-mm-dd) => notatka
+     *                                                                     albo lista par [data, notatka]
      *
      * @return string ścieżka strony nastawu, np. /nastawy/7
      */

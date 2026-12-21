@@ -36,7 +36,7 @@
         {% if is_owner() %}
             <h2 class="sr-only">Nowy wpis</h2>
             {{ form_start(entry_form, {attr: {class: 'log-row log-new'}}) }}
-                <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Data i godzina wpisu'}) }}</div>
+                <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Data wpisu'}) }}</div>
                 <div class="new-note">
                     <div class="grow">{{ include('form/_compact_field.html.twig', {field: entry_form.note, label: 'Notatka', attr: {rows: 1, placeholder: 'Co się wydarzyło?'}}) }}</div>
                     <button type="submit">Dodaj</button>

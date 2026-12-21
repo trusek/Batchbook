@@ -14,7 +14,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class EntryRepository extends ServiceEntityRepository
 {
-    private const string FUTURE_CONDITION = 'e.occurredAt > :now';
+    private const string FUTURE_CONDITION = 'e.occurredAt >= :firstFutureDay';
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -102,14 +102,14 @@ class EntryRepository extends ServiceEntityRepository
     {
         return $query
             ->andWhere(self::FUTURE_CONDITION)
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+            ->setParameter('firstFutureDay', Entry::firstFutureDay($now), Types::DATETIME_IMMUTABLE);
     }
 
     private function wherePast(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
     {
         return $query
             ->andWhere('NOT ('.self::FUTURE_CONDITION.')')
-            ->setParameter('now', $now, Types::DATETIME_IMMUTABLE);
+            ->setParameter('firstFutureDay', Entry::firstFutureDay($now), Types::DATETIME_IMMUTABLE);
     }
 
     /**

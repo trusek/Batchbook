@@ -2,13 +2,14 @@
 
 namespace App\Entity;
 
+use App\Kernel;
 use App\Repository\EntryRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Czas wpisu to lokalny czas ścienny Europe/Warsaw z dokładnością do minuty.
+ * Wpis ma samą datę (dzień w strefie Europe/Warsaw), zapisaną jako północ tego dnia.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
@@ -23,7 +24,7 @@ class Entry
     private Batch $batch;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
-    #[Assert\NotNull(message: 'Podaj datę i godzinę wpisu.')]
+    #[Assert\NotNull(message: 'Podaj datę wpisu.')]
     private ?\DateTimeImmutable $occurredAt = null;
 
     #[ORM\Column(type: Types::TEXT)]
@@ -59,16 +60,24 @@ class Entry
 
     public function setOccurredAt(?\DateTimeImmutable $occurredAt): void
     {
-        $this->occurredAt = $occurredAt?->setTime((int) $occurredAt->format('H'), (int) $occurredAt->format('i'));
+        $this->occurredAt = $occurredAt?->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
     }
 
     /**
-     * Wpis przyszły to plan; wpis o czasie równym „teraz” już się wydarzył.
+     * Wpis przyszły to plan; wpis z dzisiejszą datą należy już do dziennika.
      * Ten sam warunek stosuje EntryRepository::whereFuture() w zapytaniach.
      */
     public function isFutureAt(\DateTimeImmutable $now): bool
     {
-        return null !== $this->occurredAt && $this->occurredAt > $now;
+        return null !== $this->occurredAt && $this->occurredAt >= self::firstFutureDay($now);
+    }
+
+    /**
+     * Dzień liczy się w strefie aplikacji, nawet gdy zegar podaje czas w innej.
+     */
+    public static function firstFutureDay(\DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $now->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->modify('tomorrow');
     }
 
     public function getNote(): ?string

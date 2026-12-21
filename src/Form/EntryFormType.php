@@ -4,7 +4,7 @@ namespace App\Form;
 
 use App\Entity\Entry;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -21,12 +21,11 @@ final class EntryFormType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('occurredAt', DateTimeType::class, [
-                'label' => 'Data i godzina',
+            ->add('occurredAt', DateType::class, [
+                'label' => 'Data',
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
-                'with_seconds' => false,
-                'invalid_message' => 'Podaj poprawną datę i godzinę.',
+                'invalid_message' => 'Podaj poprawną datę.',
             ])
             ->add('note', TextareaType::class, [
                 'label' => 'Notatka',
