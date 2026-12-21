@@ -17,5 +17,12 @@ if [ "$(git branch --show-current)" = "main" ] && [ -z "$ALLOW_MAIN" ]; then
     exit 1
 fi
 
+# Sam Markdown nie zmienia wyniku żadnego sprawdzenia, a pełne `composer check` trwa ok. 40 s (retro #91).
+# Całość i tak sprawdza CI po wypchnięciu.
+if [ -z "$(git diff --cached --name-only | grep -v '\.md$')" ]; then
+    echo "pre-commit: w commicie tylko pliki .md, pomijam composer check"
+    exit 0
+fi
+
 echo "pre-commit: composer check w kontenerze (pominięcie: git commit --no-verify)"
 exec docker compose run --rm -T app composer check

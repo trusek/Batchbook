@@ -4,7 +4,7 @@ Coding standards (comments say *why*, not *what*): `CODING_STANDARDS.md`.
 
 ## PhpStorm MCP
 
-When a PhpStorm MCP server is available (`mcp__phpstorm__*` or `mcp__jetbrains_air_ide__*`), prefer its tools over Grep/Glob/Read for searching code, finding symbols and usages, navigation, inspections and refactoring — the IDE index understands PHP and Twig semantics that text search misses. These tools are deferred: load them with ToolSearch first. Fall back to Grep/Glob only when no IDE tool covers the task or the server is not connected.
+Symbol usages, navigation, inspections and refactoring: use the PhpStorm MCP tools (`mcp__phpstorm__*`, deferred: load with ToolSearch) when connected; the IDE index understands PHP and Twig.
 
 ## Agent skills
 
