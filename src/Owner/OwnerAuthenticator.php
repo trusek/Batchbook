@@ -7,8 +7,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
-use Symfony\Component\Security\Http\Authenticator\Passport\Badge\CsrfTokenBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Credentials\PasswordCredentials;
@@ -26,30 +27,30 @@ final class OwnerAuthenticator extends AbstractAuthenticator
 
     public function __construct(
         private readonly OwnerLogin $login,
+        private readonly CsrfTokenManagerInterface $csrfTokens,
     ) {
     }
 
     /**
-     * Bez hasha nikt się nie zaloguje, więc nie ma czego chronić ani czego zapisywać w logu: formularz obsługuje
-     * wtedy sam LoginController.
+     * Bez hasha nikt się nie zaloguje, więc nie ma czego chronić ani czego zapisywać w logu. Wysłanie z nieważnym
+     * tokenem CSRF (np. z karty otwartej dawno temu) to nie próba hasła, a login_throttling liczy każdą porażkę
+     * authenticatora, także odrzucony CsrfTokenBadge. Oba przypadki obsługuje wtedy sam LoginController, a błąd tokenu
+     * pokazuje formularz.
      */
     public function supports(Request $request): bool
     {
-        return 'login' === $request->attributes->get('_route') && $request->isMethod('POST') && $this->login->isConfigured();
+        return 'login' === $request->attributes->get('_route')
+            && $request->isMethod('POST')
+            && $this->login->isConfigured()
+            && $this->hasValidCsrfToken($request);
     }
 
     public function authenticate(Request $request): Passport
     {
-        $fields = $request->getPayload()->all('login');
-
         return new Passport(
             new UserBadge(self::OWNER),
-            new PasswordCredentials(self::stringField($fields, 'password')),
-            [
-                // Token pola LoginFormType, wspólny dla formularzy (framework.form.csrf_protection.token_id).
-                new CsrfTokenBadge('submit', self::stringField($fields, '_token')),
-                (new RememberMeBadge())->enable(),
-            ],
+            new PasswordCredentials(self::stringField($request, 'password')),
+            [(new RememberMeBadge())->enable()],
         );
     }
 
@@ -69,10 +70,17 @@ final class OwnerAuthenticator extends AbstractAuthenticator
     }
 
     /**
-     * @param array<mixed> $fields
+     * Token pola LoginFormType, wspólny dla formularzy (framework.form.csrf_protection.token_id).
      */
-    private static function stringField(array $fields, string $name): string
+    private function hasValidCsrfToken(Request $request): bool
     {
-        return \is_string($fields[$name] ?? null) ? $fields[$name] : '';
+        return $this->csrfTokens->isTokenValid(new CsrfToken('submit', self::stringField($request, '_token')));
+    }
+
+    private static function stringField(Request $request, string $name): string
+    {
+        $value = $request->getPayload()->all('login')[$name] ?? null;
+
+        return \is_string($value) ? $value : '';
     }
 }

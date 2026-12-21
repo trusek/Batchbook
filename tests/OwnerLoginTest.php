@@ -187,6 +187,28 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertStringNotContainsString($password, $this->logContents());
     }
 
+    /**
+     * Np. formularz z karty otwartej przed zmianą APP_SECRET: to nie próba hasła, więc nie zbliża blokady.
+     */
+    public function testSubmitWithInvalidCsrfTokenIsNotAFailedAttempt(): void
+    {
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
+
+        $this->client->request('GET', '/logowanie');
+        $page = $this->client->submitForm('Zaloguj', ['login[password]' => 'niepoprawne-haslo', 'login[_token]' => 'zly-token']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringNotContainsString('Nieprawidłowe hasło.', $page->filter('main')->text());
+        self::assertCount(0, $page->filter('[data-login-blocked]'));
+        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        self::assertSame(array_fill(0, self::LOGIN_LIMIT - 1, 'Nieudane logowanie.'), $messages);
+
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseRedirects('/', 303);
+    }
+
     public function testSuccessfulLoginAfterFourFailuresResetsCounter(): void
     {
         $this->logOut();
