@@ -44,7 +44,7 @@ final class Reminder
             }
             $daysAhead = RelativeDays::daysBetween($today, $occurredAt);
             if (isset(self::DAYS_AHEAD[$daysAhead])) {
-                $groups[$daysAhead][] = $this->item($entry, $occurredAt);
+                $groups[$daysAhead][] = $this->item($entry);
             }
         }
 
@@ -55,7 +55,7 @@ final class Reminder
         return $this->fit($today, $groups);
     }
 
-    private function item(Entry $entry, \DateTimeImmutable $occurredAt): string
+    private function item(Entry $entry): string
     {
         $batch = $entry->getBatch();
         $note = (string) preg_replace('/\s+/u', ' ', trim((string) $entry->getNote()));
@@ -63,7 +63,7 @@ final class Reminder
             $note = rtrim(mb_substr($note, 0, self::MAX_NOTE_LENGTH - 1)).'…';
         }
 
-        $item = sprintf('• %s: %s, %s', $batch->getName(), $occurredAt->format('H:i'), $note);
+        $item = sprintf('• %s: %s', $batch->getName(), $note);
         $link = null === $batch->getId() ? null : $this->discord->link('batch_show', ['id' => $batch->getId()]);
         if (null !== $link) {
             $item .= ' → '.$link;

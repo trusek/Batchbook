@@ -20,7 +20,7 @@ final class OwnerLoginTest extends AppWebTestCase
     {
         $this->addBatch('Wino z aronii', description: 'Aronia z cukrem');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-14T10:00');
+        $this->addEntry('nastawiono', '2026-03-14');
 
         $dashboard = $this->logOut();
 
@@ -32,7 +32,7 @@ final class OwnerLoginTest extends AppWebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame('Aronia z cukrem', trim($batch->filter('[data-batch-description]')->text()));
-        self::assertSame([['14.03.2026 10:00', 'nastawiono']], $this->journal($batch));
+        self::assertSame([['14.03.2026', 'nastawiono']], $this->journal($batch));
         $this->assertNoWayToChange($batch);
         self::assertCount(0, $batch->filter('main form'), 'Gość nie ma formularza nowego wpisu.');
     }
@@ -109,7 +109,7 @@ final class OwnerLoginTest extends AppWebTestCase
     {
         $this->addBatch('Wino z aronii');
         $batch = $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-14T10:00');
+        $this->addEntry('nastawiono', '2026-03-14');
         $forms = [
             'nowy nastaw' => $this->client->request('GET', '/nastawy/nowy')->selectButton('Zapisz')->form(['batch[name]' => 'Obcy nastaw']),
             'nowy wpis' => $batch->selectButton('Dodaj')->form(['entry[note]' => 'obcy wpis']),
@@ -134,7 +134,7 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logIn();
         $page = $this->openBatch('Wino z aronii');
         self::assertSame(['Wino z aronii'], array_keys($this->sidebar($page)));
-        self::assertSame([['14.03.2026 10:00', 'nastawiono']], $this->journal($page));
+        self::assertSame([['14.03.2026', 'nastawiono']], $this->journal($page));
         self::assertSame([], $this->gitHubRequests(), 'Ani zgłoszenia, ani sprawdzenia tokena.');
         self::assertStringContainsString('Jeszcze nie sprawdzano.', $this->client->request('GET', '/stan-uslug')->filter('main')->text());
     }
@@ -250,7 +250,7 @@ final class OwnerLoginTest extends AppWebTestCase
 
         $page = $this->addEntry('nastawiono');
 
-        self::assertSame([['15.03.2026 12:00', 'nastawiono']], $this->journal($page));
+        self::assertSame([['15.03.2026', 'nastawiono']], $this->journal($page));
         $this->assertOwnerControls($page);
         self::assertCount(1, $page->filter('main h1')->selectLink('Edytuj nastaw'));
         self::assertCount(1, $this->entryWithNote($page, 'nastawiono')->selectLink('Edytuj wpis'));

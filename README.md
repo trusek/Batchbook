@@ -71,7 +71,7 @@ Reguły projektu sprawdzane automatycznie (każda ma test w `tests/Tools/`):
 
 - „Teraz” wyłącznie z `ClockInterface`: PHPStan zgłasza funkcje i konstruktory, które same czytają bieżący czas (`tools/PHPStan/NoImplicitNowRule.php`).
 - Bez `find()` na repozytoriach i menedżerze encji, bo omija filtr miękkiego usuwania; po id `findOneBy(['id' => …])` (`tools/PHPStan/NoFindRule.php`, [ADR 0002](docs/adr/0002-miekkie-usuwanie-przez-filtr-doctrine.md)).
-- Testy tylko przez HTTP: PHPStan zgłasza w `App\Tests` odwołania do repozytoriów, `EntityManagerInterface` i `Connection` (`tools/PHPStan/HttpOnlyTestsRule.php`).
+- Testy tylko przez HTTP: PHPStan zgłasza w `App\Tests` odwołania do repozytoriów, `EntityManagerInterface` i `Connection` (`tools/PHPStan/HttpOnlyTestsRule.php`). Wyjątek: test migracji danych (np. `tests/EntryDateMigrationTest.php`) ustawia stan sprzed migracji i odczytuje wynik przez `dbal:run-sql`, gdy aplikacja nie pozwala już takiego stanu utworzyć ani zobaczyć.
 - Pliki: BOM na początku `*.php`, `*.twig`, `*.yaml` oraz w Twigu `date('Y-m-d\TH:i')` z pojedynczym backslashem, który Twig zjada; poprawnie `date('Y-m-d\\TH:i')` (`tools/SourceFiles/SourceFileChecker.php`).
 
 Poza nimi PHP CS Fixer (`.php-cs-fixer.dist.php`) zgłasza docblocki, które powtarzają sygnaturę ([CODING_STANDARDS.md](CODING_STANDARDS.md)). Reguły pochodzą z narzędzia, więc nie mają własnych testów. Poprawia je `docker compose run --rm -T app vendor/bin/php-cs-fixer fix`.

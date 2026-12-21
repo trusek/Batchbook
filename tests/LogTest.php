@@ -92,7 +92,7 @@ final class LogTest extends AppWebTestCase
     {
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać', '2026-03-16T10:00');
+        $this->addEntry('zlać', '2026-03-16');
     }
 
     /**

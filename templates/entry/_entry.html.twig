@@ -3,11 +3,11 @@
     formularz edycji (entry/_edit_form.html.twig), w którym jest też rzadko używane „Usuń wpis”.
 #}
 {% set future = entry is future %}
-{% set when = entry.occurredAt|date('d.m.Y H:i') %}
+{% set when = entry.occurredAt|date('d.m.Y') %}
 <turbo-frame id="entry-{{ entry.id }}">
     <div class="log-row{{ future ? ' is-future' }}" data-entry{% if future %} data-entry-future{% endif %}>
         <div class="when">
-            <time data-entry-occurred-at datetime="{{ entry.occurredAt|date('Y-m-d\\TH:i') }}">{{ when }}</time>
+            <time data-entry-occurred-at datetime="{{ entry.occurredAt|date('Y-m-d') }}">{{ when }}</time>
             {% if future %}<span class="plan-tag">plan</span>{% endif %}
             {% if is_owner() %}
                 <a class="icon-link" href="{{ path('entry_edit', {id: entry.id}) }}" title="Edytuj wpis">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj wpis z {{ when }}</span></a>

@@ -3,8 +3,8 @@
 #}
 {% set batch = entry.batch %}
 <li data-feed-entry{% if entry.isFutureAt(now) %} class="is-future"{% endif %}>
-    <time datetime="{{ entry.occurredAt|date('Y-m-d\\TH:i') }}">
-        <span data-feed-occurred-at>{{ entry.occurredAt|date('d.m.Y H:i') }}</span>
+    <time datetime="{{ entry.occurredAt|date('Y-m-d') }}">
+        <span data-feed-occurred-at>{{ entry.occurredAt|date('d.m.Y') }}</span>
         <small>{{ entry.occurredAt|relative_day }}</small>
     </time>
     <div>

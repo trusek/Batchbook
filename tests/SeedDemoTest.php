@@ -36,7 +36,7 @@ final class SeedDemoTest extends AppWebTestCase
     {
         $this->addBatch('Mój nastaw');
         $this->openBatch('Mój nastaw');
-        $this->addEntry('mój wpis', '2026-03-10T10:00');
+        $this->addEntry('mój wpis', '2026-03-10');
 
         $result = $this->console(['command' => 'app:seed-demo']);
 

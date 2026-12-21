@@ -40,12 +40,12 @@
                                 {% endif %}
                                 ·
                                 {% if item.lastEntryAt %}
-                                    <time data-batch-last-entry-at datetime="{{ item.lastEntryAt|date('Y-m-d\\TH:i') }}" title="{{ item.lastEntryAt|date('d.m.Y H:i') }}">{{ item.lastEntryAt|relative_day }}</time>
+                                    <time data-batch-last-entry-at datetime="{{ item.lastEntryAt|date('Y-m-d') }}" title="{{ item.lastEntryAt|date('d.m.Y') }}">{{ item.lastEntryAt|relative_day }}</time>
                                 {% else %}
                                     <span data-batch-last-entry-at>brak wpisów</span>
                                 {% endif %}
                                 {% if item.nextPlanAt %}
-                                    · <time class="plan-text" data-batch-next-plan datetime="{{ item.nextPlanAt|date('Y-m-d\\TH:i') }}" title="{{ item.nextPlanAt|date('d.m.Y H:i') }}">plan {{ item.nextPlanAt|relative_day }}</time>
+                                    · <time class="plan-text" data-batch-next-plan datetime="{{ item.nextPlanAt|date('Y-m-d') }}" title="{{ item.nextPlanAt|date('d.m.Y') }}">plan {{ item.nextPlanAt|relative_day }}</time>
                                 {% endif %}
                             </small>
                         </span>

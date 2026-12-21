@@ -6,10 +6,10 @@
 #}
 {% set form_id = 'entry-edit-' ~ entry.id %}
 <turbo-frame id="entry-{{ entry.id }}">
-    <div class="log-row log-edit" data-entry-edit role="group" aria-label="Edycja wpisu z {{ entry.occurredAt|date('d.m.Y H:i') }}">
+    <div class="log-row log-edit" data-entry-edit role="group" aria-label="Edycja wpisu z {{ entry.occurredAt|date('d.m.Y') }}">
         {{ form_start(form, {attr: {'data-turbo-frame': 'journal', id: form_id}}) }}
             <div class="edit-grid">
-                <div>{{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Data i godzina wpisu'}) }}</div>
+                <div>{{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Data wpisu'}) }}</div>
                 <div>{{ include('form/_compact_field.html.twig', {field: form.note, label: 'Notatka', attr: {rows: 2}}) }}</div>
             </div>
             {{ form_rest(form) }}

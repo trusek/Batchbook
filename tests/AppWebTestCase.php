@@ -145,7 +145,7 @@ abstract class AppWebTestCase extends WebTestCase
      * Uruchamia polecenie konsoli na świeżym kontenerze (jak klient przed każdym żądaniem),
      * więc widzi dane dodane przez HTTP i bieżące zmienne środowiskowe.
      *
-     * @param array<string, string|bool> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
+     * @param array<string, string|bool|list<string>> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
      *
      * @return array{exitCode: int, output: string, errorOutput: string}
      */
@@ -359,7 +359,7 @@ abstract class AppWebTestCase extends WebTestCase
     /**
      * Wysyła formularz szybkiego wpisu na aktualnie otwartej stronie nastawu.
      *
-     * @param string $occurredAt format pola datetime-local, np. '2026-03-15T12:00'; null = zostaw domyślny
+     * @param string $occurredAt format pola date, np. '2026-03-15'; null = zostaw domyślny
      */
     protected function addEntry(string $note, ?string $occurredAt = null): Crawler
     {
@@ -432,7 +432,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return array<string, string> nazwa nastawu => data ostatniego wpisu (dd.mm.rrrr HH:MM lub pusta)
+     * @return array<string, string> nazwa nastawu => data ostatniego wpisu (dd.mm.rrrr lub pusta)
      */
     protected function lastEntryDates(Crawler $crawler): array
     {
@@ -478,7 +478,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return list<array{string, string}> czas wpisu (dd.mm.rrrr HH:MM), notatka
+     * @return list<array{string, string}> data wpisu (dd.mm.rrrr), notatka
      */
     protected function journal(Crawler $crawler): array
     {

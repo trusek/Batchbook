@@ -11,34 +11,36 @@ final class FutureEntryTest extends AppWebTestCase
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
 
-        $crawler = $this->addEntry('sprawdzić Blg', '2026-03-18T12:00');
+        $crawler = $this->addEntry('sprawdzić Blg', '2026-03-18');
 
         self::assertSame(['sprawdzić Blg' => true], $this->futureFlags($crawler));
     }
 
-    public function testEntryLaterTodayIsFutureUntilItsTimePasses(): void
+    public function testTodaysEntryBelongsToJournalNotToPlan(): void
     {
+        $this->setNow('2026-03-15 00:05');
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-15T18:30');
-        $crawler = $this->addEntry('drożdże dodane', '2026-03-15T08:00');
 
-        self::assertSame(['zlać z osadu' => true, 'drożdże dodane' => false], $this->futureFlags($crawler));
+        $crawler = $this->addEntry('zlać z osadu', '2026-03-15');
 
-        $this->setNow('2026-03-15 18:31');
-        $crawler = $this->openBatch('Wino z aronii');
-
-        self::assertSame(['zlać z osadu' => false, 'drożdże dodane' => false], $this->futureFlags($crawler));
+        self::assertSame(['zlać z osadu' => false], $this->futureFlags($crawler));
+        self::assertSame('', $this->sidebar($crawler)['Wino z aronii']['plan']);
+        $dashboard = $this->client->request('GET', '/');
+        self::assertSelectorTextContains('main', 'Nic nie zaplanowano.');
+        self::assertStringContainsString('zlać z osadu', $dashboard->filter('main')->text());
     }
 
-    public function testEntryAtExactlyNowIsNotFuture(): void
+    public function testTomorrowsEntryIsFutureFromJustBeforeMidnight(): void
     {
+        $this->setNow('2026-03-15 23:59');
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
 
-        $crawler = $this->addEntry('nastawione', '2026-03-15T12:00');
+        $crawler = $this->addEntry('zlać z osadu', '2026-03-16');
 
-        self::assertSame(['nastawione' => false], $this->futureFlags($crawler));
+        self::assertSame(['zlać z osadu' => true], $this->futureFlags($crawler));
+        self::assertSame('plan jutro', $this->sidebar($crawler)['Wino z aronii']['plan']);
     }
 
     /**

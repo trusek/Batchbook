@@ -40,7 +40,7 @@ final class AccessibilityTest extends AppWebTestCase
 
         self::assertSame('Notatka', trim($page->filter('label[for="entry_note"]')->text()));
         self::assertStringContainsString('sr-only', (string) $page->filter('label[for="entry_note"]')->attr('class'));
-        self::assertSame('Data i godzina wpisu', trim($page->filter('label[for="entry_occurredAt"]')->text()));
+        self::assertSame('Data wpisu', trim($page->filter('label[for="entry_occurredAt"]')->text()));
     }
 
     public function testInvalidFieldsAreMarkedAndDescribedByTheirErrors(): void
@@ -51,7 +51,7 @@ final class AccessibilityTest extends AppWebTestCase
 
         self::assertResponseStatusCodeSame(422);
         $this->assertInvalidWithError($page, 'entry_note', 'Wpisz notatkę.');
-        $this->assertInvalidWithError($page, 'entry_occurredAt', 'Podaj datę i godzinę wpisu.');
+        $this->assertInvalidWithError($page, 'entry_occurredAt', 'Podaj datę wpisu.');
 
         $this->openBatch('Wino z aronii');
         $this->addEntry('nastawiono');
@@ -137,10 +137,10 @@ final class AccessibilityTest extends AppWebTestCase
         $this->addBatch('Wino z aronii');
         $this->openBatch('Wino z aronii');
 
-        $page = $this->addEntry('zlano znad osadu', '2026-03-14T10:00');
+        $page = $this->addEntry('zlano znad osadu', '2026-03-14');
 
         self::assertCount(1, $page->filter('main h1')->selectLink('Edytuj nastaw'));
-        self::assertCount(1, $this->entryWithNote($page, 'zlano znad osadu')->selectLink('Edytuj wpis z 14.03.2026 10:00'));
+        self::assertCount(1, $this->entryWithNote($page, 'zlano znad osadu')->selectLink('Edytuj wpis z 14.03.2026'));
         self::assertCount(0, $page->filter('main svg:not([aria-hidden="true"])'), 'Ikony są ozdobne.');
     }
 
