@@ -13,6 +13,9 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class OwnerLoginTest extends AppWebTestCase
 {
+    /** framework.rate_limiter.owner_login.limit */
+    private const LOGIN_LIMIT = 5;
+
     public function testGuestReadsDashboardBatchAndJournalWithoutAnyWayToChangeThem(): void
     {
         $this->addBatch('Wino z aronii', description: 'Aronia z cukrem');
@@ -148,6 +151,57 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
     }
 
+    public function testLoginIsBlockedAfterFiveFailuresUntilWindowEnds(): void
+    {
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT);
+
+        $page = $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseStatusCodeSame(429);
+        self::assertResponseHeaderSame('Retry-After', '900');
+        self::assertSame('Za dużo nieudanych prób logowania. Spróbuj ponownie po 12:15.', trim($page->filter('[data-login-blocked]')->text()));
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
+
+        $this->setNow('2026-03-15 12:15:01');
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseRedirects('/', 303);
+    }
+
+    public function testFailedAttemptsAndBlocksAreLoggedWithoutPassword(): void
+    {
+        $this->logOut();
+        $password = 'haslo-nie-do-logowania';
+
+        $this->failLogIns(self::LOGIN_LIMIT, $password);
+        $this->logIn($password);
+
+        self::assertResponseStatusCodeSame(429);
+        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        self::assertSame([
+            ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
+            'Logowanie zablokowane.',
+            'Odrzucone logowanie w trakcie blokady.',
+        ], $messages);
+        self::assertStringNotContainsString($password, $this->logContents());
+    }
+
+    public function testSuccessfulLoginAfterFourFailuresResetsCounter(): void
+    {
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
+
+        $this->logIn(self::OWNER_PASSWORD);
+        self::assertResponseRedirects('/', 303);
+        $this->logOut();
+
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseRedirects('/', 303);
+    }
+
     public function testWithEmptyHashNoPasswordLogsIn(): void
     {
         $this->logOut();
@@ -233,6 +287,14 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'text/plain; charset=UTF-8');
         self::assertSame("User-agent: *\nDisallow: /\n", $this->client->getResponse()->getContent());
+    }
+
+    private function failLogIns(int $count, string $password = 'niepoprawne-haslo'): void
+    {
+        for ($attempt = 1; $attempt <= $count; ++$attempt) {
+            $this->logIn($password);
+            self::assertResponseStatusCodeSame($attempt < self::LOGIN_LIMIT ? 422 : 429);
+        }
     }
 
     private function localTime(int $timestamp): string

@@ -138,6 +138,8 @@ docker run --rm -v //var/run/docker.sock:/var/run/docker.sock -v "${PWD}:/repo:r
 
 Dziennik czyta każdy **Gość**, a zmieniać go może tylko **Właściciel** po zalogowaniu samym hasłem, bez nazwy użytkownika i bez kont ([ADR 0003](docs/adr/0003-publiczny-podglad-przez-tailscale-funnel.md), [`GLOSSARY.md`](GLOSSARY.md)). Gość nie widzi przycisków zmiany, „Zgłoś uwagę” ani niczego ze stanu usług. Trasy, które zmieniają dane, wysyłają coś na zewnątrz albo pokazują stan usług, odsyłają Gościa na `/logowanie`, a po zalogowaniu wraca on na otwartą stronę. Te same zasady obowiązują w sieci domowej, bez wyjątków po IP. Strony mają `noindex`, a `/robots.txt` zabrania indeksowania.
 
+Po pięciu nieudanych próbach z IP widzianego przez aplikację w ciągu 15 minut logowanie jest zablokowane do końca okna, nawet dla poprawnego hasła. Aplikacja nie ufa nagłówkom z IP klienta.
+
 Po zalogowaniu Właściciela pamięta ciasteczko przez 90 dni od ostatniej wizyty; „Wyloguj” jest na dole paska bocznego. Ciasteczko jest podpisane z użyciem `APP_SECRET` i hasha hasła, więc zmiana hasła (albo `APP_SECRET`) wylogowuje wszystkie urządzenia.
 
 Na serwerze jest tylko hash hasła, w zmiennej `OWNER_PASSWORD_HASH`. Pusty hash znaczy, że nikt się nie zaloguje: aplikacja działa wtedy tylko do odczytu, a stan usług pokazuje „Logowanie” jako niedziałające. Ustawienie albo zmiana hasła na serwerze:
@@ -219,6 +221,7 @@ Aplikacja loguje przez Monolog (`config/packages/monolog.yaml`): jeden wpis to j
 - **błędy aplikacji**: niezłapane wyjątki i błędy PHP, na poziomie `ERROR` albo `CRITICAL` (wszystkie kanały oprócz `http_client`);
 - **każda próba wysyłki na Discorda** (kanał `discord`), także dry-run, wyłączona (pusty `DISCORD_WEBHOOK_URL`) i „nic do wysłania”: wysłane i pominięte na `INFO`, nieudane na `ERROR`. W kontekście `kind` (`reminder`, `service_status`), `outcome` (`sent`, `dry_run`, `disabled`, `nothing_to_send`, `failed`) i przy nieudanej `reason`;
 - **każde sprawdzenie stanu usług** (kanał `health`), z crona i z przycisku „Sprawdź teraz”: wpis dla każdej usługi, działająca na `INFO`, niedziałająca na `WARNING`. W kontekście `service` (`backups`, `feedback`, `discord`) i `detail`, czyli opis, co poprawić.
+- **nieudane próby i blokady logowania** (kanał `login`), na poziomie `WARNING`; wpisane hasło nigdy nie trafia do logu.
 
 Do logu nie trafia URL webhooka Discorda ani token GitHuba. Kanał `http_client` jest pominięty, bo jego wpisy zawierają URL żądania.
 

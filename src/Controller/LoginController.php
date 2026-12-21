@@ -3,6 +3,8 @@
 namespace App\Controller;
 
 use App\Form\LoginFormType;
+use App\Owner\LoginAttempts;
+use App\Owner\LoginOutcome;
 use App\Owner\LoginTarget;
 use App\Owner\OwnerAccess;
 use App\Owner\OwnerLogin;
@@ -22,7 +24,7 @@ final class LoginController extends AbstractController
     public const LOGOUT_TOKEN_FIELD = '_csrf_token';
 
     #[Route('/logowanie', name: 'login', methods: ['GET', 'POST'])]
-    public function logIn(Request $request, OwnerLogin $login, OwnerAccess $access, ClockInterface $clock): Response
+    public function logIn(Request $request, OwnerLogin $login, OwnerAccess $access, LoginAttempts $attempts, ClockInterface $clock): Response
     {
         $target = LoginTarget::from($request);
         if ($access->isOwner()) {
@@ -32,25 +34,40 @@ final class LoginController extends AbstractController
         $form = $this->createForm(LoginFormType::class);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
-            $cookie = $login->logIn((string) $form->get('password')->getData(), $clock->now());
-            if (null !== $cookie) {
-                $response = new RedirectResponse($target, Response::HTTP_SEE_OTHER);
-                $response->headers->setCookie($cookie);
+        // Każde wysłanie, które dotrze do renderowania, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
+        $response = new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+        $blockedUntil = null;
 
-                return $response;
-            }
-            // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
-            if ($login->isConfigured()) {
-                $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+        if ($form->isSubmitted() && $form->isValid()) {
+            $now = $clock->now();
+            // IP widziane przez aplikację, bez nagłówków od proxy: zaufanie do nich ustawia dopiero #31.
+            // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
+            $result = $attempts->logIn((string) $form->get('password')->getData(), $request->getClientIp() ?? '', $now);
+            switch ($result->outcome) {
+                case LoginOutcome::LoggedIn:
+                    $redirect = new RedirectResponse($target, Response::HTTP_SEE_OTHER);
+                    $redirect->headers->setCookie($result->cookie());
+
+                    return $redirect;
+                case LoginOutcome::Blocked:
+                    $blockedUntil = $result->blockedUntil();
+                    $response->setStatusCode(Response::HTTP_TOO_MANY_REQUESTS);
+                    $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $now->getTimestamp()));
+                    break;
+                case LoginOutcome::WrongPassword:
+                    $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+                    break;
+                case LoginOutcome::NotConfigured:
+                    // Brak hasha opisuje już komunikat nad formularzem, więc przy polu nie ma drugiego.
+                    break;
             }
         }
 
-        // Każde wysłanie, które tu dotarło, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
         return $this->render('login/show.html.twig', [
             'form' => $form,
             'configured' => $login->isConfigured(),
-        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+            'blockedUntil' => $blockedUntil,
+        ], $response);
     }
 
     #[Route('/wylogowanie', name: 'logout', methods: ['POST'])]

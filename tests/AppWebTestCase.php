@@ -16,7 +16,8 @@ use Symfony\Component\DomCrawler\Crawler;
  * Baza testów funkcjonalnych: wszystko przez HTTP, zegar zamrożony.
  *
  * - Zegar (ClockInterface) jest zamrożony na DEFAULT_NOW; zmień go przez
- *   $this->setNow('2026-03-18 09:30'). Czas jest w strefie Europe/Warsaw.
+ *   $this->setNow('2026-03-18 09:30'). Czas jest w strefie Europe/Warsaw. Ten sam zegar liczy
+ *   okno limitu prób logowania (tests/rate-limiter-clock.php).
  * - Baza testowa jest tworzona z migracji raz na przebieg (tests/bootstrap.php),
  *   a DAMA DoctrineTestBundle cofa zmiany po każdym teście, więc każdy test
  *   startuje na pustej bazie.
@@ -46,6 +47,8 @@ abstract class AppWebTestCase extends WebTestCase
         parent::setUp();
 
         $this->client = static::createClient();
+        // Liczniki limitu prób logowania są w cache, którego nie cofa transakcja bazy.
+        static::getContainer()->get('cache.rate_limiter')->clear();
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
         DiscordWebhook::reset();
