@@ -22,10 +22,6 @@ use Twig\Environment;
  */
 final class BatchPage
 {
-    /** Wspólny dla usuwania nastawu i wpisu (templates/_delete_form.html.twig), na liście bezstanowych tokenów w config/packages/csrf.yaml. */
-    public const DELETE_TOKEN_ID = 'delete';
-    public const DELETE_TOKEN_FIELD = '_csrf_token';
-
     private const TEMPLATE = 'batch/show.html.twig';
     private const NOT_FOUND_TEMPLATE = 'batch/not_found.html.twig';
 

@@ -36,7 +36,7 @@ final class EntryController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[IsCsrfTokenValid(BatchPage::DELETE_TOKEN_ID, tokenKey: BatchPage::DELETE_TOKEN_FIELD)]
+    #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
     #[Route('/wpisy/{id}/usun', name: 'entry_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id): Response
     {

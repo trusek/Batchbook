@@ -74,7 +74,7 @@ final class BatchController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[IsCsrfTokenValid(BatchPage::DELETE_TOKEN_ID, tokenKey: BatchPage::DELETE_TOKEN_FIELD)]
+    #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id): Response
     {
