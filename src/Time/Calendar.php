@@ -46,6 +46,19 @@ final class Calendar
         return (int) $fromDay->diff($toDay)->format('%r%a');
     }
 
+    /**
+     * @param string $date RRRR-MM-DD
+     *
+     * @return ?\DateTimeImmutable null, gdy zapis nie jest istniejącą datą (np. 2026-02-30)
+     */
+    public static function parseDay(string $date): ?\DateTimeImmutable
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, new \DateTimeZone(Kernel::TIMEZONE));
+
+        // createFromFormat przenosi nieistniejący dzień na następny miesiąc, więc poprawność sprawdza zapis zwrotny.
+        return false !== $parsed && $parsed->format('Y-m-d') === $date ? $parsed : null;
+    }
+
     public static function dayInPoland(\DateTimeInterface $moment): \DateTimeImmutable
     {
         return \DateTimeImmutable::createFromInterface($moment)->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->setTime(0, 0);
