@@ -145,7 +145,7 @@ abstract class AppWebTestCase extends WebTestCase
      * Uruchamia polecenie konsoli na świeżym kontenerze (jak klient przed każdym żądaniem),
      * więc widzi dane dodane przez HTTP i bieżące zmienne środowiskowe.
      *
-     * @param array<string, string|bool> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
+     * @param array<string, string|bool|list<string>> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
      *
      * @return array{exitCode: int, output: string, errorOutput: string}
      */

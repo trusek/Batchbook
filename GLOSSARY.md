@@ -13,7 +13,7 @@ Rodzaj napoju w nastawie: wino albo piwo. Miód pitny, cydr i podobne zapisujemy
 _Unikaj_: kategoria, rodzaj
 
 **Wpis** (kod: `Entry`):
-Notatka z datą i godziną należąca do nastawu. Wpisy z przeszłości tworzą dziennik, a wpis z datą późniejszą niż teraz jest **wpisem przyszłym** i służy za prosty plan.
+Notatka z datą należąca do nastawu. Wpisy z przeszłości i z dzisiejszą datą tworzą dziennik, a wpis z datą późniejszą niż dzisiejsza jest **wpisem przyszłym** i służy za prosty plan.
 _Unikaj_: krok (w MVP), notatka, log
 
 **Dziennik**:
