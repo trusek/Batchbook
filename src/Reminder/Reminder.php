@@ -5,7 +5,7 @@ namespace App\Reminder;
 use App\Discord\DiscordChannel;
 use App\Entity\Entry;
 use App\Repository\EntryRepository;
-use App\Time\RelativeDays;
+use App\Time\Calendar;
 
 /**
  * Przypomnienie (GLOSSARY): treść porannej wiadomości z wpisami przyszłymi, do których dnia zostały
@@ -26,9 +26,11 @@ final class Reminder
     ) {
     }
 
+    /**
+     * @param \DateTimeImmutable $today dzień w Polsce (z Calendar)
+     */
     public function compose(\DateTimeImmutable $today): ?string
     {
-        $today = $today->setTime(0, 0);
         $days = array_keys(self::DAYS_AHEAD);
         $candidates = $this->entries->findOccurringBetween(
             $today->modify(sprintf('+%d days', min($days))),
@@ -42,7 +44,7 @@ final class Reminder
             if (null === $occurredAt) {
                 continue;
             }
-            $daysAhead = RelativeDays::daysBetween($today, $occurredAt);
+            $daysAhead = Calendar::daysBetween($today, $occurredAt);
             if (isset(self::DAYS_AHEAD[$daysAhead])) {
                 $groups[$daysAhead][] = $this->item($entry);
             }

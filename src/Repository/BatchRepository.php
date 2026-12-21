@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Batch;
+use App\Time\Calendar;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -31,7 +32,7 @@ class BatchRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nieusunięte nastawy od najnowszych: po dacie rozpoczęcia (liczonej jako początek dnia),
+     * Nieusunięte nastawy od najnowszych: po dacie rozpoczęcia (liczonej jako początek dnia w Polsce),
      * a gdy jej brak, po dacie utworzenia. Przy równej dacie sortowania wyżej nastaw utworzony później.
      *
      * Sortowanie w PHP na obiektach dat, bo w bazie data rozpoczęcia (DATE) i data utworzenia
@@ -51,6 +52,8 @@ class BatchRepository extends ServiceEntityRepository
 
     private static function sortDate(Batch $batch): \DateTimeImmutable
     {
-        return $batch->getStartDate()?->setTime(0, 0) ?? $batch->getCreatedAt();
+        $startDate = $batch->getStartDate();
+
+        return null === $startDate ? $batch->getCreatedAt() : Calendar::dayInPoland($startDate);
     }
 }

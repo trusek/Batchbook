@@ -46,6 +46,14 @@ final class CalendarTest extends TestCase
         self::assertSame(-2, Calendar::daysBetween(self::polishDay('2026-10-26'), self::polishDay('2026-10-24')));
     }
 
+    public function testParseDayGivesPolishMidnightOrNullForInvalidDate(): void
+    {
+        self::assertEquals(self::polishDay('2026-03-29'), Calendar::parseDay('2026-03-29'));
+        self::assertNull(Calendar::parseDay('2026-02-30'));
+        self::assertNull(Calendar::parseDay('15.03.2026'));
+        self::assertNull(Calendar::parseDay('2026-03-15 12:00'));
+    }
+
     private static function polishDay(string $date): \DateTimeImmutable
     {
         return new \DateTimeImmutable($date, new \DateTimeZone('Europe/Warsaw'));

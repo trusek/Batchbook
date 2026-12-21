@@ -5,9 +5,8 @@ namespace App\Command;
 use App\Discord\DeliveryOutcome;
 use App\Discord\DiscordChannel;
 use App\Discord\MessageKind;
-use App\Kernel;
 use App\Reminder\Reminder;
-use Psr\Clock\ClockInterface;
+use App\Time\Calendar;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -28,7 +27,7 @@ final class SendRemindersCommand extends Command
     public function __construct(
         private readonly Reminder $reminder,
         private readonly DiscordChannel $discord,
-        private readonly ClockInterface $clock,
+        private readonly Calendar $calendar,
     ) {
         parent::__construct();
     }
@@ -45,7 +44,7 @@ final class SendRemindersCommand extends Command
         $errors = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
 
         $date = $input->getOption('date');
-        $today = \is_string($date) ? self::parseDate($date) : $this->clock->now();
+        $today = \is_string($date) ? Calendar::parseDay($date) : $this->calendar->today();
         if (null === $today) {
             $errors->writeln(sprintf('Nieprawidłowa data „%s”, podaj RRRR-MM-DD.', $date));
 
@@ -64,12 +63,5 @@ final class SendRemindersCommand extends Command
         };
 
         return DeliveryOutcome::Failed === $delivery->outcome ? Command::FAILURE : Command::SUCCESS;
-    }
-
-    private static function parseDate(string $date): ?\DateTimeImmutable
-    {
-        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, new \DateTimeZone(Kernel::TIMEZONE));
-
-        return false !== $parsed && $parsed->format('Y-m-d') === $date ? $parsed : null;
     }
 }
