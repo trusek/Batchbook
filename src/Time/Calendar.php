@@ -42,13 +42,31 @@ final class Calendar
     }
 
     /**
-     * Słowami, nie liczbą dni: Gość ma bez liczenia wiedzieć, kiedy coś się działo. Godzina nie ma znaczenia,
+     * Słowami, nie liczbą dni: czytający ma bez liczenia wiedzieć, kiedy coś się działo. Godzina nie ma znaczenia,
      * więc sprawdzenie z 23:55 jest „wczoraj” już pięć minut po północy w Polsce.
      */
     public function describeDay(\DateTimeInterface $date): string
     {
-        $days = self::daysBetween($this->today(), $date);
+        return self::describeDaysFromToday($this->daysFromToday($date));
+    }
 
+    /**
+     * Dzień rozpoczęcia nastawu to „dzień 1”.
+     */
+    public function describeBatchDay(\DateTimeInterface $startDate): string
+    {
+        $days = $this->daysFromToday($startDate);
+
+        return $days <= 0 ? 'dzień '.(1 - $days) : 'start '.self::describeDaysFromToday($days);
+    }
+
+    private function daysFromToday(\DateTimeInterface $date): int
+    {
+        return self::daysBetween($this->today(), $date);
+    }
+
+    private static function describeDaysFromToday(int $days): string
+    {
         return match (true) {
             0 === $days => 'dziś',
             -1 === $days => 'wczoraj',
@@ -56,16 +74,6 @@ final class Calendar
             $days < 0 => -$days.' dni temu',
             default => 'za '.$days.' dni',
         };
-    }
-
-    /**
-     * Dzień rozpoczęcia nastawu to „dzień 1”; przed startem „start jutro” albo „start za 3 dni”.
-     */
-    public function describeBatchDay(\DateTimeInterface $startDate): string
-    {
-        $days = self::daysBetween($this->today(), $startDate);
-
-        return $days <= 0 ? 'dzień '.(1 - $days) : 'start '.$this->describeDay($startDate);
     }
 
     /**
