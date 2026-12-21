@@ -5,6 +5,7 @@ namespace App\Command;
 use App\Entity\Batch;
 use App\Entity\BatchType;
 use App\Entity\Entry;
+use App\Time\Calendar;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -30,9 +31,12 @@ final class SeedDemoCommand extends Command
 {
     private \DateTimeImmutable $now;
 
+    private \DateTimeImmutable $today;
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly ClockInterface $clock,
+        private readonly Calendar $calendar,
     ) {
         parent::__construct();
     }
@@ -61,6 +65,7 @@ final class SeedDemoCommand extends Command
 
         $now = $this->clock->now();
         $this->now = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+        $this->today = $this->calendar->today();
 
         $this->seed();
         $this->entityManager->flush();
@@ -247,6 +252,6 @@ final class SeedDemoCommand extends Command
 
     private function day(int $offset): \DateTimeImmutable
     {
-        return $this->now->modify(sprintf('%+d days', $offset))->setTime(0, 0);
+        return $this->today->modify(sprintf('%+d days', $offset));
     }
 }
