@@ -12,17 +12,18 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
-use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\RememberMeBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\Credentials\PasswordCredentials;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
+use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 /**
  * Logowanie samym hasłem (ADR 0003): formularz nie ma pola nazwy, więc każda próba dotyczy Właściciela, jedynego
  * InMemoryUser w security.providers.owner.
  * Hasło sprawdza Security z hashem z OWNER_PASSWORD_HASH (security.providers.owner), limit prób to login_throttling.
+ * Jako jedyny authenticator zapory jest też jej entry point: tędy Gość trafia na logowanie z trasy Właściciela.
  */
 final class OwnerAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
@@ -31,8 +32,8 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     /** security.firewalls.main.remember_me.name */
     public const REMEMBER_ME_COOKIE = 'wlasciciel';
     /**
-     * Rola Właściciela w security.providers.owner. Ma ją trasa, która zmienia dane, wysyła coś na zewnątrz albo
-     * pokazuje Stan usług; Gość tylko czyta (ADR 0003).
+     * Wymaga jej każda trasa, która zmienia dane, wysyła coś na zewnątrz albo pokazuje Stan usług: Gość tylko czyta
+     * (ADR 0003). Szablony pytają o nią wprost przez is_granted('ROLE_OWNER').
      */
     public const ROLE = 'ROLE_OWNER';
 
