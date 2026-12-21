@@ -17,7 +17,7 @@ use Symfony\Component\DomCrawler\Crawler;
  *
  * - Zegar (ClockInterface) jest zamrożony na DEFAULT_NOW; zmień go przez
  *   $this->setNow('2026-03-18 09:30'). Czas jest w strefie Europe/Warsaw. Ten sam zegar liczy
- *   okno limitu prób logowania (tests/rate-limiter-clock.php).
+ *   okno limitu prób logowania i ważność ciasteczka remember-me (tests/frozen-clock.php).
  * - Baza testowa jest tworzona z migracji raz na przebieg (tests/bootstrap.php),
  *   a DAMA DoctrineTestBundle cofa zmiany po każdym teście, więc każdy test
  *   startuje na pustej bazie.
@@ -77,6 +77,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client->request('GET', '/');
         $this->client->submitForm('Wyloguj');
+        self::assertResponseRedirects('/', 303);
 
         return $this->client->followRedirect();
     }

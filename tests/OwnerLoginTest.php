@@ -3,6 +3,7 @@
 namespace App\Tests;
 
 use App\Kernel;
+use App\Owner\OwnerAuthenticator;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -178,13 +179,37 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logIn($password);
 
         self::assertResponseStatusCodeSame(429);
-        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        $entries = array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
         self::assertSame([
             ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
             'Logowanie zablokowane.',
             'Odrzucone logowanie w trakcie blokady.',
-        ], $messages);
+        ], array_column($entries, 'message'));
+        $blocks = array_column(\array_slice($entries, -2), 'context');
+        self::assertSame(['2026-03-15T12:15:00+01:00', '2026-03-15T12:15:00+01:00'], array_column($blocks, 'until'), 'Koniec blokady w czasie lokalnym.');
         self::assertStringNotContainsString($password, $this->logContents());
+    }
+
+    /**
+     * Np. formularz z karty otwartej przed zmianą APP_SECRET: to nie próba hasła, więc nie zbliża blokady.
+     */
+    public function testSubmitWithInvalidCsrfTokenIsNotAFailedAttempt(): void
+    {
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT - 1);
+
+        $this->client->request('GET', '/logowanie');
+        $page = $this->client->submitForm('Zaloguj', ['login[password]' => 'niepoprawne-haslo', 'login[_token]' => 'zly-token']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringNotContainsString('Nieprawidłowe hasło.', $page->filter('main')->text());
+        self::assertCount(0, $page->filter('[data-login-blocked]'));
+        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        self::assertSame(array_fill(0, self::LOGIN_LIMIT - 1, 'Nieudane logowanie.'), $messages);
+
+        $this->logIn(self::OWNER_PASSWORD);
+
+        self::assertResponseRedirects('/', 303);
     }
 
     public function testSuccessfulLoginAfterFourFailuresResetsCounter(): void
@@ -228,6 +253,22 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(429);
     }
 
+    /**
+     * Z sieci domowej wszyscy mogą mieć jedno IP, więc czyjeś nieudane próby nie mogą wylogować Właściciela.
+     */
+    public function testBlockedIpKeepsRememberedOwnerLoggedIn(): void
+    {
+        $remembered = $this->client->getCookieJar()->get(OwnerAuthenticator::REMEMBER_ME_COOKIE);
+        self::assertNotNull($remembered);
+        $this->logOut();
+        $this->failLogIns(self::LOGIN_LIMIT);
+
+        $this->client->getCookieJar()->set($remembered);
+
+        $this->assertOwnerControls($this->client->request('GET', '/'));
+        $this->assertOwnerControls($this->client->request('GET', '/'));
+    }
+
     public function testWithEmptyHashNoPasswordLogsIn(): void
     {
         $this->logOut();
@@ -265,14 +306,15 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Zalogowanie w setUp() o 15.03.2026 12:00; każda wizyta liczy 90 dni od nowa.
+     * Zalogowanie w setUp() o 15.03.2026 12:00; każda wizyta liczy 90 dni od nowa. Remember-me liczy dni po 24 godziny,
+     * więc po zmianie czasu na letni (29.03) ciasteczko wygasa godzinę później w czasie ściennym.
      */
     public function testOwnerIsRemembered90DaysFromLastVisit(): void
     {
         $this->client->request('GET', '/');
         $cookie = $this->client->getResponse()->headers->getCookies()[0];
-        self::assertSame('wlasciciel', $cookie->getName());
-        self::assertSame('2026-06-13 12:00', $this->localTime($cookie->getExpiresTime()));
+        self::assertSame(OwnerAuthenticator::REMEMBER_ME_COOKIE, $cookie->getName());
+        self::assertSame('2026-06-13 13:00', $this->localTime($cookie->getExpiresTime()));
         self::assertTrue($cookie->isHttpOnly());
 
         $this->setNow('2026-06-13 11:59');

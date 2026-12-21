@@ -11,7 +11,7 @@ enum Service: string
     case Backups = 'backups';
     case Feedback = 'feedback';
     case Discord = 'discord';
-    /** Hasło Właściciela (App\Owner\OwnerLogin). */
+    /** Hasło Właściciela (App\Owner\OwnerPassword). */
     case Login = 'login';
 
     public function label(): string

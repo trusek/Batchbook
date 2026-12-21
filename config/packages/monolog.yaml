@@ -6,7 +6,7 @@ monolog:
         - discord
         # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).
         - health
-        # Nieudane i blokowane próby logowania (App\Owner\LoginAttempts).
+        # Nieudane i blokowane próby logowania (App\Owner\LoginFailureLog).
         - login
 
 when@prod: &handlers
