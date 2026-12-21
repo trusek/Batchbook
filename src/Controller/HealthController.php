@@ -3,13 +3,14 @@
 namespace App\Controller;
 
 use App\Health\ServiceHealth;
-use App\Owner\OwnerOnly;
+use App\Owner\OwnerAuthenticator;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class HealthController extends AbstractController
 {
@@ -17,7 +18,7 @@ final class HealthController extends AbstractController
     public const TOKEN_ID = 'health-check';
     public const TOKEN_FIELD = '_csrf_token';
 
-    #[OwnerOnly]
+    #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/stan-uslug', name: 'health', methods: ['GET'])]
     public function show(ServiceHealth $health, ClockInterface $clock): Response
     {
@@ -30,7 +31,7 @@ final class HealthController extends AbstractController
      * Bez wiadomości na Discorda: tę wysyła tylko cron.
      * Może potrwać do kilkunastu sekund, gdy GitHub albo Discord nie odpowiada.
      */
-    #[OwnerOnly]
+    #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/stan-uslug', name: 'health_check', methods: ['POST'])]
     public function check(Request $request, ServiceHealth $health, ClockInterface $clock): Response
     {

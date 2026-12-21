@@ -339,6 +339,17 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->assertOwnerControls($this->client->followRedirect());
     }
 
+    public function testMissingBatchPageShowsOwnerAndGuestTheirSidebar(): void
+    {
+        $this->assertOwnerControls($this->client->request('GET', '/nastawy/999'));
+        $this->assertBatchNotFoundPage();
+
+        $this->logOut();
+
+        $this->assertNoWayToChange($this->client->request('GET', '/nastawy/999'));
+        $this->assertBatchNotFoundPage();
+    }
+
     public function testPagesAreNotIndexed(): void
     {
         $this->addBatch('Wino z aronii');

@@ -4,7 +4,7 @@ namespace App\Controller;
 
 use App\Form\LoginFormType;
 use App\Owner\LoginTarget;
-use App\Owner\OwnerAccess;
+use App\Owner\OwnerAuthenticator;
 use App\Owner\OwnerPassword;
 use App\Owner\OwnerLoginRateLimiter;
 use Psr\Clock\ClockInterface;
@@ -29,9 +29,9 @@ final class LoginController extends AbstractController
     public const ROUTE = 'login';
 
     #[Route('/logowanie', name: self::ROUTE, methods: ['GET', 'POST'])]
-    public function logIn(Request $request, OwnerPassword $ownerPassword, OwnerAccess $access, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
+    public function logIn(Request $request, OwnerPassword $ownerPassword, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
     {
-        if ($access->isOwner()) {
+        if ($this->isGranted(OwnerAuthenticator::ROLE)) {
             return new RedirectResponse(LoginTarget::from($request), Response::HTTP_SEE_OTHER);
         }
 

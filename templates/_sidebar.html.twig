@@ -9,7 +9,7 @@
     feedback (opcjonalnie: stan dialogu po wysłaniu zgłoszenia, z FeedbackController).
 #}
 <aside class="sidebar">
-    {% set owner = is_owner() %}
+    {% set owner = is_granted('ROLE_OWNER') %}
     <div class="brand-row">
         <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
         {% if owner %}

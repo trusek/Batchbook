@@ -4,13 +4,14 @@ namespace App\Controller;
 
 use App\Entity\Batch;
 use App\Form\BatchFormType;
-use App\Owner\OwnerOnly;
+use App\Owner\OwnerAuthenticator;
 use App\Repository\BatchRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class BatchController extends AbstractController
 {
@@ -21,7 +22,7 @@ final class BatchController extends AbstractController
     ) {
     }
 
-    #[OwnerOnly]
+    #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/nastawy/nowy', name: 'batch_new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
@@ -47,7 +48,7 @@ final class BatchController extends AbstractController
         return $this->page->show($id);
     }
 
-    #[OwnerOnly]
+    #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/nastawy/{id}/edycja', name: 'batch_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
@@ -71,7 +72,7 @@ final class BatchController extends AbstractController
         ]);
     }
 
-    #[OwnerOnly]
+    #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, DeleteForm $deleteForm): Response
     {

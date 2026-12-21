@@ -5,7 +5,7 @@
 {% block body %}
     <header class="batch-head">
         {# Rzadkie akcje schowane: tu tylko ołówek, „Usuń nastaw” jest na dole strony edycji. #}
-        <h1>{{ batch.name }}{% if is_owner() %} <a class="icon-link" href="{{ path('batch_edit', {id: batch.id}) }}" title="Edytuj nastaw">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj nastaw</span></a>{% endif %}</h1>
+        <h1>{{ batch.name }}{% if is_granted('ROLE_OWNER') %} <a class="icon-link" href="{{ path('batch_edit', {id: batch.id}) }}" title="Edytuj nastaw">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj nastaw</span></a>{% endif %}</h1>
         <p class="batch-meta">
             <span class="batch-type type-{{ batch.type.value }}" data-batch-type>{{ batch.type.label }}</span>
             {% if batch.startDate %}
@@ -33,7 +33,7 @@
             <span>Kiedy</span><span>Notatka</span>
         </div>
 
-        {% if is_owner() %}
+        {% if is_granted('ROLE_OWNER') %}
             <h2 class="sr-only">Nowy wpis</h2>
             {{ form_start(entry_form, {attr: {class: 'log-row log-new'}}) }}
                 <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Data wpisu'}) }}</div>

@@ -4,7 +4,7 @@
 
 {% block body %}
     {# Komunikat o stanie usług dla Właściciela, gdy coś nie działa albo stan jest nieznany; przy wszystkich działających go nie ma. #}
-    {% set health = is_owner() ? service_health() : null %}
+    {% set health = is_granted('ROLE_OWNER') ? service_health() : null %}
     {% if health and health.needsNotice %}
         <p class="health-notice health-{{ health.level.value }}" data-health-notice>
             <span class="health-dot health-{{ health.level.value }}" aria-hidden="true"></span>
@@ -21,7 +21,7 @@
         <div class="blank">
             <h1>Zacznij dziennik</h1>
             <p>Nie ma jeszcze żadnych nastawów.</p>
-            {% if is_owner() %}
+            {% if is_granted('ROLE_OWNER') %}
                 <a href="{{ path('batch_new') }}" role="button">Dodaj nastaw</a>
             {% endif %}
         </div>
