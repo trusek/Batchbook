@@ -99,9 +99,23 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame(12, preg_match_all('/^• /mu', $overdue[1]) + (int) $omitted[1]);
     }
 
+    public function testCancelledEntryInThreeDaysIsLeftOut(): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', [
+            '2026-03-18' => 'anulowany, za 3 dni',
+            '2026-03-16' => 'plan na jutro',
+        ]);
+        $plan = $this->entryWithNote($this->openBatch('Wino z aronii'), 'anulowany, za 3 dni');
+        $this->client->submit($plan->selectButton('Anuluj')->form());
+        self::assertResponseRedirects(null, 303);
+
+        $this->sendReminders();
+
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: plan na jutro", $this->withoutLinks($this->sentMessage()));
+    }
+
     /**
-     * Anulowanego wpisu nie da się jeszcze utworzyć przez HTTP (akcja Anuluj: #93), więc test sprawdza wpisy zrobione:
-     * dodane z dzisiejszą datą i przesunięte w edycji na później zostają zrobione.
+     * Wpis dodany z dzisiejszą datą i przesunięty w edycji na później zostaje zrobiony.
      */
     public function testDoneEntriesInThreeDaysAndTomorrowAreLeftOut(): void
     {
