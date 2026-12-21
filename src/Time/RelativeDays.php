@@ -6,7 +6,7 @@ use Psr\Clock\ClockInterface;
 
 /**
  * Daty względne po polsku („wczoraj”, „za 3 dni”, „dzień 25”), liczone dniami kalendarzowymi
- * od dzisiejszej daty z zegara aplikacji. Godzina nie ma znaczenia: wpis z 23:55 jest „wczoraj”
+ * od dzisiejszej daty z zegara aplikacji. Godzina nie ma znaczenia: sprawdzenie z 23:55 jest „wczoraj”
  * już pięć minut po północy.
  */
 final class RelativeDays

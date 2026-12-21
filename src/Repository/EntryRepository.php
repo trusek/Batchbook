@@ -100,15 +100,18 @@ class EntryRepository extends ServiceEntityRepository
      */
     private function whereFuture(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
     {
-        return $query
-            ->andWhere(self::FUTURE_CONDITION)
-            ->setParameter('firstFutureDay', Entry::firstFutureDay($now), Types::DATETIME_IMMUTABLE);
+        return $this->whereFutureIs(true, $query, $now);
     }
 
     private function wherePast(QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
     {
+        return $this->whereFutureIs(false, $query, $now);
+    }
+
+    private function whereFutureIs(bool $future, QueryBuilder $query, \DateTimeImmutable $now): QueryBuilder
+    {
         return $query
-            ->andWhere('NOT ('.self::FUTURE_CONDITION.')')
+            ->andWhere($future ? self::FUTURE_CONDITION : 'NOT ('.self::FUTURE_CONDITION.')')
             ->setParameter('firstFutureDay', Entry::firstFutureDay($now), Types::DATETIME_IMMUTABLE);
     }
 
