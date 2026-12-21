@@ -10,14 +10,16 @@ final class CalendarTest extends TestCase
 {
     public function testTomorrowBecomesTodayExactlyAtPolishMidnight(): void
     {
-        $tomorrow = new \DateTimeImmutable('2026-03-16 00:00', new \DateTimeZone('Europe/Warsaw'));
+        $tomorrow = self::polishDay('2026-03-16');
 
         $beforeMidnight = self::calendarAt('2026-03-15 23:59 Europe/Warsaw');
+        self::assertEquals(self::polishDay('2026-03-15'), $beforeMidnight->today());
         self::assertEquals($tomorrow, $beforeMidnight->firstFutureDay());
         self::assertTrue($beforeMidnight->isFuture($tomorrow));
 
         $atMidnight = self::calendarAt('2026-03-16 00:00 Europe/Warsaw');
-        self::assertEquals(new \DateTimeImmutable('2026-03-17 00:00', new \DateTimeZone('Europe/Warsaw')), $atMidnight->firstFutureDay());
+        self::assertEquals($tomorrow, $atMidnight->today());
+        self::assertEquals(self::polishDay('2026-03-17'), $atMidnight->firstFutureDay());
         self::assertFalse($atMidnight->isFuture($tomorrow));
     }
 
@@ -25,7 +27,15 @@ final class CalendarTest extends TestCase
     {
         $calendar = self::calendarAt('2026-03-15 23:30 UTC');
 
-        self::assertEquals(new \DateTimeImmutable('2026-03-16 00:00', new \DateTimeZone('Europe/Warsaw')), $calendar->today());
+        self::assertEquals(self::polishDay('2026-03-16'), $calendar->today());
+    }
+
+    public function testMomentInAnotherZoneFallsOnPolishDay(): void
+    {
+        // 23:30 UTC to już 01:30 następnego dnia w Polsce; 18:30 w Nowym Jorku to 00:30 w Polsce.
+        self::assertEquals(self::polishDay('2026-06-11'), Calendar::dayInPoland(new \DateTimeImmutable('2026-06-10 23:30', new \DateTimeZone('UTC'))));
+        self::assertEquals(self::polishDay('2026-06-11'), Calendar::dayInPoland(new \DateTimeImmutable('2026-06-10 18:30', new \DateTimeZone('America/New_York'))));
+        self::assertEquals(self::polishDay('2026-06-10'), Calendar::dayInPoland(new \DateTimeImmutable('2026-06-10 17:59', new \DateTimeZone('America/New_York'))));
     }
 
     public function testDaysBetweenDoNotJumpAcrossDaylightSavingChange(): void

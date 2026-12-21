@@ -9,7 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest przyszły, rozstrzyga Calendar.
+ * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga Calendar.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
