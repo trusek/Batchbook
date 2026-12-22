@@ -26,10 +26,10 @@ framework:
                 # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
                 timeout: 10
                 max_duration: 10
-            # Pełny URL webhooka podaje App\Discord\DiscordChannel.
+            # Pełny URL webhooka albo API bota (z tokenem w nagłówku) podaje App\Discord\DiscordChannel.
             discord.client:
                 scope: 'https://(?:[a-z]+\.)?discord(?:app)?\.com/'
-                # Polecenie nie czeka dłużej niż ok. 10 s, gdy Discord nie odpowiada.
+                # Limit na żądanie: gdy Discord nie odpowiada, polecenie czeka ok. 10 s na bota i 10 s na webhook.
                 timeout: 10
                 max_duration: 10
 

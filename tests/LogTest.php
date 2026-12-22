@@ -2,13 +2,15 @@
 
 namespace App\Tests;
 
+use App\Tests\Fake\DiscordBotApi;
 use App\Tests\Fake\DiscordWebhook;
 use App\Tests\Fake\FailingController;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Log Monologa (#59): jedna linia JSON na wpis. Zawsze są w nim błędy aplikacji, każda próba wysyłki
- * na Discorda i każde sprawdzenie Stanu usług, a nigdy URL webhooka Discorda ani token GitHuba.
+ * na Discorda i każde sprawdzenie Stanu usług, a nigdy URL webhooka i token bota Discorda ani token GitHuba.
  *
  * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw), więc „jutro” to 16.03.
  */
@@ -26,6 +28,59 @@ final class LogTest extends AppWebTestCase
         self::assertSame('reminder', $entry['context']['kind'] ?? null);
         self::assertSame('failed', $entry['context']['outcome'] ?? null);
         self::assertSame('Discord odpowiedział HTTP 404: {"message": "Unknown Webhook"}', $entry['context']['reason'] ?? null);
+    }
+
+    public function testDeliveryThroughBotLogsItsRoute(): void
+    {
+        $this->addTomorrowEntry();
+        $this->withDiscordBot();
+
+        $this->console(['command' => 'app:reminders:send']);
+
+        $entry = $this->onlyEntryOf('discord');
+        self::assertSame('INFO', $entry['level_name']);
+        self::assertSame(['kind' => 'reminder', 'outcome' => 'sent', 'route' => 'bot'], $entry['context']);
+    }
+
+    public function testDeliveryThroughWebhookAfterBotFailureLogsRouteAndWhyFallbackWasUsed(): void
+    {
+        $this->addTomorrowEntry();
+        $this->withDiscordBot();
+        DiscordBotApi::respondWith(new MockResponse('{"message": "Missing Access"}', ['http_code' => 403]));
+
+        $this->console(['command' => 'app:reminders:send']);
+
+        self::assertSame([
+            'kind' => 'reminder',
+            'outcome' => 'sent',
+            'route' => 'webhook',
+            'fallback_reason' => 'Discord odpowiedział HTTP 403: {"message": "Missing Access"}',
+        ], $this->onlyEntryOf('discord')['context']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function incompleteBotConfigurations(): iterable
+    {
+        yield 'brak ID kanału' => [self::BOT_TOKEN, '', 'Bot nieskonfigurowany (pusty DISCORD_CHANNEL_ID).'];
+        yield 'brak tokena' => ['', self::BOT_CHANNEL_ID, 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN).'];
+        yield 'brak obu' => ['', '', 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID).'];
+    }
+
+    #[DataProvider('incompleteBotConfigurations')]
+    public function testIncompleteBotConfigurationSendsThroughWebhookAndLogsWhatIsMissing(string $token, string $channelId, string $expected): void
+    {
+        $this->addTomorrowEntry();
+        $this->withDiscordBot($token, $channelId);
+
+        $this->console(['command' => 'app:reminders:send']);
+
+        self::assertSame([], $this->botMessages());
+        self::assertCount(1, $this->discordMessages());
+        $context = $this->onlyEntryOf('discord')['context'];
+        self::assertSame('webhook', $context['route'] ?? null);
+        self::assertSame($expected, $context['fallback_reason'] ?? null);
     }
 
     public function testServiceCheckLogsEachServiceAndFailingOneAsWarningWithWhatToFix(): void
@@ -100,6 +155,34 @@ final class LogTest extends AppWebTestCase
         self::assertGreaterThanOrEqual(5, \count($this->logEntries()), 'Log ma wpisy z tych operacji.');
         self::assertStringNotContainsString('discord.com/api/webhooks', $log);
         self::assertStringNotContainsString('test-token', $log, 'Token GitHuba i URL webhooka (oba z .env.test) zawierają test-token.');
+    }
+
+    /**
+     * Wysyłka przez bota, odrzucony token, błąd klienta HTTP cytujący nagłówek (tak robi Symfony przy znaku nowej
+     * linii w wartości), zapas i niepowodzenie obu dróg.
+     */
+    public function testBotTokenNeverReachesLogOrMessages(): void
+    {
+        $this->addTomorrowEntry();
+        $this->withDiscordBot();
+        $output = '';
+        foreach ([
+            new MockResponse('{"id": "300"}', ['http_code' => 200]),
+            new MockResponse('{"message": "401: Unauthorized", "code": 0}', ['http_code' => 401]),
+            new MockResponse('', ['error' => 'Invalid header: CR/LF/NUL found in "Authorization: Bot '.self::BOT_TOKEN.'".']),
+        ] as $response) {
+            DiscordBotApi::respondWith($response);
+            $output .= implode('', $this->console(['command' => 'app:reminders:send']));
+            $output .= implode('', $this->console(['command' => 'app:health:check']));
+        }
+        $this->withoutDiscordWebhook();
+        $result = $this->console(['command' => 'app:reminders:send']);
+
+        self::assertCount(7, DiscordBotApi::requests(), 'Każda wysyłka próbowała bota.');
+        self::assertNotSame(0, $result['exitCode']);
+        self::assertStringNotContainsString(self::BOT_TOKEN, $output.implode('', $result));
+        self::assertStringNotContainsString(self::BOT_TOKEN, $this->logContents());
+        self::assertStringNotContainsString(self::BOT_TOKEN, implode('', [...$this->botMessages(), ...$this->discordMessages()]));
     }
 
     private function addTomorrowEntry(): void

@@ -3,6 +3,7 @@
 namespace App\Tests;
 
 use App\Discord\DiscordChannel;
+use App\Tests\Fake\DiscordBotApi;
 use App\Tests\Fake\DiscordWebhook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -188,9 +189,11 @@ final class ReminderTest extends AppWebTestCase
     {
         $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-16' => 'zlać znad osadu']);
 
+        $this->withDiscordBot();
         $result = $this->sendReminders(['--dry-run' => true]);
 
         self::assertSame(0, $result['exitCode']);
+        self::assertSame([], DiscordBotApi::requests());
         self::assertSame(
             "**Jutro** (pn 16.03)\n• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot."\n",
             $result['output'],
@@ -209,6 +212,23 @@ final class ReminderTest extends AppWebTestCase
         self::assertStringContainsString('przypomnienia wyłączone', $result['output']);
         self::assertSame('', $result['errorOutput']);
         self::assertSame([], $this->discordRequests());
+    }
+
+    public function testDisabledRemindersMessageNamesMissingSettingsOfBothRoutes(): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
+        $this->withoutDiscordWebhook();
+        $this->withDiscordBot(channelId: '');
+
+        $result = $this->sendReminders();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertSame(
+            '2026-03-15: przypomnienia wyłączone (pusty DISCORD_WEBHOOK_URL). Bot nieskonfigurowany (pusty DISCORD_CHANNEL_ID).',
+            trim($result['output']),
+        );
+        self::assertSame([], $this->discordRequests());
+        self::assertSame([], DiscordBotApi::requests());
     }
 
     public function testEmptyWebhookUrlAndNothingToRemindSaysNothingToRemind(): void
@@ -309,6 +329,84 @@ final class ReminderTest extends AppWebTestCase
         self::assertStringContainsString('2026-03-15: nie wysłano przypomnienia', $result['errorOutput']);
         self::assertStringNotContainsString('test-token', $result['errorOutput'], 'URL webhooka to sekret.');
         self::assertCount(1, $this->discordRequests(), 'Bez ponawiania.');
+    }
+
+    public function testConfiguredBotSendsReminderToItsChannelAndWebhookGetsNothing(): void
+    {
+        $merlot = $this->addBatchWithEntries('Merlot 2026', ['2026-03-16' => 'zlać znad osadu']);
+        $this->withDiscordBot();
+
+        $result = $this->sendReminders();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('2026-03-15: wysłano przypomnienie.', $result['output']);
+        $requests = DiscordBotApi::requests();
+        self::assertCount(1, $requests);
+        self::assertSame('POST', $requests[0]['method']);
+        self::assertSame('https://discord.com/api/v10/channels/200/messages', $requests[0]['url']);
+        self::assertContains('Authorization: Bot sekret-bota', $requests[0]['options']['headers'] ?? []);
+        self::assertSame(["**Jutro** (pn 16.03)\n• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot], $this->botMessages());
+        self::assertSame([], $this->discordRequests());
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
+    public static function botFailures(): iterable
+    {
+        yield '401 odrzucony token' => [new MockResponse('{"message": "401: Unauthorized", "code": 0}', ['http_code' => 401])];
+        yield '403 brak dostępu do kanału' => [new MockResponse('{"message": "Missing Access", "code": 50001}', ['http_code' => 403])];
+        yield '500 błąd Discorda' => [new MockResponse('', ['http_code' => 500])];
+        yield 'przekroczony czas' => [new MockResponse('', ['error' => 'Idle timeout reached for "https://discord.com/api/v10/channels/200/messages".'])];
+    }
+
+    #[DataProvider('botFailures')]
+    public function testAfterBotFailureSameReminderGoesThroughWebhook(MockResponse $response): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
+        $this->withDiscordBot();
+        DiscordBotApi::respondWith($response);
+
+        $result = $this->sendReminders();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertSame('', $result['errorOutput']);
+        self::assertSame("**Jutro** (pn 16.03)\n• Wino z aronii: zlać", $this->withoutLinks($this->sentMessage()));
+        self::assertSame([$this->sentMessage()], $this->botMessages(), 'Ta sama treść, bez ponawiania.');
+    }
+
+    public function testBotAndWebhookFailureGivesBothReasonsAndNonZeroExitCode(): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
+        $this->withDiscordBot();
+        DiscordBotApi::respondWith(new MockResponse('{"message": "Missing Access", "code": 50001}', ['http_code' => 403]));
+        DiscordWebhook::respondWith(new MockResponse('{"message": "Unknown Webhook", "code": 10015}', ['http_code' => 404]));
+
+        $result = $this->sendReminders();
+
+        self::assertNotSame(0, $result['exitCode']);
+        self::assertSame(
+            '2026-03-15: nie wysłano przypomnienia. Bot: Discord odpowiedział HTTP 403: {"message": "Missing Access", "code": 50001}'
+            .' Webhook: Discord odpowiedział HTTP 404: {"message": "Unknown Webhook", "code": 10015}',
+            trim($result['errorOutput']),
+        );
+    }
+
+    public function testBotFailureWithoutWebhookGivesReasonsAndNonZeroExitCode(): void
+    {
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'zlać']);
+        $this->withDiscordBot();
+        $this->withoutDiscordWebhook();
+        DiscordBotApi::respondWith(new MockResponse('', ['http_code' => 401]));
+
+        $result = $this->sendReminders();
+
+        self::assertNotSame(0, $result['exitCode']);
+        self::assertSame(
+            '2026-03-15: nie wysłano przypomnienia. Bot: Discord odpowiedział HTTP 401. Webhook: pusty DISCORD_WEBHOOK_URL.',
+            trim($result['errorOutput']),
+        );
+        self::assertSame([], $this->discordRequests());
     }
 
     /**

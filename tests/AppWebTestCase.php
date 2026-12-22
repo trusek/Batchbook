@@ -3,6 +3,7 @@
 namespace App\Tests;
 
 use App\Kernel;
+use App\Tests\Fake\DiscordBotApi;
 use App\Tests\Fake\DiscordWebhook;
 use App\Tests\Fake\GitHubApi;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -23,7 +24,8 @@ use Symfony\Component\DomCrawler\Crawler;
  *   startuje na pustej bazie.
  * - Lista nastawów jest w pasku bocznym na każdej stronie ([data-batch] w nawigacji „Nastawy”).
  * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego.
- * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook).
+ * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook), a po withDiscordBot() do udawanego
+ *   API bota (Fake\DiscordBotApi).
  * - Bez backupRan() pliku stanu kopii nie ma, jak przed pierwszą kopią.
  * - Log Monologa trafia do var/log/test.log, nie do logu dev ani prod; logEntries() czyta wpisy z bieżącego testu.
  * - Każdy test zaczyna jako zalogowany Właściciel (logIn() w setUp()); logOut() przełącza na Gościa.
@@ -36,6 +38,9 @@ abstract class AppWebTestCase extends WebTestCase
 
     /** Hasło, którego hash jest w .env.test (OWNER_PASSWORD_HASH). */
     protected const OWNER_PASSWORD = 'haslo-wlasciciela';
+
+    protected const BOT_TOKEN = 'sekret-bota';
+    protected const BOT_CHANNEL_ID = '200';
 
     protected KernelBrowser $client;
 
@@ -52,6 +57,7 @@ abstract class AppWebTestCase extends WebTestCase
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
         DiscordWebhook::reset();
+        DiscordBotApi::reset();
         $this->removeStatusFiles();
         $this->logIn();
         self::assertResponseRedirects();
@@ -101,11 +107,20 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja widzi pusty DISCORD_WEBHOOK_URL (przypomnienia wyłączone). Działa od następnego polecenia.
+     * Aplikacja widzi pusty DISCORD_WEBHOOK_URL (bez bota: przypomnienia wyłączone). Działa od następnego polecenia.
      */
     protected function withoutDiscordWebhook(): void
     {
         $this->withEnv('DISCORD_WEBHOOK_URL', '');
+    }
+
+    /**
+     * Aplikacja ma skonfigurowanego bota; pusta wartość = brak tej zmiennej. Działa od następnego polecenia.
+     */
+    protected function withDiscordBot(string $token = self::BOT_TOKEN, string $channelId = self::BOT_CHANNEL_ID): void
+    {
+        $this->withEnv('DISCORD_BOT_TOKEN', $token);
+        $this->withEnv('DISCORD_CHANNEL_ID', $channelId);
     }
 
     /**
@@ -176,6 +191,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
+     * Żądania do webhooka.
+     *
      * @return list<array{method: string, url: string, options: array<string, mixed>}>
      */
     protected function discordRequests(): array
@@ -184,14 +201,34 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Bez żądań sprawdzających webhook (inne niż POST).
+     * Wiadomości przez webhook.
      *
      * @return list<string>
      */
     protected function discordMessages(): array
     {
+        return $this->messagesIn($this->discordRequests());
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function botMessages(): array
+    {
+        return $this->messagesIn(DiscordBotApi::requests());
+    }
+
+    /**
+     * Bez żądań sprawdzających (inne niż POST).
+     *
+     * @param list<array{method: string, url: string, options: array<string, mixed>}> $requests
+     *
+     * @return list<string>
+     */
+    private function messagesIn(array $requests): array
+    {
         $messages = [];
-        foreach ($this->discordRequests() as $request) {
+        foreach ($requests as $request) {
             if ('POST' !== $request['method']) {
                 continue;
             }

@@ -2,6 +2,7 @@
 
 namespace App\Tests;
 
+use App\Tests\Fake\DiscordBotApi;
 use App\Tests\Fake\DiscordWebhook;
 use App\Tests\Fake\GitHubApi;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -186,10 +187,51 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame([], $this->discordRequests());
     }
 
+    public function testConfiguredBotSendsMessageAndWebhookGetsNone(): void
+    {
+        $this->withDiscordBot();
+
+        $result = $this->checkHealth();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringContainsString('Wysłano wiadomość.', $result['output']);
+        self::assertSame('https://discord.com/api/v10/channels/200/messages', DiscordBotApi::requests()[0]['url'] ?? null);
+        self::assertCount(1, $this->botMessages());
+        self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $this->botMessages()[0]);
+        self::assertSame([], $this->discordMessages());
+    }
+
+    public function testAfterBotFailureSameMessageGoesThroughWebhook(): void
+    {
+        $this->withDiscordBot();
+        DiscordBotApi::respondWith(new MockResponse('{"message": "Missing Access", "code": 50001}', ['http_code' => 403]));
+
+        $result = $this->checkHealth();
+
+        self::assertSame(0, $result['exitCode']);
+        self::assertStringStartsWith('**Stan usług: nie działa 1 z 4**', $this->onlyDiscordMessage());
+        self::assertSame([$this->onlyDiscordMessage()], $this->botMessages());
+    }
+
+    public function testDisabledMessageNamesMissingSettingsOfBothRoutes(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withoutDiscordWebhook();
+
+        $result = $this->checkHealth();
+
+        self::assertStringContainsString(
+            'Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL). Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID).',
+            $result['output'],
+        );
+    }
+
     public function testDryRunPrintsMessageAndSendsNothing(): void
     {
+        $this->withDiscordBot();
         $result = $this->checkHealth(['--dry-run' => true]);
 
+        self::assertSame([], $this->botMessages());
         self::assertSame(0, $result['exitCode']);
         self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $result['output']);
         self::assertSame([], $this->discordMessages());
