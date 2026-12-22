@@ -136,6 +136,15 @@ abstract class AppWebTestCase extends WebTestCase
         }
     }
 
+    /**
+     * Aplikacja działa jak z obrazu podanej Wersji. Działa od następnego żądania.
+     */
+    protected function withVersion(string $version): void
+    {
+        $this->withEmptyEnv('APP_VERSION');
+        $_ENV['APP_VERSION'] = $_SERVER['APP_VERSION'] = $version;
+    }
+
     private function withEmptyEnv(string $name): void
     {
         $this->savedEnv[$name] ??= (string) ($_ENV[$name] ?? $_SERVER[$name] ?? '');
@@ -219,7 +228,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return list<array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
+     * @return list<array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
      */
     protected function logEntries(): array
     {
@@ -236,7 +245,8 @@ abstract class AppWebTestCase extends WebTestCase
             }
             self::assertIsInt($entry['level'] ?? null);
             self::assertIsArray($entry['context'] ?? null);
-            /** @var array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string} $entry */
+            self::assertIsArray($entry['extra'] ?? null);
+            /** @var array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string} $entry */
             $entries[] = $entry;
         }
 

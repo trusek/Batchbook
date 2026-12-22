@@ -2,7 +2,7 @@
     Stan usług (GLOSSARY): ostatni zapisany wynik sprawdzenia.
     Przycisk „Sprawdź teraz” sprawdza od razu (HealthController::check), bez wiadomości na Discorda.
 
-    Parametry: summary (App\Health\HealthSummary).
+    Parametry: summary (App\Health\HealthSummary), version (Wersja z GLOSSARY albo „dev”).
 #}
 {% extends 'base.html.twig' %}
 
@@ -10,6 +10,7 @@
 
 {% block body %}
     <h1>Stan usług</h1>
+    <p data-version>Wersja: {{ version }}</p>
     {% set checked_at = summary.checkedAt %}
     {% if checked_at is null %}
         <p>Jeszcze nie sprawdzano. Sprawdzenie uruchamia codziennie cron na serwerze albo przycisk poniżej.</p>

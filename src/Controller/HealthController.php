@@ -6,6 +6,7 @@ use App\Health\ServiceHealth;
 use App\Owner\OwnerAuthenticator;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
@@ -19,10 +20,15 @@ final class HealthController extends AbstractController
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[Route('/stan-uslug', name: 'health', methods: ['GET'])]
-    public function show(ServiceHealth $health, ClockInterface $clock): Response
+    public function show(
+        ServiceHealth $health,
+        ClockInterface $clock,
+        #[Autowire(env: 'APP_VERSION')] string $version,
+    ): Response
     {
         return $this->render('health/show.html.twig', [
             'summary' => $health->summary($clock->now()),
+            'version' => $version,
         ]);
     }
 

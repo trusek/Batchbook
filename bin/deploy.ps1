@@ -1,5 +1,7 @@
-# Wdrożenie na serwer domowy (#29): buduje obraz prod z bieżącego katalogu
-# roboczego (także niezacommitowanych zmian), przesyła go przez SSH i uruchamia.
+# Wdrożenie na serwer domowy (#29): buduje obraz prod z Wersji, na której tagu
+# (vX.Y) stoi HEAD, przesyła go przez SSH i uruchamia. Odmawia, gdy w drzewie są
+# niezacommitowane lub nieśledzone zmiany albo HEAD nie ma tagu wersji (#104),
+# żeby każdą Wersję z serwera dało się odtworzyć z gita. Obejścia nie ma.
 #
 # Użycie (PowerShell albo cmd, z katalogu projektu lub dowolnego):
 #   powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
@@ -24,12 +26,15 @@ $ErrorActionPreference = 'Stop'
 
 $Server = 'serwer'
 $RemoteDir = 'batchbook'
-$Image = 'dziennik-nastawow:prod'
+$CurrentImage = 'batchbook:prod'
 
 $Root = Split-Path $PSScriptRoot -Parent
-$Compose = Join-Path $Root 'compose.yaml'
-$Tar = Join-Path $env:TEMP 'dziennik-nastawow.tar'
-$BackupScript = Join-Path $PSScriptRoot 'backup-db.sh'
+$Tar = Join-Path $env:TEMP 'batchbook.tar'
+# Pliki commita, z ktorych powstaje obraz.
+$Source = Join-Path $env:TEMP 'batchbook-source'
+$SourceZip = "$Source.zip"
+$Compose = Join-Path $Source 'compose.yaml'
+$BackupScript = Join-Path $Source 'bin\backup-db.sh'
 
 # Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
 # Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
@@ -58,6 +63,33 @@ function Invoke-Native {
     }
 }
 
+function Stop-Deploy {
+    param([string[]]$Message)
+    Write-Host 'ERROR: deployment refused, nothing was built or uploaded.'
+    $Message | ForEach-Object { Write-Host $_ }
+    exit 1
+}
+
+function Get-ReleaseVersion {
+    # --untracked-files jawnie, bo status.showUntrackedFiles=no ukryloby nowe pliki.
+    $changes = @(Invoke-Native git @('-C', $Root, 'status', '--porcelain', '--untracked-files=all'))
+    if ($changes.Count -gt 0) {
+        Stop-Deploy (@('The working tree has uncommitted or untracked files:') + $changes + 'Commit them (or remove them), tag the commit with a version and deploy again.')
+    }
+
+    # Najwyzszy numer jest pierwszy, gdy commit ma kilka tagow.
+    $tags = @(Invoke-Native git @('-C', $Root, 'tag', '--points-at', 'HEAD', '--sort=-version:refname')) -cmatch '^v[0-9]+\.[0-9]+$'
+    if ($tags.Count -eq 0) {
+        Stop-Deploy @(
+            'The current commit has no version tag vX.Y.'
+            'New version: git tag -a vX.Y -m vX.Y, then deploy again.'
+            'Existing version: git checkout vX.Y, then deploy again.'
+        )
+    }
+
+    return $tags[0].Substring(1)
+}
+
 # Polecenia po stronie serwera; bez cudzysłowów, bo PowerShell 5.1 gubi je
 # w argumentach programów zewnętrznych.
 $RemoteScript = @(
@@ -71,8 +103,8 @@ $RemoteScript = @(
     # sie zrobic. Przerywamy przed docker load, zeby tag wskazywal stary obraz
     # i docker compose up -d uruchomil stara wersje.
     "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old version on the server: cd ~/$RemoteDir, docker compose up -d. Then deploy again.; exit 1; fi"
-    'docker load -i dziennik-nastawow.tar'
-    'rm dziennik-nastawow.tar'
+    'docker load -i batchbook.tar'
+    'rm batchbook.tar'
     # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
     # Bez dzialajacego kontenera jest tu tylko pierwsze wdrozenie (brak wolumenu,
     # sprawdzone wyzej), wiec nie ma czego kopiowac.
@@ -80,6 +112,7 @@ $RemoteScript = @(
     'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo First deploy, no backup; fi'
     # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
     'docker compose up -d --no-build --force-recreate'
+    # Tylko obrazy bez tagu: poprzednia Wersja ma swoj tag batchbook:X.Y, wiec zostaje.
     'docker image prune -f > /dev/null'
     # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
     "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
@@ -89,12 +122,32 @@ $RemoteScript = @(
     'docker compose exec -T tailscale tailscale funnel status || echo WARNING: Tailscale Funnel not running, see README: Dostep z internetu'
 ) -join '; '
 
+$Version = Get-ReleaseVersion
+$VersionImage = "batchbook:$Version"
+$Revision = Invoke-Native git @('-C', $Root, 'rev-parse', 'HEAD')
+$Created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+
 try {
-    Write-Host '==> Build image' $Image
-    Invoke-Native docker @('compose', '-f', $Compose, 'build')
+    # Obraz powstaje z plikow commita, nie z katalogu roboczego: pliki ignorowane przez gita
+    # (np. .env.local.php) nie sa bledem blokady, ale zmienilyby obraz.
+    if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
+    Invoke-Native git @('-C', $Root, 'archive', '--format=zip', '-o', $SourceZip, $Revision)
+    $ProgressPreference = 'SilentlyContinue'
+    Expand-Archive -Path $SourceZip -DestinationPath $Source
+
+    Write-Host '==> Build image' $VersionImage
+    Invoke-Native docker @(
+        'build', '--target', 'prod'
+        '--build-arg', "APP_VERSION=$Version"
+        '--label', "org.opencontainers.image.version=$Version"
+        '--label', "org.opencontainers.image.revision=$Revision"
+        '--label', "org.opencontainers.image.created=$Created"
+        '-t', $VersionImage, '-t', $CurrentImage
+        $Source
+    )
 
     Write-Host '==> Save image to' $Tar
-    Invoke-Native docker @('save', '-o', $Tar, $Image)
+    Invoke-Native docker @('save', '-o', $Tar, $VersionImage, $CurrentImage)
 
     # Koniec linii LF i bez BOM, bo plik czyta crontab na Linuksie.
     [System.IO.File]::WriteAllText($CronFile, (($CronLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
@@ -109,6 +162,8 @@ try {
 finally {
     if (Test-Path $Tar) { Remove-Item $Tar }
     if (Test-Path $CronFile) { Remove-Item $CronFile }
+    if (Test-Path $SourceZip) { Remove-Item $SourceZip }
+    if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
 }
 
-Write-Host '==> Deployed, address: see Funnel status above'
+Write-Host "==> Deployed version $Version, address: see Funnel status above"

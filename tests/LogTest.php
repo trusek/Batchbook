@@ -61,6 +61,20 @@ final class LogTest extends AppWebTestCase
         self::assertNotEmpty($errors, 'Niezłapany wyjątek zostawia wpis na poziomie error albo wyższym.');
     }
 
+    public function testEveryLogEntryHasVersion(): void
+    {
+        $this->withVersion('1.4');
+
+        $this->console(['command' => 'app:health:check', '--dry-run' => true]);
+        $this->client->request('GET', FailingController::PATH);
+
+        self::assertNotEmpty($this->entriesOf('health'));
+        self::assertNotEmpty($this->entriesOf('request'), 'Niezłapany wyjątek.');
+        foreach ($this->logEntries() as $entry) {
+            self::assertSame('1.4', $entry['extra']['version'] ?? null, $entry['message']);
+        }
+    }
+
     public function testMissingPageIsNotLoggedAsError(): void
     {
         $this->client->request('GET', '/nie-ma-takiej-strony');
@@ -96,7 +110,7 @@ final class LogTest extends AppWebTestCase
     }
 
     /**
-     * @return array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}
+     * @return array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}
      */
     private function onlyEntryOf(string $channel): array
     {
@@ -107,7 +121,7 @@ final class LogTest extends AppWebTestCase
     }
 
     /**
-     * @return list<array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
+     * @return list<array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
      */
     private function entriesOf(string $channel): array
     {
