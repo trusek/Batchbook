@@ -27,6 +27,14 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Powód jak w BatchRepository::discardChanges().
+     */
+    public function discardChanges(Entry $entry): void
+    {
+        $this->getEntityManager()->refresh($entry);
+    }
+
+    /**
      * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu (warunek dodaje SoftDeleteFilter).
      * Nie find(): ten zwraca wpis z mapy tożsamości z pominięciem filtra.
      */

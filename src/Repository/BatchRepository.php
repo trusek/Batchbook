@@ -24,6 +24,14 @@ class BatchRepository extends ServiceEntityRepository
     }
 
     /**
+     * Formularz wpisuje dane do encji przed walidacją, więc po odrzuceniu strona pokazałaby je jako zapisane.
+     */
+    public function discardChanges(Batch $batch): void
+    {
+        $this->getEntityManager()->refresh($batch);
+    }
+
+    /**
      * Nieusunięty nastaw (warunek dodaje SoftDeleteFilter). Nie find(): ten zwraca nastaw z mapy tożsamości z pominięciem filtra.
      */
     public function findVisible(int $id): ?Batch

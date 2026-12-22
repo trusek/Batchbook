@@ -57,6 +57,30 @@ final class EditBatchTest extends AppWebTestCase
         self::assertSame('Miód z lipy', $this->batchRows($list)[0][0]);
     }
 
+    public function testRejectedEditShowsTypedValuesOnlyInFormFields(): void
+    {
+        $this->addBatch('Miód z lipy', 'wine', '2026-03-10', 'Stary opis');
+        $this->openBatchEdit('Miód z lipy');
+
+        $page = $this->client->submitForm('Zapisz', [
+            'batch[name]' => '',
+            'batch[type]' => 'beer',
+            'batch[startDate]' => '2026-03-12',
+            'batch[description]' => 'Nowy opis',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('Edycja: Miód z lipy', $page->filter('title')->text());
+        self::assertSame([['Miód z lipy', 'Wino', '10.03.2026']], $this->batchRows($page));
+        self::assertCount(1, $page->filter('[data-confirm-message-value="Usunąć nastaw „Miód z lipy” razem z wpisami?"]'));
+
+        $values = $page->selectButton('Zapisz')->form()->getValues();
+        self::assertSame('', $values['batch[name]']);
+        self::assertSame('beer', $values['batch[type]']);
+        self::assertSame('2026-03-12', $values['batch[startDate]']);
+        self::assertSame('Nowy opis', $values['batch[description]']);
+    }
+
     public function testEditingDeletedBatchShowsBatchNotFoundPage(): void
     {
         $this->addBatch('Pomyłka');

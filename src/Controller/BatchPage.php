@@ -89,10 +89,13 @@ final class BatchPage
         ]);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
-            $this->entries->save($entry);
+        if ($form->isSubmitted()) {
+            if ($form->isValid()) {
+                $this->entries->save($entry);
 
-            return $this->redirectTo($batch);
+                return $this->redirectTo($batch);
+            }
+            $this->entries->discardChanges($entry);
         }
 
         return $this->respond($batch, $this->newEntryForm($batch, focusNote: false), $form);

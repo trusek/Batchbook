@@ -125,6 +125,26 @@ final class EditEntryTest extends AppWebTestCase
         self::assertSame([['10.03.2026', 'dodano pożywkę']], $this->journal($this->openBatch('Wino z aronii')));
     }
 
+    public function testRejectedEditShowsTypedValuesOnlyInFormFields(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('dodano pożywkę', '2026-03-10');
+
+        $page = $this->editEntryExpectingRejection('dodano pożywkę', [
+            'entry_edit[occurredAt]' => '',
+            'entry_edit[status]' => 'cancelled',
+            'entry_edit[note]' => 'dodano cukier',
+        ]);
+
+        self::assertSame('Edycja wpisu z 10.03.2026', $page->filter('[data-entry-edit]')->attr('aria-label'));
+
+        $values = $page->selectButton('Zapisz')->form()->getValues();
+        self::assertSame('', $values['entry_edit[occurredAt]']);
+        self::assertSame('cancelled', $values['entry_edit[status]']);
+        self::assertSame('dodano cukier', $values['entry_edit[note]']);
+    }
+
     public function testEditingEntryOfDeletedBatchShowsBatchNotFoundPage(): void
     {
         $this->addBatch('Pomyłka');

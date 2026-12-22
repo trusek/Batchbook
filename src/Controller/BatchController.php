@@ -61,10 +61,13 @@ final class BatchController extends AbstractController
         $form = $this->createForm(BatchFormType::class, $batch);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
-            $this->batches->save($batch);
+        if ($form->isSubmitted()) {
+            if ($form->isValid()) {
+                $this->batches->save($batch);
 
-            return $this->redirectToRoute('batch_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('batch_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+            }
+            $this->batches->discardChanges($batch);
         }
 
         return $this->render('batch/edit.html.twig', [
