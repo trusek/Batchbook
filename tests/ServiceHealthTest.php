@@ -327,6 +327,25 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertCount(0, $page->filter('[data-health-notice]'));
     }
 
+    public function testOwnerSeesDeployedVersionOnHealthPage(): void
+    {
+        $this->withVersion('1.4');
+
+        $page = $this->client->request('GET', '/stan-uslug');
+
+        self::assertSame('Wersja: 1.4', $page->filter('main [data-version]')->text());
+        $this->logOut();
+        $this->client->request('GET', '/stan-uslug');
+        self::assertResponseRedirects('/logowanie?powrot=/stan-uslug', 303);
+    }
+
+    public function testHealthPageShowsDevOutsideDeployment(): void
+    {
+        $page = $this->client->request('GET', '/stan-uslug');
+
+        self::assertSame('Wersja: dev', $page->filter('main [data-version]')->text());
+    }
+
     /**
      * Komunikat o stanie usług na pulpicie, bez linku do szczegółów.
      */

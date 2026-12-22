@@ -6,7 +6,8 @@
 # .env czyta tylko sam Compose (np. HTTP_PORT), do kontenerów nie trafia.
 services:
   app:
-    image: dziennik-nastawow:prod
+    # Ruchomy wskaźnik bieżącej Wersji (batchbook:X.Y), przestawia go bin/deploy.ps1.
+    image: batchbook:prod
     build:
       context: .
       target: prod

@@ -1,0 +1,16 @@
+# Changelog
+
+Wszystkie istotne zmiany w aplikacji są opisane w tym pliku.
+
+Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/). **Wersja** ([`GLOSSARY.md`](GLOSSARY.md)) ma numer MAJOR.MINOR; projekt nie stosuje wersjonowania semantycznego, wagę zmian ocenia Właściciel.
+
+- Sekcje, w tej kolejności, puste pomijamy: Dodane, Zmienione, Zdezaprobowane, Usunięte, Naprawione, Bezpieczeństwo.
+- Zmiana trafia do „Niewydane” razem z kodem, w tym samym PR-ze. Przy wydaniu „Niewydane” staje się wpisem Wersji ([workflow](docs/wydania.md#wydanie-nowej-wersji)).
+- Piszemy dla ludzi: po polsku, słowami ze słownika, z linkiem do issue albo PR-a. Zmiany bez znaczenia dla używania i wdrażania aplikacji (testy, refaktoryzacja) pomijamy.
+- Pozycja, która zmienia bazę, podaje nazwę migracji (`VersionRRRRMMDDGGMMSS`): przy powrocie do poprzedniej Wersji od niej zależy decyzja o bazie.
+
+## [Niewydane]
+
+Initial release
+
+[Niewydane]: https://github.com/trusek/Batchbook/commits/main

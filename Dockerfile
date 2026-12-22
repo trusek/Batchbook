@@ -30,3 +30,6 @@ COPY . .
 RUN composer dump-autoload --classmap-authoritative --no-dev \
     && composer run-script --no-dev post-install-cmd \
     && php bin/console asset-map:compile
+# Na końcu, żeby nowa Wersja nie unieważniała cache warstw z zależnościami. Podaje ją bin/deploy.ps1.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION

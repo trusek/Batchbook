@@ -1,5 +1,7 @@
-# Wdrożenie na serwer domowy (#29): buduje obraz prod z bieżącego katalogu
-# roboczego (także niezacommitowanych zmian), przesyła go przez SSH i uruchamia.
+# Wdrożenie na serwer domowy (#29): buduje obraz prod z Wersji, na której tagu
+# (vX.Y) stoi HEAD, przesyła go przez SSH i uruchamia. Odmawia, gdy w drzewie są
+# niezacommitowane lub nieśledzone zmiany albo HEAD nie ma tagu Wersji z adnotacją
+# (#104), żeby każdą Wersję z serwera dało się odtworzyć z gita. Obejścia nie ma.
 #
 # Użycie (PowerShell albo cmd, z katalogu projektu lub dowolnego):
 #   powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
@@ -13,9 +15,9 @@
 # (README: "Przypomnienia"), kopią bazy (README: "Kopie zapasowe bazy") i stanem
 # usług (README: "Stan usług"): usuwa
 # poprzednie z tymi samymi znacznikami i dopisuje aktualne, więc kolejne
-# wdrożenia ich nie dublują. Gdy nowy obraz ma migracje do wykonania, przed
-# podmianą kontenera robi kopię bazy (bin/backup-db.sh); nieudana kopia
-# przerywa wdrożenie, a stary kontener działa dalej.
+# wdrożenia ich nie dublują. Sprawdzenie działającej Wersji, kopia bazy przed
+# migracjami, dziennik wdrożeń, usuwanie starych obrazów i kroki powrotu są
+# w bin/deployments.sh (#105).
 #
 # Uwaga: komunikaty są bez polskich znaków, bo PowerShell 5.1 czyta plik
 # bez BOM jako ANSI.
@@ -24,12 +26,15 @@ $ErrorActionPreference = 'Stop'
 
 $Server = 'serwer'
 $RemoteDir = 'batchbook'
-$Image = 'dziennik-nastawow:prod'
+$CurrentImage = 'batchbook:prod'
 
 $Root = Split-Path $PSScriptRoot -Parent
-$Compose = Join-Path $Root 'compose.yaml'
-$Tar = Join-Path $env:TEMP 'dziennik-nastawow.tar'
-$BackupScript = Join-Path $PSScriptRoot 'backup-db.sh'
+$Tar = Join-Path $env:TEMP 'batchbook.tar'
+$Source = Join-Path $env:TEMP 'batchbook-source'
+$SourceZip = "$Source.zip"
+$Compose = Join-Path $Source 'compose.yaml'
+$BackupScript = Join-Path $Source 'bin\backup-db.sh'
+$DeploymentsScript = Join-Path $Source 'bin\deployments.sh'
 
 # Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
 # Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
@@ -46,7 +51,6 @@ $CronLines = @(
     "5 7 * * * cd ~/$RemoteDir && docker compose exec -T app php bin/console app:health:check >> ~/$RemoteDir/health.log 2>&1 # $HealthCronMarker"
 )
 $CronFileName = 'batchbook.cron'
-$DataVolume = "${RemoteDir}_db_data"
 $CronFile = Join-Path $env:TEMP $CronFileName
 
 # PowerShell 5.1 nie przerywa skryptu, gdy program zewnętrzny zwróci błąd.
@@ -58,6 +62,46 @@ function Invoke-Native {
     }
 }
 
+function Stop-Deploy {
+    param([string[]]$Message)
+    Write-Host 'ERROR: deployment refused, nothing was built or uploaded.'
+    $Message | ForEach-Object { Write-Host $_ }
+    exit 1
+}
+
+function Get-TaggedVersion {
+    # --untracked-files jawnie, bo status.showUntrackedFiles=no ukryloby nowe pliki.
+    $changes = @(Invoke-Native git @('-C', $Root, 'status', '--porcelain', '--untracked-files=all'))
+    if ($changes.Count -gt 0) {
+        Stop-Deploy (@('The working tree has uncommitted or untracked files:') + $changes + 'Commit them (or remove them), tag the commit with a version and deploy again.')
+    }
+
+    # Najwyzszy numer jest pierwszy, gdy commit ma kilka tagow. Typ "tag" to tag z adnotacja, lekki ma typ "commit".
+    $tags = @(Invoke-Native git @('-C', $Root, 'for-each-ref', '--points-at', 'HEAD', '--sort=-version:refname', '--format=%(objecttype)/%(refname:strip=2)', 'refs/tags'))
+    $annotated = @($tags -cmatch '^tag/v[0-9]+\.[0-9]+$')
+    if ($annotated.Count -gt 0) { return $annotated[0].Substring('tag/v'.Length) }
+
+    $lightweight = @($tags -cmatch '^commit/v[0-9]+\.[0-9]+$')
+    if ($lightweight.Count -gt 0) {
+        $tag = $lightweight[0].Substring('commit/'.Length)
+        Stop-Deploy @(
+            "The version tag $tag has no annotation."
+            "Replace it with an annotated one: git tag -a -f $tag -m $tag, then deploy again."
+        )
+    }
+
+    Stop-Deploy @(
+        'The current commit has no version tag vX.Y.'
+        'New version: git tag -a vX.Y -m vX.Y, then deploy again.'
+        'Existing version: git checkout vX.Y, then deploy again.'
+    )
+}
+
+$Version = Get-TaggedVersion
+$VersionImage = "batchbook:$Version"
+$Revision = Invoke-Native git @('-C', $Root, 'rev-parse', 'HEAD')
+$Created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+
 # Polecenia po stronie serwera; bez cudzysłowów, bo PowerShell 5.1 gubi je
 # w argumentach programów zewnętrznych.
 $RemoteScript = @(
@@ -67,19 +111,19 @@ $RemoteScript = @(
     'test -f app.env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > app.env)'
     # Bez klucza kontener Tailscale czeka na logowanie, a aplikacja dziala; klucz wpisuje wlasciciel (README: "Dostep z internetu").
     'test -f tailscale.env || (umask 077 && echo TS_AUTHKEY= > tailscale.env)'
-    # Wolumen z danymi bez dzialajacego kontenera: kopii przed migracjami nie da
-    # sie zrobic. Przerywamy przed docker load, zeby tag wskazywal stary obraz
-    # i docker compose up -d uruchomil stara wersje.
-    "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old version on the server: cd ~/$RemoteDir, docker compose up -d. Then deploy again.; exit 1; fi"
-    'docker load -i dziennik-nastawow.tar'
-    'rm dziennik-nastawow.tar'
-    # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
-    # Bez dzialajacego kontenera jest tu tylko pierwsze wdrozenie (brak wolumenu,
-    # sprawdzone wyzej), wiec nie ma czego kopiowac.
-    # Nieudana kopia konczy skrypt (set -e) przed podmiana kontenera.
-    'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo First deploy, no backup; fi'
+    # Przed docker load i podmiana, bo potem nie wiadomo, co dzialalo. Odmowa konczy skrypt (set -e).
+    "PREVIOUS=`$(sh deployments.sh check-running $Version)"
+    # Od docker load :prod wskazuje nowa Wersje, wiec kroki powrotu sa potrzebne takze po bledzie.
+    "trap 'sh deployments.sh return-steps `$PREVIOUS' EXIT"
+    'docker load -i batchbook.tar'
+    'rm batchbook.tar'
+    # Nieudana kopia bazy konczy skrypt przed podmiana kontenera.
+    "sh deployments.sh prepare $Version `$PREVIOUS"
     # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
     'docker compose up -d --no-build --force-recreate'
+    # Czeka na odpowiedz aplikacji: nieudany start konczy skrypt bez linii w dzienniku wdrozen.
+    'sh deployments.sh record'
+    # Tylko obrazy bez tagu: wczesniejsze Wersje maja tagi batchbook:X.Y, usuwa je deployments.sh.
     'docker image prune -f > /dev/null'
     # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
     "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
@@ -90,25 +134,44 @@ $RemoteScript = @(
 ) -join '; '
 
 try {
-    Write-Host '==> Build image' $Image
-    Invoke-Native docker @('compose', '-f', $Compose, 'build')
+    # Obraz powstaje z plikow commita, nie z katalogu roboczego: pliki ignorowane przez gita
+    # (np. .env.local.php) nie sa bledem blokady, ale zmienilyby obraz.
+    if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
+    Invoke-Native git @('-C', $Root, 'archive', '--format=zip', '-o', $SourceZip, $Revision)
+    $ProgressPreference = 'SilentlyContinue'
+    Expand-Archive -Path $SourceZip -DestinationPath $Source
+
+    Write-Host '==> Build image' $VersionImage
+    Invoke-Native docker @(
+        'build', '--target', 'prod'
+        '--build-arg', "APP_VERSION=$Version"
+        '--label', "org.opencontainers.image.version=$Version"
+        '--label', "org.opencontainers.image.revision=$Revision"
+        '--label', "org.opencontainers.image.created=$Created"
+        '-t', $VersionImage, '-t', $CurrentImage
+        $Source
+    )
 
     Write-Host '==> Save image to' $Tar
-    Invoke-Native docker @('save', '-o', $Tar, $Image)
+    Invoke-Native docker @('save', '-o', $Tar, $VersionImage, $CurrentImage)
 
     # Koniec linii LF i bez BOM, bo plik czyta crontab na Linuksie.
     [System.IO.File]::WriteAllText($CronFile, (($CronLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
     Write-Host '==> Upload to' "${Server}:~/$RemoteDir"
     Invoke-Native ssh @($Server, "mkdir -p $RemoteDir")
-    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, "${Server}:$RemoteDir/")
+    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, $DeploymentsScript, "${Server}:$RemoteDir/")
 
     Write-Host '==> Load and start on server'
-    Invoke-Native ssh @($Server, $RemoteScript)
+    # Bez Invoke-Native: jego blad cytuje cale polecenie i zaslonilby kroki powrotu.
+    & ssh $Server $RemoteScript
+    if ($LASTEXITCODE -ne 0) { throw "Deployment of $Version failed on the server ($LASTEXITCODE), see the messages above." }
 }
 finally {
     if (Test-Path $Tar) { Remove-Item $Tar }
     if (Test-Path $CronFile) { Remove-Item $CronFile }
+    if (Test-Path $SourceZip) { Remove-Item $SourceZip }
+    if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
 }
 
-Write-Host '==> Deployed, address: see Funnel status above'
+Write-Host "==> Deployed version $Version, address: see Funnel status above, return steps: just above"

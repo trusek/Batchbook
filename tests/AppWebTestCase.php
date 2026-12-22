@@ -97,7 +97,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutGitHubToken(): void
     {
-        $this->withEmptyEnv('GITHUB_TOKEN');
+        $this->withEnv('GITHUB_TOKEN', '');
     }
 
     /**
@@ -105,7 +105,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutDiscordWebhook(): void
     {
-        $this->withEmptyEnv('DISCORD_WEBHOOK_URL');
+        $this->withEnv('DISCORD_WEBHOOK_URL', '');
     }
 
     /**
@@ -113,7 +113,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutAppUrl(): void
     {
-        $this->withEmptyEnv('APP_URL');
+        $this->withEnv('APP_URL', '');
     }
 
     /**
@@ -121,8 +121,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withOwnerPasswordHash(string $hash): void
     {
-        $this->withEmptyEnv('OWNER_PASSWORD_HASH');
-        $_ENV['OWNER_PASSWORD_HASH'] = $_SERVER['OWNER_PASSWORD_HASH'] = $hash;
+        $this->withEnv('OWNER_PASSWORD_HASH', $hash);
     }
 
     /**
@@ -136,10 +135,18 @@ abstract class AppWebTestCase extends WebTestCase
         }
     }
 
-    private function withEmptyEnv(string $name): void
+    /**
+     * Aplikacja działa jak z obrazu podanej Wersji. Działa od następnego żądania.
+     */
+    protected function withVersion(string $version): void
+    {
+        $this->withEnv('APP_VERSION', $version);
+    }
+
+    private function withEnv(string $name, string $value): void
     {
         $this->savedEnv[$name] ??= (string) ($_ENV[$name] ?? $_SERVER[$name] ?? '');
-        $_ENV[$name] = $_SERVER[$name] = '';
+        $_ENV[$name] = $_SERVER[$name] = $value;
     }
 
     /**
@@ -219,7 +226,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return list<array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
+     * @return list<array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
      */
     protected function logEntries(): array
     {
@@ -236,7 +243,8 @@ abstract class AppWebTestCase extends WebTestCase
             }
             self::assertIsInt($entry['level'] ?? null);
             self::assertIsArray($entry['context'] ?? null);
-            /** @var array{message: string, context: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string} $entry */
+            self::assertIsArray($entry['extra'] ?? null);
+            /** @var array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string} $entry */
             $entries[] = $entry;
         }
 
