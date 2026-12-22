@@ -19,12 +19,16 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log;
 
 ## Podgląd instancji
 
-Obrazy to `batchbook:X.Y` (po jednym na Wersję) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co działa i z którego commita:
+Obrazy to `batchbook:X.Y` (5 najpóźniej wgranych) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([README](../../README.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: z dziennika wynika kolejność usuwania obrazów. Co działa i z którego commita:
 
 ```sh
+ssh serwer "tail -n 10 batchbook/deployments.log"
+ssh serwer "grep 'Wersja 1.2 ' batchbook/deployments.log"
 ssh serwer "docker image ls batchbook"
 ssh serwer "docker inspect --format '{{json .Config.Labels}}' batchbook-app-1"
 ```
+
+Może tam jeszcze być `dziennik-nastawow:prod`, obraz sprzed Wersji: usuwa go właściciel ([README](../../README.md#dziennik-wdrożeń)).
 
 Projekt Compose to `batchbook` w `~/batchbook`, kontenery `batchbook-app-1` i `batchbook-tailscale-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`. Zmienne aplikacji są w `~/batchbook/app.env`, Tailscale w `~/batchbook/tailscale.env` (oba 600); `~/batchbook/.env` czyta tylko Compose.
 
@@ -59,7 +63,7 @@ Jak działają, odtwarzanie i polecenia podglądu: [README: Kopie zapasowe bazy]
   docker exec batchbook-app-1 php -r 'echo (new PDO("sqlite:/tmp/check.db"))->query("PRAGMA integrity_check")->fetchColumn(), "\n";'
   ```
 
-- Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `batchbook:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii.
+- Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `batchbook:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii. Gdy wdrożenia nie da się szybko powtórzyć, przestaw `:prod` z powrotem poleceniem `docker tag`, które skrypt wypisał na końcu.
 
 ## Logi
 

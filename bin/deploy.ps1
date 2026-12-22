@@ -17,7 +17,8 @@
 # poprzednie z tymi samymi znacznikami i dopisuje aktualne, więc kolejne
 # wdrożenia ich nie dublują. Gdy nowy obraz ma migracje do wykonania, przed
 # podmianą kontenera robi kopię bazy (bin/backup-db.sh); nieudana kopia
-# przerywa wdrożenie, a stary kontener działa dalej.
+# przerywa wdrożenie, a stary kontener działa dalej. Dziennik wdrożeń, usuwanie
+# starych obrazów i kroki powrotu są w bin/deployments.sh (#105).
 #
 # Uwaga: komunikaty są bez polskich znaków, bo PowerShell 5.1 czyta plik
 # bez BOM jako ANSI.
@@ -35,6 +36,7 @@ $Source = Join-Path $env:TEMP 'batchbook-source'
 $SourceZip = "$Source.zip"
 $Compose = Join-Path $Source 'compose.yaml'
 $BackupScript = Join-Path $Source 'bin\backup-db.sh'
+$DeploymentsScript = Join-Path $Source 'bin\deployments.sh'
 
 # Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
 # Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
@@ -90,6 +92,19 @@ function Get-ReleaseVersion {
     return $tags[0].Substring(1)
 }
 
+$Version = Get-ReleaseVersion
+$VersionImage = "batchbook:$Version"
+$Revision = Invoke-Native git @('-C', $Root, 'rev-parse', 'HEAD')
+$Created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+
+# Listy migracji trzeba spytac przed startem: potem nie wiadomo, ktore wykonalo to wdrozenie.
+# Przy pierwszym wdrozeniu wykonaja sie wszystkie; ls zamiast konsoli, zeby nie zalozyc wolumenu przed startem.
+$ListNewMigrations = "docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:list | grep 'not migrated'"
+$ListAllMigrations = "docker run --rm $CurrentImage ls migrations"
+$JoinNames = "grep -o 'Version[0-9]*' | paste -s -d , -"
+# Komunikat kopii ma nazwe pliku takze wtedy, gdy baza sie nie zmienila od najnowszej kopii.
+$Backup = "MESSAGE=`$(sh backup-db.sh) || { echo ERROR: backup failed, the old container still runs, deployment of $Version not recorded.; exit 1; }; echo `$MESSAGE; BACKUP=`$(echo `$MESSAGE | grep -o 'app-[0-9-]*[.]db')"
+
 # Polecenia po stronie serwera; bez cudzysłowów, bo PowerShell 5.1 gubi je
 # w argumentach programów zewnętrznych.
 $RemoteScript = @(
@@ -100,19 +115,30 @@ $RemoteScript = @(
     # Bez klucza kontener Tailscale czeka na logowanie, a aplikacja dziala; klucz wpisuje wlasciciel (README: "Dostep z internetu").
     'test -f tailscale.env || (umask 077 && echo TS_AUTHKEY= > tailscale.env)'
     # Wolumen z danymi bez dzialajacego kontenera: kopii przed migracjami nie da
-    # sie zrobic. Przerywamy przed docker load, zeby tag wskazywal stary obraz
-    # i docker compose up -d uruchomil stara wersje.
-    "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old version on the server: cd ~/$RemoteDir, docker compose up -d. Then deploy again.; exit 1; fi"
+    # sie zrobic. Przerywamy przed docker load, zeby :prod wskazywal stary obraz.
+    # start, nie up: po nieudanej kopii :prod wskazuje juz nowy obraz, a przed
+    # pierwszym wdrozeniem Wersji nie ma go wcale.
+    "if ! docker compose ps -q app | grep -q . && docker volume inspect $DataVolume > /dev/null 2>&1; then echo ERROR: volume $DataVolume exists but the app container is not running, so the database cannot be backed up before migrations. Start the old container on the server: cd ~/$RemoteDir, docker compose start app. Then deploy again. If there is no container to start, see README: Dziennik wdrozen.; exit 1; fi"
+    # Przed podmiana, bo potem nie wiadomo, co dzialalo. Obraz sprzed Wersji nie ma
+    # tej zmiennej, a kontener, ktory nie wstal, nie odpowie: wtedy brak.
+    'RUNNING=$(docker compose exec -T app printenv APP_VERSION 2> /dev/null || echo brak)'
+    # Od docker load :prod wskazuje nowa Wersje, wiec kroki powrotu sa potrzebne takze po bledzie.
+    "trap 'sh deployments.sh return-steps $Version `$RUNNING' EXIT"
     'docker load -i batchbook.tar'
     'rm batchbook.tar'
     # Kopia przed migracjami: nowy obraz sprawdza baze na wolumenie produkcyjnym.
     # Bez dzialajacego kontenera jest tu tylko pierwsze wdrozenie (brak wolumenu,
     # sprawdzone wyzej), wiec nie ma czego kopiowac.
     # Nieudana kopia konczy skrypt (set -e) przed podmiana kontenera.
-    'if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; sh backup-db.sh; fi; else echo First deploy, no backup; fi'
+    'MIGRATIONS=brak'
+    'BACKUP=brak'
+    "if docker compose ps -q app | grep -q .; then if docker compose run --rm --no-deps -T app php bin/console doctrine:migrations:up-to-date; then echo No new migrations, no backup; else echo New migrations, backup first; MIGRATIONS=`$($ListNewMigrations | $JoinNames); $Backup; fi; else echo First deploy, no backup; MIGRATIONS=`$($ListAllMigrations | $JoinNames); fi"
+    'sh deployments.sh prepare ${MIGRATIONS:-nieznane} $BACKUP'
     # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
     'docker compose up -d --no-build --force-recreate'
-    # Tylko obrazy bez tagu: poprzednia Wersja ma swoj tag batchbook:X.Y, wiec zostaje.
+    # Czeka na odpowiedz aplikacji: nieudany start konczy skrypt bez linii w dzienniku.
+    "sh deployments.sh record $Version"
+    # Tylko obrazy bez tagu: wczesniejsze Wersje maja tagi batchbook:X.Y, usuwa je deployments.sh.
     'docker image prune -f > /dev/null'
     # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
     "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
@@ -121,11 +147,6 @@ $RemoteScript = @(
     # Adres z Funnela, nie ze skryptu: nazwa tailnetu nie trafia do repozytorium. Bez zalogowanego Tailscale tylko ostrzezenie.
     'docker compose exec -T tailscale tailscale funnel status || echo WARNING: Tailscale Funnel not running, see README: Dostep z internetu'
 ) -join '; '
-
-$Version = Get-ReleaseVersion
-$VersionImage = "batchbook:$Version"
-$Revision = Invoke-Native git @('-C', $Root, 'rev-parse', 'HEAD')
-$Created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
 
 try {
     # Obraz powstaje z plikow commita, nie z katalogu roboczego: pliki ignorowane przez gita
@@ -154,10 +175,12 @@ try {
 
     Write-Host '==> Upload to' "${Server}:~/$RemoteDir"
     Invoke-Native ssh @($Server, "mkdir -p $RemoteDir")
-    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, "${Server}:$RemoteDir/")
+    Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, $DeploymentsScript, "${Server}:$RemoteDir/")
 
     Write-Host '==> Load and start on server'
-    Invoke-Native ssh @($Server, $RemoteScript)
+    # Bez Invoke-Native: jego blad cytuje cale polecenie i zaslonilby kroki powrotu.
+    & ssh $Server $RemoteScript
+    if ($LASTEXITCODE -ne 0) { throw "Deployment of $Version failed on the server ($LASTEXITCODE), see the messages above." }
 }
 finally {
     if (Test-Path $Tar) { Remove-Item $Tar }
@@ -166,4 +189,4 @@ finally {
     if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
 }
 
-Write-Host "==> Deployed version $Version, address: see Funnel status above"
+Write-Host "==> Deployed version $Version, address: see Funnel status above, return steps: just above"
