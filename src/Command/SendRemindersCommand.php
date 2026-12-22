@@ -57,7 +57,7 @@ final class SendRemindersCommand extends Command
         match ($delivery->outcome) {
             DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: brak wpisów do przypomnienia.', $day)),
             DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: przypomnienia wyłączone (pusty DISCORD_WEBHOOK_URL). %s', $day, $delivery->reason)),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: przypomnienia wyłączone. %s', $day, $delivery->reason)),
             DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie wysłano przypomnienia. %s', $day, $delivery->reason), OutputInterface::OUTPUT_RAW),
             DeliveryOutcome::Sent => $output->writeln(sprintf('%s: wysłano przypomnienie.', $day)),
         };

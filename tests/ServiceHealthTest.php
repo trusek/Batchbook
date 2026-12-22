@@ -12,7 +12,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 /**
  * Stan usług (#42): polecenie app:health:check sprawdza kopie zapasowe bazy, zgłaszanie uwag (token GitHuba),
  * webhook Discorda i hash hasła Właściciela (#68), zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
- * GitHub i Discord są udawane (Fake\GitHubApi, Fake\DiscordWebhook), stan kopii to plik pisany przez skrypt kopii.
+ * GitHub i Discord są udawane (Fake\GitHubApi, Fake\DiscordBotApi, Fake\DiscordWebhook), stan kopii to plik pisany przez skrypt kopii.
  *
  * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw).
  */
@@ -26,7 +26,7 @@ final class ServiceHealthTest extends AppWebTestCase
 
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('2026-03-15: wszystkie usługi działają.', $result['output']);
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testFailingServicesGoToOneDiscordMessageWithWhatToFixAndLink(): void
@@ -89,7 +89,7 @@ final class ServiceHealthTest extends AppWebTestCase
 
         $this->checkHealth();
 
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testMissingGitHubTokenIsReportedWithoutAskingGitHub(): void
@@ -160,7 +160,7 @@ final class ServiceHealthTest extends AppWebTestCase
 
         $this->checkHealth();
 
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testUnknownDiscordWebhookIsReportedAndCommandFails(): void
@@ -183,8 +183,8 @@ final class ServiceHealthTest extends AppWebTestCase
         $result = $this->checkHealth();
 
         self::assertSame(0, $result['exitCode']);
-        self::assertStringContainsString('2026-03-15: nie działa: Discord (przypomnienia). Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL).', $result['output']);
-        self::assertSame([], $this->discordRequests());
+        self::assertStringContainsString('2026-03-15: nie działa: Discord (przypomnienia). Wiadomość wyłączona.', $result['output']);
+        self::assertSame([], $this->webhookRequests());
     }
 
     public function testConfiguredBotSendsMessageAndWebhookGetsNone(): void
@@ -198,7 +198,7 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame('https://discord.com/api/v10/channels/200/messages', DiscordBotApi::requests()[0]['url'] ?? null);
         self::assertCount(1, $this->botMessages());
         self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $this->botMessages()[0]);
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testAfterBotFailureSameMessageGoesThroughWebhook(): void
@@ -221,9 +221,20 @@ final class ServiceHealthTest extends AppWebTestCase
         $result = $this->checkHealth();
 
         self::assertStringContainsString(
-            'Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL). Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID).',
+            'Wiadomość wyłączona. Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID). Pusty DISCORD_WEBHOOK_URL.',
             $result['output'],
         );
+    }
+
+    public function testWebhookProblemsPointToServerFileWithAppVariables(): void
+    {
+        DiscordWebhook::respondWith(new MockResponse('', ['http_code' => 404]));
+        $unknown = $this->checkHealth(['--dry-run' => true]);
+        $this->withoutDiscordWebhook();
+        $missing = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertStringContainsString('podmień DISCORD_WEBHOOK_URL w app.env na serwerze', $unknown['output']);
+        self::assertStringContainsString('pusty DISCORD_WEBHOOK_URL w app.env na serwerze', $missing['output']);
     }
 
     public function testDryRunPrintsMessageAndSendsNothing(): void
@@ -234,7 +245,7 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame([], $this->botMessages());
         self::assertSame(0, $result['exitCode']);
         self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $result['output']);
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testBeforeFirstCheckDotIsUnknownAndLeadsToStatusPage(): void
@@ -326,7 +337,7 @@ final class ServiceHealthTest extends AppWebTestCase
         $page = $this->client->followRedirect();
         self::assertSame('ok', $this->healthDot($page)[0]);
         self::assertSame('15.03.2026 12:40', $page->filter('[data-health-checked-at]')->attr('title'));
-        self::assertSame([], $this->discordMessages());
+        self::assertSame([], $this->webhookMessages());
     }
 
     public function testCheckNowRejectsInvalidCsrfToken(): void
@@ -434,7 +445,7 @@ final class ServiceHealthTest extends AppWebTestCase
 
     private function onlyDiscordMessage(): string
     {
-        $messages = $this->discordMessages();
+        $messages = $this->webhookMessages();
         self::assertCount(1, $messages, 'Oczekiwano dokładnie jednej wiadomości na Discordzie.');
 
         return $messages[0];

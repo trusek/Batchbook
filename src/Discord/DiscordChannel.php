@@ -90,7 +90,7 @@ final class DiscordChannel implements ServiceCheck
     private function sendByWebhookOnly(string $content, string $botGap): Delivery
     {
         if (!$this->hasWebhook()) {
-            return Delivery::disabled($botGap);
+            return Delivery::disabled($botGap.' Pusty DISCORD_WEBHOOK_URL.');
         }
         $problem = $this->postToWebhook($content);
 
@@ -114,7 +114,7 @@ final class DiscordChannel implements ServiceCheck
     {
         if (!$this->hasWebhook()) {
             return CheckResult::failing(sprintf(
-                '%s: pusty DISCORD_WEBHOOK_URL w .env na serwerze (README: „Przypomnienia”).',
+                '%s: pusty DISCORD_WEBHOOK_URL w app.env na serwerze (README: „Przypomnienia”).',
                 null === $this->botConfigurationGap() ? 'Brak drogi zapasowej dla bota' : 'Przypomnienia wyłączone',
             ));
         }
@@ -127,7 +127,7 @@ final class DiscordChannel implements ServiceCheck
 
         return match (true) {
             $status >= 200 && $status < 300 => CheckResult::working('Webhook działa.'),
-            401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w .env na serwerze.', $status)),
+            401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w app.env na serwerze.', $status)),
             default => CheckResult::failing(sprintf('Discord odpowiedział HTTP %d.', $status)),
         };
     }
@@ -150,7 +150,7 @@ final class DiscordChannel implements ServiceCheck
         $this->logger->info(match ($delivery->outcome) {
             DeliveryOutcome::Sent => 'Wysłano wiadomość na Discorda.',
             DeliveryOutcome::DryRun => 'Wiadomość na Discorda tylko wypisana (dry-run).',
-            DeliveryOutcome::Disabled => 'Pominięto wysyłkę na Discorda: bot nieskonfigurowany i pusty DISCORD_WEBHOOK_URL.',
+            DeliveryOutcome::Disabled => 'Pominięto wysyłkę na Discorda: wyłączona.',
             DeliveryOutcome::NothingToSend => 'Pominięto wysyłkę na Discorda: nic do wysłania.',
         }, $context);
     }

@@ -77,10 +77,26 @@ final class LogTest extends AppWebTestCase
         $this->console(['command' => 'app:reminders:send']);
 
         self::assertSame([], $this->botMessages());
-        self::assertCount(1, $this->discordMessages());
+        self::assertCount(1, $this->webhookMessages());
         $context = $this->onlyEntryOf('discord')['context'];
         self::assertSame('webhook', $context['route'] ?? null);
         self::assertSame($expected, $context['fallback_reason'] ?? null);
+    }
+
+    public function testDisabledDeliveryLogsMissingSettingsOfBothRoutes(): void
+    {
+        $this->addTomorrowEntry();
+        $this->withoutDiscordWebhook();
+
+        $this->console(['command' => 'app:reminders:send']);
+
+        $entry = $this->onlyEntryOf('discord');
+        self::assertSame('INFO', $entry['level_name']);
+        self::assertSame([
+            'kind' => 'reminder',
+            'outcome' => 'disabled',
+            'reason' => 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID). Pusty DISCORD_WEBHOOK_URL.',
+        ], $entry['context']);
     }
 
     public function testServiceCheckLogsEachServiceAndFailingOneAsWarningWithWhatToFix(): void
@@ -158,8 +174,8 @@ final class LogTest extends AppWebTestCase
     }
 
     /**
-     * Wysyłka przez bota, odrzucony token, błąd klienta HTTP cytujący nagłówek (tak robi Symfony przy znaku nowej
-     * linii w wartości), zapas i niepowodzenie obu dróg.
+     * Token idzie w nagłówku żądania, a treść wyjątków klienta HTTP nie zależy od nas: dziś Symfony podaje w nich
+     * tylko nazwę błędnego nagłówka, ale test ma przejść także wtedy, gdy zacznie cytować wartość.
      */
     public function testBotTokenNeverReachesLogOrMessages(): void
     {
@@ -182,7 +198,7 @@ final class LogTest extends AppWebTestCase
         self::assertNotSame(0, $result['exitCode']);
         self::assertStringNotContainsString(self::BOT_TOKEN, $output.implode('', $result));
         self::assertStringNotContainsString(self::BOT_TOKEN, $this->logContents());
-        self::assertStringNotContainsString(self::BOT_TOKEN, implode('', [...$this->botMessages(), ...$this->discordMessages()]));
+        self::assertStringNotContainsString(self::BOT_TOKEN, implode('', [...$this->botMessages(), ...$this->webhookMessages()]));
     }
 
     private function addTomorrowEntry(): void

@@ -10,7 +10,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Przypomnienie: polecenie app:reminders:send wysyła na Discorda jedną wiadomość z Planami zaległymi i Planami,
- * do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Discord jest udawany (Fake\DiscordWebhook).
+ * do których dnia zostały 3 dni albo 1 dzień kalendarzowy. Discord jest udawany (Fake\DiscordBotApi, Fake\DiscordWebhook).
  *
  * Domyślny dzień testów (--date) to niedziela 15.03.2026: „jutro” to pn 16.03, „za 3 dni” to śr 18.03.
  */
@@ -28,7 +28,7 @@ final class ReminderTest extends AppWebTestCase
         $result = $this->sendReminders();
 
         self::assertSame(0, $result['exitCode']);
-        $requests = $this->discordRequests();
+        $requests = $this->webhookRequests();
         self::assertCount(1, $requests);
         self::assertSame('POST', $requests[0]['method']);
         self::assertSame(self::WEBHOOK_URL, $requests[0]['url']);
@@ -170,7 +170,7 @@ final class ReminderTest extends AppWebTestCase
 
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('brak wpisów do przypomnienia', $result['output']);
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     public function testDeletedEntryAndEntryOfDeletedBatchAreLeftOut(): void
@@ -198,7 +198,7 @@ final class ReminderTest extends AppWebTestCase
             "**Jutro** (pn 16.03)\n• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot."\n",
             $result['output'],
         );
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     public function testEmptyWebhookUrlDisablesRemindersWithoutError(): void
@@ -211,7 +211,7 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('przypomnienia wyłączone', $result['output']);
         self::assertSame('', $result['errorOutput']);
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     public function testDisabledRemindersMessageNamesMissingSettingsOfBothRoutes(): void
@@ -224,10 +224,10 @@ final class ReminderTest extends AppWebTestCase
 
         self::assertSame(0, $result['exitCode']);
         self::assertSame(
-            '2026-03-15: przypomnienia wyłączone (pusty DISCORD_WEBHOOK_URL). Bot nieskonfigurowany (pusty DISCORD_CHANNEL_ID).',
+            '2026-03-15: przypomnienia wyłączone. Bot nieskonfigurowany (pusty DISCORD_CHANNEL_ID). Pusty DISCORD_WEBHOOK_URL.',
             trim($result['output']),
         );
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
         self::assertSame([], DiscordBotApi::requests());
     }
 
@@ -239,7 +239,7 @@ final class ReminderTest extends AppWebTestCase
 
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('brak wpisów do przypomnienia', $result['output']);
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     public function testEmptyAppUrlGivesMessageWithoutLinks(): void
@@ -328,7 +328,7 @@ final class ReminderTest extends AppWebTestCase
         self::assertNotSame(0, $result['exitCode']);
         self::assertStringContainsString('2026-03-15: nie wysłano przypomnienia', $result['errorOutput']);
         self::assertStringNotContainsString('test-token', $result['errorOutput'], 'URL webhooka to sekret.');
-        self::assertCount(1, $this->discordRequests(), 'Bez ponawiania.');
+        self::assertCount(1, $this->webhookRequests(), 'Bez ponawiania.');
     }
 
     public function testConfiguredBotSendsReminderToItsChannelAndWebhookGetsNothing(): void
@@ -346,7 +346,7 @@ final class ReminderTest extends AppWebTestCase
         self::assertSame('https://discord.com/api/v10/channels/200/messages', $requests[0]['url']);
         self::assertContains('Authorization: Bot sekret-bota', $requests[0]['options']['headers'] ?? []);
         self::assertSame(["**Jutro** (pn 16.03)\n• Merlot 2026: zlać znad osadu → ".self::APP_URL.$merlot], $this->botMessages());
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     /**
@@ -406,7 +406,7 @@ final class ReminderTest extends AppWebTestCase
             '2026-03-15: nie wysłano przypomnienia. Bot: Discord odpowiedział HTTP 401. Webhook: pusty DISCORD_WEBHOOK_URL.',
             trim($result['errorOutput']),
         );
-        self::assertSame([], $this->discordRequests());
+        self::assertSame([], $this->webhookRequests());
     }
 
     /**
@@ -467,7 +467,7 @@ final class ReminderTest extends AppWebTestCase
 
     private function sentMessage(): string
     {
-        $requests = $this->discordRequests();
+        $requests = $this->webhookRequests();
         self::assertCount(1, $requests, 'Oczekiwano dokładnie jednej wiadomości na Discordzie.');
         $body = $requests[0]['options']['body'] ?? '';
         self::assertIsString($body);

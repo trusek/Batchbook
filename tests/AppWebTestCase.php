@@ -191,23 +191,19 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Żądania do webhooka.
-     *
      * @return list<array{method: string, url: string, options: array<string, mixed>}>
      */
-    protected function discordRequests(): array
+    protected function webhookRequests(): array
     {
         return DiscordWebhook::requests();
     }
 
     /**
-     * Wiadomości przez webhook.
-     *
      * @return list<string>
      */
-    protected function discordMessages(): array
+    protected function webhookMessages(): array
     {
-        return $this->messagesIn($this->discordRequests());
+        return $this->messagesIn($this->webhookRequests());
     }
 
     /**
