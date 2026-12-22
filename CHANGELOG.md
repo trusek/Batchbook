@@ -11,10 +11,12 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.1] - 2026-12-22
+
 ### Added
 
-- **Security Key** login: a button on the login page, next to the password. Read the key with `bin/read-security-key.ps1` and paste the `OWNER_SECURITY_KEY` line it prints into `app.env` ([configuration](docs/logowanie.md#klucz)); without it, only the password works. Deploying this change logs out all devices once ([#119](https://github.com/trusek/Batchbook/issues/119)).
-- Done and Cancel buttons under every Plan in a Reminder sent by the bot: after confirmation in a dialog the Plan changes its status, and the message shows the current state of its entries. They work only for the Owner's Discord account and require `DISCORD_PUBLIC_KEY` and `DISCORD_OWNER_ID` in `app.env`, plus the interactions endpoint URL in the Discord developer portal ([configuration](docs/przypomnienia.md#przyciski-zrobione-i-anuluj)); without them the bot sends the list without buttons ([#111](https://github.com/trusek/Batchbook/issues/111)).
+- **Security Key** login: a button on the login page, next to the password. Read the key with `bin/read-security-key.ps1` and paste the `OWNER_SECURITY_KEY` line it prints into `app.env` ([configuration](https://github.com/trusek/Batchbook/blob/v1.1/docs/logowanie.md#klucz)); without it, only the password works. Deploying this change logs out all devices once ([#119](https://github.com/trusek/Batchbook/issues/119)).
+- Done and Cancel buttons under every Plan in a Reminder sent by the bot: after confirmation in a dialog the Plan changes its status, and the message shows the current state of its entries. They work only for the Owner's Discord account and require `DISCORD_PUBLIC_KEY` and `DISCORD_OWNER_ID` in `app.env`, plus the interactions endpoint URL in the Discord developer portal ([configuration](https://github.com/trusek/Batchbook/blob/v1.1/docs/przypomnienia.md#przyciski-zrobione-i-anuluj)); without them the bot sends the list without buttons ([#111](https://github.com/trusek/Batchbook/issues/111)).
 - Reminders and Service Health messages can be sent by a Discord bot (`DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` in `app.env`). The webhook is the fallback when the bot is not configured, is rejected or does not respond; without a bot everything works as before ([#110](https://github.com/trusek/Batchbook/issues/110)).
 
 ### Changed
@@ -34,5 +36,6 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 Initial release
 
-[Unreleased]: https://github.com/trusek/Batchbook/compare/v1.0...HEAD
+[Unreleased]: https://github.com/trusek/Batchbook/compare/v1.1...HEAD
+[1.1]: https://github.com/trusek/Batchbook/compare/v1.0...v1.1
 [1.0]: https://github.com/trusek/Batchbook/releases/tag/v1.0
