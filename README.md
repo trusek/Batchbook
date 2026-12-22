@@ -13,7 +13,7 @@ Szybki start (wystarczy Docker z Docker Compose): `docker compose up --build`, a
 
 ## Funkcje i konfiguracja
 
-- [Logowanie](docs/logowanie.md): Gość i Właściciel, ustawianie hasła, limit prób.
+- [Logowanie](docs/logowanie.md): Gość i Właściciel, ustawianie hasła i Klucza, limit prób.
 - [Zgłaszanie uwag](docs/zglaszanie-uwag.md): issue z aplikacji, token GitHuba.
 - [Przypomnienia](docs/przypomnienia.md): codzienna wiadomość o Planach na Discordzie.
 - [Stan usług](docs/stan-uslug.md): co jest sprawdzane i kiedy przychodzi ostrzeżenie.

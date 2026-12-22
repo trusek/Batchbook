@@ -180,6 +180,19 @@ abstract class AppWebTestCase extends WebTestCase
         $this->withEnv('APP_VERSION', $version);
     }
 
+    protected function withAppUrl(string $url): void
+    {
+        $this->withEnv('APP_URL', $url);
+    }
+
+    /**
+     * Pusta wartość wyłącza logowanie Kluczem.
+     */
+    protected function withSecurityKey(string $configuration): void
+    {
+        $this->withEnv('OWNER_SECURITY_KEY', $configuration);
+    }
+
     private function withEnv(string $name, string $value): void
     {
         $this->savedEnv[$name] ??= (string) ($_ENV[$name] ?? $_SERVER[$name] ?? '');

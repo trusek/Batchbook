@@ -19,3 +19,7 @@ Funnel daje stały adres z HTTPS bez domeny i bez otwierania routera. Cena to mn
 - Pusty hash w `.env` oznacza, że nikt się nie zaloguje (aplikacja działa wtedy tylko do odczytu), a stan usług zgłasza brak konfiguracji. Sesja trwa 90 dni od ostatniej wizyty. Zmiana hasła wylogowuje wszystkie urządzenia.
 - Ochronę przed zgadywaniem daje tylko limit prób: 5 nieudanych na 15 minut, każda zapisana w logu. Tailscale nie dokumentuje, czy Funnel przekazuje IP klienta, więc przy #71 sprawdziliśmy to na produkcji: Funnel łączy się z aplikacją z `127.0.0.1` i podaje zewnętrzne IP klienta w `X-Forwarded-For`. Aplikacja ufa temu nagłówkowi tylko od `127.0.0.1`, więc limit liczy się osobno dla każdego klienta i zgadujący nie zablokuje logowania Właścicielowi.
 - Funnel wystawiamy dopiero wtedy, gdy logowanie działa na produkcji.
+
+## Dopisek: Klucz (#118)
+
+Obok hasła Właściciel może zalogować się **Kluczem** (WebAuthn), jednym, zapisanym w `OWNER_SECURITY_KEY` tak jak hash hasła, bez kont i bez zmian w bazie. Każdy sposób sam wystarcza. Zmienia to dwa ustalenia powyżej: pusty hash wyłącza zapis tylko wtedy, gdy nie ma też Klucza, a limit prób chroni tylko hasło, bo podpisu Klucza nie da się zgadnąć. Wystarcza dotknięcie, bez PIN-u; przyjmujemy, że znalazca Klucza może się zalogować, dopóki Klucz nie zniknie z konfiguracji. W sieci domowej po HTTP Klucz nie działa, bo przeglądarki wymagają HTTPS; zostaje tam hasło.

@@ -3,10 +3,12 @@
 namespace App\Controller;
 
 use App\Form\LoginFormType;
+use App\Owner\LoginMethods;
 use App\Owner\LoginTarget;
 use App\Owner\OwnerAuthenticator;
-use App\Owner\OwnerPassword;
 use App\Owner\OwnerLoginRateLimiter;
+use App\Owner\OwnerPassword;
+use App\Owner\SecurityKey;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -29,7 +31,7 @@ final class LoginController extends AbstractController
     public const ROUTE = 'login';
 
     #[Route('/logowanie', name: self::ROUTE, methods: ['GET', 'POST'])]
-    public function logIn(Request $request, OwnerPassword $ownerPassword, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
+    public function logIn(Request $request, OwnerPassword $ownerPassword, SecurityKey $securityKey, LoginMethods $loginMethods, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
     {
         if ($this->isGranted(OwnerAuthenticator::ROLE)) {
             return new RedirectResponse(LoginTarget::from($request), Response::HTTP_SEE_OTHER);
@@ -49,11 +51,15 @@ final class LoginController extends AbstractController
             $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $clock->now()->getTimestamp()));
         } elseif ($error instanceof BadCredentialsException) {
             $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+        } elseif ($form->isSubmitted() && !$ownerPassword->isConfigured() && $securityKey->isConfigured()) {
+            $form->get('password')->addError(new FormError('Hasło nie jest ustawione na serwerze. Zaloguj się Kluczem.'));
         }
 
         return $this->render('login/show.html.twig', [
             'form' => $form,
-            'configured' => $ownerPassword->isConfigured(),
+            'configured' => $loginMethods->anyConfigured(),
+            'securityKey' => $securityKey->isConfigured() ? $securityKey : null,
+            'target' => LoginTarget::from($request),
             'blockedUntil' => $blockedUntil,
         ], $response);
     }

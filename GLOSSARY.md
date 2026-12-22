@@ -34,7 +34,7 @@ Poranna wiadomość na Discordzie z listą **Planów**, do których dnia został
 _Unikaj_: powiadomienie, alert, notyfikacja
 
 **Stan usług** (kod: `ServiceHealth`):
-Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba), Discorda i logowania (hash hasła Właściciela). Każda usługa działa albo nie, z opisem, co poprawić. Widzi go tylko Właściciel: jako kropkę w pasku bocznym, komunikat na pulpicie (gdy nie wszystko działa) i stronę stanu usług; o problemach pisze raz dziennie na Discorda.
+Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba), Discorda i logowania (hash hasła i **Klucz** Właściciela). Każda usługa działa albo nie, z opisem, co poprawić. Widzi go tylko Właściciel: jako kropkę w pasku bocznym, komunikat na pulpicie (gdy nie wszystko działa) i stronę stanu usług; o problemach pisze raz dziennie na Discorda.
 _Unikaj_: health check, monitoring (w UI)
 
 **Wersja**:

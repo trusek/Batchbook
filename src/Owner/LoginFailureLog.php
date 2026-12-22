@@ -27,6 +27,11 @@ final class LoginFailureLog
     #[AsEventListener(priority: -10)]
     public function __invoke(LoginFailureEvent $event): void
     {
+        if ($event->getAuthenticator() instanceof SecurityKeyAuthenticator) {
+            $this->logger->warning('Nieudane logowanie Kluczem.', ['ip' => $event->getRequest()->getClientIp(), 'reason' => $event->getException()->getMessage()]);
+
+            return;
+        }
         // Nieważne ciasteczko remember-me (np. po zmianie hasha) to nie próba logowania.
         if (!$event->getAuthenticator() instanceof OwnerAuthenticator) {
             return;

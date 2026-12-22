@@ -4,7 +4,7 @@ namespace App\Health;
 
 use App\Discord\DiscordChannel;
 use App\Feedback\Feedback;
-use App\Owner\OwnerPassword;
+use App\Owner\LoginMethods;
 use Monolog\Attribute\WithMonologChannel;
 use Psr\Log\LoggerInterface;
 
@@ -21,7 +21,7 @@ final class ServiceHealth
         private readonly BackupCheck $backups,
         private readonly Feedback $feedback,
         private readonly DiscordChannel $discord,
-        private readonly OwnerPassword $ownerPassword,
+        private readonly LoginMethods $loginMethods,
         private readonly ServiceStatusFile $statusFile,
         private readonly LoggerInterface $logger,
     ) {
@@ -62,7 +62,7 @@ final class ServiceHealth
             Service::Backups => $this->backups,
             Service::Feedback => $this->feedback,
             Service::Discord => $this->discord,
-            Service::Login => $this->ownerPassword,
+            Service::Login => $this->loginMethods,
         };
     }
 }
