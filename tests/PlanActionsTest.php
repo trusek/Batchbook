@@ -157,6 +157,22 @@ final class PlanActionsTest extends AppWebTestCase
         self::assertCount(1, $this->entryWithNote($journal, 'sprawdzić Blg')->filter('[data-entry-cancelled]'));
     }
 
+    public function testActionsOnDeletedEntryShowBatchNotFoundPage(): void
+    {
+        $this->addBatch('Wino z aronii');
+        $this->openBatch('Wino z aronii');
+        $this->addEntry('pomyłka', '2026-03-18');
+        $done = $this->journalButton('pomyłka', 'Zrobione');
+        $cancel = $this->journalButton('pomyłka', 'Anuluj');
+
+        $this->deleteEntry('pomyłka');
+
+        foreach ([$done, $cancel] as $form) {
+            $this->client->submit($form);
+            $this->assertBatchNotFoundPage();
+        }
+    }
+
     public function testButtonsAreOfferedOnlyNextToPlans(): void
     {
         $this->addBatch('Wino z aronii');
