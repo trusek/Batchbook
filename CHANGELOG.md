@@ -11,6 +11,9 @@ Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1
 
 ## [Niewydane]
 
+## [1.0] - 2026-12-22
+
 Initial release
 
-[Niewydane]: https://github.com/trusek/Batchbook/commits/main
+[Niewydane]: https://github.com/trusek/Batchbook/compare/v1.0...HEAD
+[1.0]: https://github.com/trusek/Batchbook/releases/tag/v1.0
