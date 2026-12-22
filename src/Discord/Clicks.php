@@ -23,6 +23,19 @@ final class Clicks
     }
 
     /**
+     * @return array<string, string> zmienna środowiskowa => wartość, pusta = brak
+     */
+    public function settings(): array
+    {
+        return ['DISCORD_PUBLIC_KEY' => trim($this->publicKey), 'DISCORD_OWNER_ID' => trim($this->ownerId)];
+    }
+
+    public function hasMalformedPublicKey(): bool
+    {
+        return '' !== trim($this->publicKey) && null === $this->publicKeyBytes();
+    }
+
+    /**
      * @param string $body surowa treść żądania, bo podpis obejmuje dokładnie te bajty
      */
     public function isSignedByDiscord(string $signature, string $timestamp, string $body): bool

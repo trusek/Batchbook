@@ -21,7 +21,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 #[AsCommand(
     name: 'app:health:check',
-    description: 'Sprawdza kopie zapasowe, token GitHuba i webhook Discorda; o problemach pisze na Discorda.',
+    description: 'Sprawdza kopie zapasowe, token GitHuba, Discorda (bot, odbiór kliknięć, webhook) i logowanie; o problemach pisze na Discorda.',
 )]
 final class CheckHealthCommand extends Command
 {

@@ -194,7 +194,7 @@ final class LogTest extends AppWebTestCase
         $this->withoutDiscordWebhook();
         $result = $this->console(['command' => 'app:reminders:send']);
 
-        self::assertCount(7, DiscordBotApi::requests(), 'Każda wysyłka próbowała bota.');
+        self::assertCount(7, $this->botMessages(), 'Każda wysyłka próbowała bota.');
         self::assertNotSame(0, $result['exitCode']);
         self::assertStringNotContainsString(self::BOT_TOKEN, $output.implode('', $result));
         self::assertStringNotContainsString(self::BOT_TOKEN, $this->logContents());

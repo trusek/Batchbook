@@ -16,7 +16,7 @@ final class DiscordWebhook
 
     public const HOST = 'discord.com';
 
-    private static function defaultResponse(): MockResponse
+    private static function defaultResponse(string $method, string $url): MockResponse
     {
         return new MockResponse('', ['http_code' => 204]);
     }

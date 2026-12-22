@@ -34,7 +34,7 @@ final class HealthController extends AbstractController
 
     /**
      * Bez wiadomości na Discorda: tę wysyła tylko cron.
-     * Może potrwać do kilkunastu sekund, gdy GitHub albo Discord nie odpowiada.
+     * Może potrwać do kilkudziesięciu sekund, gdy GitHub albo Discord nie odpowiada.
      */
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(self::TOKEN_ID, tokenKey: self::TOKEN_FIELD)]

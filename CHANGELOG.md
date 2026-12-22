@@ -16,6 +16,10 @@ Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1
 - Przyciski Zrobione i Anuluj pod każdym Planem w Przypomnieniu od bota: po potwierdzeniu w okienku Plan zmienia status, a wiadomość pokazuje bieżący stan swoich wpisów. Działają tylko dla konta Discord Właściciela i wymagają `DISCORD_PUBLIC_KEY` i `DISCORD_OWNER_ID` w `app.env` oraz adresu odbioru kliknięć w panelu Discorda ([konfiguracja](docs/przypomnienia.md#przyciski-zrobione-i-anuluj)); bez nich bot wysyła listę bez przycisków ([#111](https://github.com/trusek/Batchbook/issues/111)).
 - Przypomnienia i wiadomości o Stanie usług może wysyłać bot Discorda (`DISCORD_BOT_TOKEN` i `DISCORD_CHANNEL_ID` w `app.env`). Webhook jest zapasem, gdy bot nie jest skonfigurowany, zostanie odrzucony albo nie odpowie; bez bota wszystko działa jak dotąd ([#110](https://github.com/trusek/Batchbook/issues/110)).
 
+### Zmienione
+
+- Stan usług sprawdza na Discordzie każdą skonfigurowaną drogę: bota (token i dostęp do kanału), odbiór kliknięć (adres w panelu Discorda zgodny z `APP_URL`) i webhook, więc działający webhook nie ukrywa awarii bota. Niepełna konfiguracja bota też jest problemem, a sam bot bez webhooka albo sam webhook bez bota działa. Opis wymienia wszystkie problemy i mówi, co poprawić ([#112](https://github.com/trusek/Batchbook/issues/112)).
+
 ## [1.0] - 2026-12-22
 
 Initial release
