@@ -38,7 +38,9 @@ Zmienne środowiskowe (na serwerze w `~/batchbook/app.env`, potem `cd ~/batchboo
 - `DISCORD_PUBLIC_KEY`: klucz publiczny aplikacji Discorda, którym aplikacja sprawdza podpis kliknięć. Bez niego albo bez `DISCORD_OWNER_ID` bot wysyła listę bez przycisków.
 - `DISCORD_OWNER_ID`: ID konta Discord Właściciela, jedynego, które może używać przycisków.
 - `DISCORD_WEBHOOK_URL`: URL webhooka tego samego kanału (*Ustawienia kanału → Integracje → Webhooki*), droga zapasowa. To też sekret. Pusty, gdy bot nie jest skonfigurowany, wyłącza przypomnienia i wiadomości o stanie usług (polecenia kończą się kodem 0).
-- `APP_URL`: adres aplikacji do linków przy pozycjach, na serwerze adres Funnela `https://batchbook.<tailnet>.ts.net`. Pusty pomija linki.
+- `APP_URL`: adres aplikacji do linków przy pozycjach, na serwerze adres Funnela `https://batchbook.<tailnet>.ts.net`. Pusty pomija linki. Z niego [Stan usług](stan-uslug.md) wylicza też oczekiwany adres odbioru kliknięć.
+
+Niepełną konfigurację bota (ustawiona tylko część z czterech pierwszych zmiennych) zgłasza [Stan usług](stan-uslug.md).
 
 ## Cron i testy
 

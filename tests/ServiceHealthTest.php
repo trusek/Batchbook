@@ -11,7 +11,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Stan usług (#42): polecenie app:health:check sprawdza kopie zapasowe bazy, zgłaszanie uwag (token GitHuba),
- * webhook Discorda i hash hasła Właściciela (#68), zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
+ * Discorda (bot, odbiór kliknięć i webhook, #112) i hash hasła Właściciela (#68), zapisuje wynik i wysyła wiadomość na Discorda tylko wtedy, gdy coś nie działa.
  * GitHub i Discord są udawane (Fake\GitHubApi, Fake\DiscordBotApi, Fake\DiscordWebhook), stan kopii to plik pisany przez skrypt kopii.
  *
  * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw).
@@ -187,15 +187,220 @@ final class ServiceHealthTest extends AppWebTestCase
         self::assertSame([], $this->webhookRequests());
     }
 
+    public function testRejectedBotTokenIsReportedDespiteWorkingWebhook(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordBotApi::respondWith(new MockResponse('{"message": "401: Unauthorized", "code": 0}', ['http_code' => 401]));
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Discord (przypomnienia): Bot: Discord odrzucił token', $this->onlyDiscordMessage());
+        self::assertStringContainsString('DISCORD_BOT_TOKEN w app.env', $this->onlyDiscordMessage());
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
+    public static function inaccessibleChannels(): iterable
+    {
+        yield 'bot nie widzi kanału' => [new MockResponse('{"message": "Missing Access", "code": 50001}', ['http_code' => 403])];
+        yield 'nie ma takiego kanału' => [new MockResponse('{"message": "Unknown Channel", "code": 10003}', ['http_code' => 404])];
+        yield 'ID kanału nie jest liczbą' => [new MockResponse('{"message": "Invalid Form Body", "code": 50035}', ['http_code' => 400])];
+    }
+
+    #[DataProvider('inaccessibleChannels')]
+    public function testBotWithoutAccessToChannelIsReportedWithoutSendingTestMessage(MockResponse $response): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordBotApi::respondTo('GET', DiscordBotApi::CHANNEL_URL, $response);
+
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertStringContainsString('• Discord (przypomnienia): Bot: nie ma dostępu do kanału', $result['output']);
+        self::assertStringContainsString('DISCORD_CHANNEL_ID w app.env', $result['output']);
+        self::assertSame([], [...$this->botMessages(), ...$this->webhookMessages()]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function wrongClickAddresses(): iterable
+    {
+        yield 'brak pola' => ['{"id": "100"}', 'Discord nie ma adresu odbioru kliknięć'];
+        yield 'puste pole' => ['{"id": "100", "interactions_endpoint_url": null}', 'Discord nie ma adresu odbioru kliknięć'];
+        yield 'inny adres' => ['{"id": "100", "interactions_endpoint_url": "https://stary.example/discord/klikniecia"}', 'Discord ma inny adres odbioru kliknięć (https://stary.example/discord/klikniecia)'];
+    }
+
+    #[DataProvider('wrongClickAddresses')]
+    public function testWrongClickAddressIsReportedWithExpectedOne(string $application, string $expected): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordBotApi::respondTo('GET', DiscordBotApi::APPLICATION_URL, new MockResponse($application));
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Discord (przypomnienia): Odbiór kliknięć: '.$expected, $this->botMessages()[0] ?? '');
+        self::assertStringContainsString('wpisz http://batchbook.test/discord/klikniecia', $this->botMessages()[0] ?? '');
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse, string, bool}>
+     */
+    public static function applicationFailures(): iterable
+    {
+        yield 'błąd Discorda' => [new MockResponse('', ['http_code' => 500]), 'Bot: Discord odpowiedział HTTP 500.', true];
+        yield 'limit zapytań' => [new MockResponse('', ['http_code' => 429]), 'Bot: Discord odpowiedział HTTP 429.', true];
+        yield 'odrzucony token' => [new MockResponse('', ['http_code' => 401]), 'Bot: Discord odrzucił token', false];
+        yield 'przekroczony czas' => [new MockResponse('', ['error' => 'Idle timeout reached']), 'Bot: Discord nie odpowiada', false];
+    }
+
+    #[DataProvider('applicationFailures')]
+    public function testChannelIsCheckedUnlessItWouldFailForSameReason(MockResponse $application, string $expected, bool $channelChecked): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordBotApi::respondTo('GET', DiscordBotApi::APPLICATION_URL, $application);
+        DiscordBotApi::respondTo('GET', DiscordBotApi::CHANNEL_URL, new MockResponse('', ['http_code' => 403]));
+
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertStringContainsString($expected, $result['output']);
+        self::assertStringNotContainsString('Odbiór kliknięć', $result['output'], 'Bez odpowiedzi o aplikacji adres kliknięć jest nieznany.');
+        self::assertSame($channelChecked, str_contains($result['output'], 'Bot: nie ma dostępu do kanału'), $result['output']);
+    }
+
+    /**
+     * @return iterable<string, array{string, MockResponse|null}>
+     */
+    public static function botStatesWithoutAppUrl(): iterable
+    {
+        yield 'bot działa' => [self::BOT_TOKEN, null];
+        yield 'odrzucony token' => [self::BOT_TOKEN, new MockResponse('', ['http_code' => 401])];
+        yield 'przekroczony czas' => [self::BOT_TOKEN, new MockResponse('', ['error' => 'Idle timeout reached'])];
+        yield 'brak tokena' => ['', null];
+    }
+
+    #[DataProvider('botStatesWithoutAppUrl')]
+    public function testEmptyAppUrlIsReportedOnceWhateverTheBotState(string $token, ?MockResponse $application): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot($token);
+        $this->withDiscordClicks();
+        $this->withoutAppUrl();
+        if (null !== $application) {
+            DiscordBotApi::respondTo('GET', DiscordBotApi::APPLICATION_URL, $application);
+        }
+
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertSame(1, substr_count($result['output'], 'Odbiór kliknięć: pusty APP_URL w app.env'), $result['output']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string, string, string}>
+     */
+    public static function incompleteBotConfigurations(): iterable
+    {
+        $key = str_repeat('ab', 32);
+        yield 'token bez ID kanału' => [self::BOT_TOKEN, '', $key, self::DISCORD_OWNER_ID, 'pusty DISCORD_CHANNEL_ID w app.env'];
+        yield 'token bez ID Właściciela' => [self::BOT_TOKEN, self::BOT_CHANNEL_ID, $key, '', 'pusty DISCORD_OWNER_ID w app.env'];
+        yield 'token bez klucza publicznego' => [self::BOT_TOKEN, self::BOT_CHANNEL_ID, '', self::DISCORD_OWNER_ID, 'pusty DISCORD_PUBLIC_KEY w app.env'];
+        yield 'sam token' => [self::BOT_TOKEN, '', '', '', 'pusty DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, DISCORD_OWNER_ID w app.env'];
+        yield 'odbiór kliknięć bez bota' => ['', '', $key, self::DISCORD_OWNER_ID, 'pusty DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID w app.env'];
+    }
+
+    #[DataProvider('incompleteBotConfigurations')]
+    public function testIncompleteBotConfigurationNamesMissingVariables(string $token, string $channelId, string $publicKey, string $ownerId, string $expected): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot($token, $channelId);
+        $this->withDiscordClicks($publicKey, $ownerId);
+
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertStringContainsString('• Discord (przypomnienia): Bot: niekompletna konfiguracja, '.$expected, $result['output']);
+    }
+
+    public function testMistypedPublicKeyIsReported(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks(publicKey: 'abc');
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Discord (przypomnienia): Odbiór kliknięć: DISCORD_PUBLIC_KEY w app.env na serwerze jest błędny', $this->botMessages()[0] ?? '');
+    }
+
+    public function testBotWithoutWebhookWorksButNoRouteAtAllDoesNot(): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withoutDiscordWebhook();
+
+        $withoutBot = $this->checkHealth(['--dry-run' => true]);
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        $withBot = $this->checkHealth();
+
+        self::assertStringContainsString('• Discord (przypomnienia): Przypomnienia wyłączone', $withoutBot['output']);
+        self::assertStringContainsString('2026-03-15: wszystkie usługi działają.', $withBot['output']);
+        $discord = $this->healthRows($this->client->request('GET', '/stan-uslug'))[2];
+        self::assertSame(['Discord (przypomnienia)', 'działa', 'Bot działa. Odbiór kliknięć działa.'], $discord);
+    }
+
+    /**
+     * @return iterable<string, array{MockResponse, string}>
+     */
+    public static function webhookFailures(): iterable
+    {
+        yield 'usunięty webhook' => [new MockResponse('{"message": "Unknown Webhook", "code": 10015}', ['http_code' => 404]), 'Discord nie zna webhooka (HTTP 404)'];
+        yield 'błąd Discorda' => [new MockResponse('', ['http_code' => 500]), 'Discord odpowiedział HTTP 500.'];
+        yield 'przekroczony czas' => [new MockResponse('', ['error' => 'Idle timeout reached']), 'Discord nie odpowiada'];
+    }
+
+    #[DataProvider('webhookFailures')]
+    public function testBrokenWebhookIsReportedDespiteWorkingBot(MockResponse $response, string $expected): void
+    {
+        $this->backupRan('2026-03-15T03:00:00+0000', 'ok', 'bez zmian');
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordWebhook::respondWith($response);
+
+        $this->checkHealth();
+
+        self::assertStringContainsString('• Discord (przypomnienia): Webhook: '.$expected, $this->botMessages()[0] ?? '');
+    }
+
+    public function testEveryBrokenRouteIsListed(): void
+    {
+        $this->withDiscordBot();
+        $this->withDiscordClicks();
+        DiscordBotApi::respondTo('GET', DiscordBotApi::APPLICATION_URL, new MockResponse('{"id": "100"}'));
+        DiscordBotApi::respondTo('GET', DiscordBotApi::CHANNEL_URL, new MockResponse('', ['http_code' => 403]));
+        DiscordWebhook::respondWith(new MockResponse('', ['http_code' => 404]));
+
+        $result = $this->checkHealth(['--dry-run' => true]);
+
+        self::assertMatchesRegularExpression('/^• Discord .*Bot: nie ma dostępu.* Odbiór kliknięć: Discord nie ma adresu.* Webhook: Discord nie zna webhooka/mu', $result['output']);
+    }
+
     public function testConfiguredBotSendsMessageAndWebhookGetsNone(): void
     {
         $this->withDiscordBot();
+        $this->withDiscordClicks();
 
         $result = $this->checkHealth();
 
         self::assertSame(0, $result['exitCode']);
         self::assertStringContainsString('Wysłano wiadomość.', $result['output']);
-        self::assertSame('https://discord.com/api/v10/channels/200/messages', DiscordBotApi::requests()[0]['url'] ?? null);
+        self::assertContains(['POST', DiscordBotApi::MESSAGES_URL], $this->botRequests());
         self::assertCount(1, $this->botMessages());
         self::assertStringStartsWith("**Stan usług: nie działa 1 z 4**\n• Kopie zapasowe bazy: Brak informacji o kopiach", $this->botMessages()[0]);
         self::assertSame([], $this->webhookMessages());
@@ -204,7 +409,8 @@ final class ServiceHealthTest extends AppWebTestCase
     public function testAfterBotFailureSameMessageGoesThroughWebhook(): void
     {
         $this->withDiscordBot();
-        DiscordBotApi::respondWith(new MockResponse('{"message": "Missing Access", "code": 50001}', ['http_code' => 403]));
+        $this->withDiscordClicks();
+        DiscordBotApi::respondTo('POST', DiscordBotApi::MESSAGES_URL, new MockResponse('{"message": "Missing Permissions", "code": 50013}', ['http_code' => 403]));
 
         $result = $this->checkHealth();
 
@@ -240,6 +446,7 @@ final class ServiceHealthTest extends AppWebTestCase
     public function testDryRunPrintsMessageAndSendsNothing(): void
     {
         $this->withDiscordBot();
+        $this->withDiscordClicks();
         $result = $this->checkHealth(['--dry-run' => true]);
 
         self::assertSame([], $this->botMessages());
@@ -441,6 +648,14 @@ final class ServiceHealthTest extends AppWebTestCase
     private function checkHealth(array $options = []): array
     {
         return $this->console(['command' => 'app:health:check'] + $options);
+    }
+
+    /**
+     * @return list<array{string, string}> metoda, URL
+     */
+    private function botRequests(): array
+    {
+        return array_map(static fn (array $request): array => [$request['method'], $request['url']], DiscordBotApi::requests());
     }
 
     private function onlyDiscordMessage(): string

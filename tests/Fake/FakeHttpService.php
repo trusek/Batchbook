@@ -13,18 +13,30 @@ trait FakeHttpService
 {
     private static ?MockResponse $nextResponse = null;
 
+    /** @var array<string, MockResponse> "metoda URL" => odpowiedź */
+    private static array $responsesTo = [];
+
     /** @var list<array{method: string, url: string, options: array<string, mixed>}> */
     private static array $requests = [];
 
     public static function reset(): void
     {
         self::$nextResponse = null;
+        self::$responsesTo = [];
         self::$requests = [];
     }
 
     public static function respondWith(MockResponse $response): void
     {
         self::$nextResponse = $response;
+    }
+
+    /**
+     * Ma pierwszeństwo przed respondWith(), które dotyczy wszystkich żądań.
+     */
+    public static function respondTo(string $method, string $url, MockResponse $response): void
+    {
+        self::$responsesTo[$method.' '.$url] = $response;
     }
 
     /**
@@ -42,8 +54,8 @@ trait FakeHttpService
     {
         self::$requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
-        return self::$nextResponse ?? self::defaultResponse();
+        return self::$responsesTo[$method.' '.$url] ?? self::$nextResponse ?? self::defaultResponse($method, $url);
     }
 
-    abstract private static function defaultResponse(): MockResponse;
+    abstract private static function defaultResponse(string $method, string $url): MockResponse;
 }

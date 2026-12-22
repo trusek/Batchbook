@@ -4,7 +4,10 @@ Aplikacja sprawdza usługi, od których zależy, a których awarii nie widać od
 
 - **Kopie zapasowe bazy**: plik stanu zapisany przez `backup-db.sh`. Nie działają, gdy ostatni przebieg się nie udał (np. pendrive niezamontowany), był ponad 26 godzin temu (cron kopii nie działa, wystarczy jedna pominięta kopia) albo pliku stanu nie ma.
 - **Zgłaszanie uwag (GitHub)**: odczyt repozytorium z `GITHUB_TOKEN`, bez zakładania issue. Nie działa przy braku tokena, tokenie odrzuconym lub wygasłym, niedostępnym GitHubie i gdy token wygasa w ciągu 14 dni. Uprawnień tokena (dostęp do repozytorium, zapis issue) nie sprawdza: repozytorium jest publiczne, więc odczyt udaje się każdym ważnym tokenem, a zapisu nie da się sprawdzić bez zakładania issue.
-- **Discord (przypomnienia)**: odczyt webhooka (`GET` na `DISCORD_WEBHOOK_URL`), bez wysyłania wiadomości.
+- **Discord (przypomnienia)**: każda skonfigurowana droga osobno, bez wysyłania wiadomości, więc działający webhook nie ukrywa awarii bota. Działa, gdy działa wszystko, co jest skonfigurowane, i jest przynajmniej jedna droga wysyłki: sam webhook albo sam bot wystarczy. Opis wymienia wszystkie znalezione problemy. Zmienne opisuje [konfiguracja przypomnień](przypomnienia.md#konfiguracja).
+  - **Bot**: Discord przyjmuje token (`GET /applications/@me`), a bot widzi kanał (`GET /channels/<ID>`). Bot jest skonfigurowany, gdy ustawiona jest choć jedna ze zmiennych `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`, `DISCORD_PUBLIC_KEY` i `DISCORD_OWNER_ID`; brak którejś z pozostałych to wtedy problem, a opis ją nazywa. Prawa bota do pisania na kanale nie sprawdza: jego brak widać dopiero w [logu](logi.md) jako wysyłkę przez webhook albo nieudaną.
+  - **Odbiór kliknięć**: adres w ustawieniach aplikacji Discorda (pole `interactions_endpoint_url`) jest taki sam, jak wynika z `APP_URL`, czyli `<APP_URL>/discord/klikniecia`. Discord sam usuwa ten adres, gdy aplikacja źle sprawdza podpisy. Problemem jest też pusty `APP_URL` i błędnie wpisany `DISCORD_PUBLIC_KEY`. Tego, czy Funnel działa, nie sprawdza.
+  - **Webhook**: odczyt webhooka (`GET` na `DISCORD_WEBHOOK_URL`).
 - **Logowanie**: hash hasła Właściciela w `OWNER_PASSWORD_HASH`. Nie działa, gdy jest pusty albo nie jest hashem hasła (np. wpisany bez apostrofów, więc Compose zjadł znaki `$`). Patrz [Logowanie](logowanie.md).
 
 Ostatni wynik każdej usługi jest w pliku `var/data/service-status.json` (nadpisywany przy każdym sprawdzeniu, bez historii), a nie w bazie: inaczej codzienne sprawdzenie zmieniałoby bazę i skrypt kopii zapisywałby nową kopię każdej nocy.
@@ -18,4 +21,4 @@ php bin/console app:health:check            # sprawdza, zapisuje wynik, o proble
 php bin/console app:health:check --dry-run  # sprawdza i zapisuje, ale treść wiadomości tylko wypisuje
 ```
 
-Gdy nie działa sam Discord, wiadomość nie dojdzie: wtedy widać to tylko po kropce. Testy nie łączą się z GitHubem ani Discordem (`tests/Fake/`), a plik stanu kopii zapisują same (`AppWebTestCase::backupRan()`).
+Gdy zepsute są wszystkie drogi wysyłki na Discorda, wiadomość nie dojdzie: wtedy widać to tylko po kropce. Testy nie łączą się z GitHubem ani Discordem (`tests/Fake/`), a plik stanu kopii zapisują same (`AppWebTestCase::backupRan()`).
