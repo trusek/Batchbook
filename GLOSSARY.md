@@ -30,7 +30,7 @@ Wszystkie wpisy nastawu ułożone chronologicznie, łącznie z anulowanymi.
 _Unikaj_: historia, timeline
 
 **Przypomnienie** (kod: `Reminder`):
-Poranna wiadomość na Discordzie z listą **Planów**, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, oraz wszystkich **Planów zaległych**. Najwyżej jedna dziennie; gdy nie ma takich planów, nie powstaje. Przypomina o wpisach, niczego w nich nie zmienia.
+Poranna wiadomość na Discordzie z listą **Planów**, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, oraz wszystkich **Planów zaległych**. Najwyżej jedna dziennie; gdy nie ma takich planów, nie powstaje. Samo niczego we wpisach nie zmienia, ale Właściciel może z niego oznaczyć **Plan** jako zrobiony albo anulowany.
 _Unikaj_: powiadomienie, alert, notyfikacja
 
 **Stan usług** (kod: `ServiceHealth`):
@@ -42,7 +42,7 @@ Numer wydania aplikacji (np. 1.0), nadawany tagiem przy wydaniu; ponowne wdroże
 _Unikaj_: release, build
 
 **Właściciel**:
-Osoba, która prowadzi dziennik, jedyna z prawem zapisu. Po zalogowaniu hasłem zakłada, zmienia i usuwa nastawy i wpisy, zgłasza uwagi i widzi stan usług.
+Osoba, która prowadzi dziennik, jedyna z prawem zapisu. Po zalogowaniu hasłem zakłada, zmienia i usuwa nastawy i wpisy, zgłasza uwagi i widzi stan usług. Na Discordzie rozpoznawany po swoim koncie, może tam tylko oznaczać **Plany** z **Przypomnienia** jako zrobione albo anulowane.
 _Unikaj_: admin, administrator, użytkownik, konto
 
 **Gość**:
