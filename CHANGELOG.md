@@ -26,6 +26,10 @@ Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1
 
 - Po odrzuconej edycji nastawu albo wpisu błędne dane widać tylko w polach formularza. Reszta strony (tytuł, pasek boczny, pytanie o usunięcie, etykieta edycji wpisu) pokazuje to, co jest zapisane ([#123](https://github.com/trusek/Batchbook/issues/123)).
 
+### Bezpieczeństwo
+
+- Zaktualizowane biblioteki, z których korzysta aplikacja (m.in. Symfony 7.4 i Twig): nowe wersje usuwają wszystkie znane luki zgłaszane przez `composer audit`, 41 w 12 pakietach ([#125](https://github.com/trusek/Batchbook/issues/125)).
+
 ## [1.0] - 2026-12-22
 
 Initial release
