@@ -11,7 +11,7 @@ Jak wdrożyć: [README: Wdrożenie na serwer domowy](../../README.md#wdrożenie-
 
 Nowa **Wersja** albo powrót do poprzedniej: idź krokami z [`docs/wydania.md`](../wydania.md). Tu są tylko szczegóły samego skryptu.
 
-Wdraża się tylko z czystego drzewa na commicie z tagiem `vX.Y`; inaczej `bin/deploy.ps1` odmawia przed budowaniem ([README](../../README.md#wdrożenie-na-serwer-domowy)). Numer **Wersji** wybiera właściciel: nie zakładaj tagu bez jego zgody, także po to, żeby przejść blokadę.
+Numer **Wersji** wybiera właściciel: nie zakładaj ani nie zmieniaj tagu bez jego zgody, także po to, żeby przejść [blokadę skryptu](../../README.md#wdrożenie-na-serwer-domowy).
 
 `bin/deploy.ps1` wypisuje pełny log builda (kilkadziesiąt KB). Przekieruj go do pliku i czytaj koniec:
 
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log;
 
 ## Podgląd instancji
 
-Obrazy to `batchbook:X.Y` (5 najpóźniej wgranych) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([README](../../README.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: z dziennika wynika kolejność usuwania obrazów. Co działa i z którego commita:
+Obrazy to `batchbook:X.Y` ([które zostają](../../README.md#dziennik-wdrożeń)) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([README](../../README.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: wynika z nich kolejność usuwania obrazów i poprzednia Wersja. Wyjątek: po odtworzeniu bazy usuwa się `deployments.pending` ([workflow powrotu](../wydania.md#powrót-do-poprzedniej-wersji)). Co działa i z którego commita:
 
 ```sh
 ssh serwer "tail -n 10 batchbook/deployments.log"

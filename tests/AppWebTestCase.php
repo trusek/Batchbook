@@ -97,7 +97,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutGitHubToken(): void
     {
-        $this->withEmptyEnv('GITHUB_TOKEN');
+        $this->withEnv('GITHUB_TOKEN', '');
     }
 
     /**
@@ -105,7 +105,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutDiscordWebhook(): void
     {
-        $this->withEmptyEnv('DISCORD_WEBHOOK_URL');
+        $this->withEnv('DISCORD_WEBHOOK_URL', '');
     }
 
     /**
@@ -113,7 +113,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withoutAppUrl(): void
     {
-        $this->withEmptyEnv('APP_URL');
+        $this->withEnv('APP_URL', '');
     }
 
     /**
@@ -121,8 +121,7 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withOwnerPasswordHash(string $hash): void
     {
-        $this->withEmptyEnv('OWNER_PASSWORD_HASH');
-        $_ENV['OWNER_PASSWORD_HASH'] = $_SERVER['OWNER_PASSWORD_HASH'] = $hash;
+        $this->withEnv('OWNER_PASSWORD_HASH', $hash);
     }
 
     /**
@@ -141,14 +140,13 @@ abstract class AppWebTestCase extends WebTestCase
      */
     protected function withVersion(string $version): void
     {
-        $this->withEmptyEnv('APP_VERSION');
-        $_ENV['APP_VERSION'] = $_SERVER['APP_VERSION'] = $version;
+        $this->withEnv('APP_VERSION', $version);
     }
 
-    private function withEmptyEnv(string $name): void
+    private function withEnv(string $name, string $value): void
     {
         $this->savedEnv[$name] ??= (string) ($_ENV[$name] ?? $_SERVER[$name] ?? '');
-        $_ENV[$name] = $_SERVER[$name] = '';
+        $_ENV[$name] = $_SERVER[$name] = $value;
     }
 
     /**

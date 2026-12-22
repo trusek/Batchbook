@@ -38,7 +38,7 @@ Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, 
 _Unikaj_: health check, monitoring (w UI)
 
 **Wersja**:
-Numer wydania aplikacji (np. 1.0), nadawany przy każdym wdrożeniu na serwer. Widzi go tylko Właściciel, na stronie stanu usług.
+Numer wydania aplikacji (np. 1.0), nadawany tagiem przy wydaniu; ponowne wdrożenie go nie zmienia. Widzi go tylko Właściciel, na stronie stanu usług.
 _Unikaj_: release, build
 
 **Właściciel**:
