@@ -39,7 +39,20 @@ Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii ro
 
    Gotowe, gdy znasz treść każdego PR-a, każdego commita bez PR-a i każdej nowej migracji z listy.
 
-3. **Numer i release notes.** Zaproponuj numer: kolejny MINOR (po 1.9 jest 1.10) albo nowy MAJOR z MINOR 0; wagę zmian ocenia Właściciel. Dopisz wpis na górze listy w [`CHANGELOG.md`](../CHANGELOG.md), w opisanym tam formacie. Wpis Wersji 1.0 to jedno zdanie bez sekcji: „Pierwsza wersjonowana wersja.” Gotowe, gdy każda pozycja z kroku 2 jest we wpisie, a `git status --short` pokazuje tylko `CHANGELOG.md`.
+3. **Numer i release notes.** Zaproponuj numer: kolejny MINOR (po 1.9 jest 1.10) albo nowy MAJOR z MINOR 0; wagę zmian ocenia Właściciel. W [`CHANGELOG.md`](../CHANGELOG.md), według zasad z jego początku:
+
+   - Porównaj „Niewydane” z listą z kroku 2 i dopisz brakujące istotne zmiany oraz każdą nową migrację.
+   - Pod nagłówkiem `## [Niewydane]` wstaw `## [X.Y] - RRRR-MM-DD` z dzisiejszą datą, tak żeby cała treść przeszła do nowej Wersji, a „Niewydane” zostało puste.
+   - Na końcu pliku ustaw linki (`W.Z` to poprzednia Wersja):
+
+     ```markdown
+     [Niewydane]: https://github.com/trusek/Batchbook/compare/vX.Y...HEAD
+     [X.Y]: https://github.com/trusek/Batchbook/compare/vW.Z...vX.Y
+     ```
+
+   Wpis Wersji 1.0 to samo „Initial release”, bez sekcji i dopisków, z linkiem `[1.0]: https://github.com/trusek/Batchbook/releases/tag/v1.0`.
+
+   Gotowe, gdy każda istotna zmiana i każda migracja z kroku 2 jest we wpisie (poza 1.0), a `git status --short` pokazuje tylko `CHANGELOG.md`.
 
 4. **Akceptacja Właściciela.** Właściciel zatwierdza numer i pełną treść wpisu. Zgoda obejmuje kroki 5–9, czyli także publikację na GitHubie i wdrożenie. Agent pokazuje numer i treść i kończy turę; dalej idzie dopiero po wyraźnej zgodzie, a po każdej poprawce pyta ponownie. Rezygnacja z wydania: `git restore CHANGELOG.md`.
 
@@ -55,14 +68,14 @@ Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii ro
 
    Gotowe, gdy status to `## main...origin/main [ahead 1]`, bez plików.
 
-6. **Tag.** Notatki idą z `CHANGELOG.md` przez plik w UTF-8 bez BOM, ten sam dla tagu i GitHub Release. `--cleanup=whitespace`, bo domyślnie git usuwa z opisu tagu linie od `#`, czyli nagłówki sekcji:
+6. **Tag.** Notatki idą z `CHANGELOG.md` przez plik w UTF-8 bez BOM, ten sam dla tagu i GitHub Release. `--cleanup=whitespace`, bo domyślnie git usuwa z opisu tagu linie od `#`, czyli nagłówki sekcji. Linki z końca `CHANGELOG.md` do notatek nie wchodzą:
 
    ```powershell
    [Console]::OutputEncoding = [Text.Encoding]::UTF8
    $v = 'X.Y'
    $notes = "$env:TEMP\batchbook-notes.md"
    $changelog = [IO.File]::ReadAllText("$PWD\CHANGELOG.md") -replace "`r", ''
-   $entry = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($v)) .*?\n(.+?)(?=^## |\z)")
+   $entry = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($v))\] .*?\n(.+?)(?=^## |^\[|\z)")
    if (-not $entry.Success) { throw "Brak wpisu $v w CHANGELOG.md" }
    [IO.File]::WriteAllText($notes, $entry.Groups[1].Value.Trim() + "`n")
    git tag -a "v$v" --cleanup=whitespace -F $notes
@@ -120,7 +133,7 @@ Wdrożenie wypisuje na końcu skrót tych kroków z numerem poprzedniej Wersji. 
 3. **Decyzja Właściciela o bazie**, zanim cokolwiek przestawisz:
 
    - **Odtworzenie kopii.** Baza wraca do stanu sprzed migracji, a wszystko, co Właściciel zapisał od tamtej pory, ginie. Właściwa kopia: weź **najwcześniejszą** migrację z kroku 2 i `kopię bazy` z **ostatniego** wpisu, w którym ta migracja występuje. Kopie z późniejszych migracji mają już część nowego schematu, a powtórzona migracja znaczy, że bazę po drodze odtwarzano i wcześniejsza kopia jest za stara.
-   - **Powrót na nowszym schemacie.** Dane zostają, a stary kod działa na bazie, której nie zna. Aplikacja wystartuje i tylko ostrzeże o nieznanych migracjach. Zwykle bezpieczne, gdy migracje tylko dodały tabelę albo kolumnę z wartością domyślną; ryzykowne, gdy coś usunęły, zmieniły albo przeliczyły. Co robią, mówi sekcja „Migracje bazy” w [`CHANGELOG.md`](../CHANGELOG.md) i pliki w `migrations/`.
+   - **Powrót na nowszym schemacie.** Dane zostają, a stary kod działa na bazie, której nie zna. Aplikacja wystartuje i tylko ostrzeże o nieznanych migracjach. Zwykle bezpieczne, gdy migracje tylko dodały tabelę albo kolumnę z wartością domyślną; ryzykowne, gdy coś usunęły, zmieniły albo przeliczyły. Co robią, mówią pozycje z nazwą migracji w [`CHANGELOG.md`](../CHANGELOG.md) i pliki w `migrations/`.
 
    Agent przedstawia obie możliwości z nazwami migracji, nazwą i datą kopii i czeka na wybór.
 

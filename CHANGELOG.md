@@ -1,32 +1,16 @@
-# Historia Wersji
+# Changelog
 
-Release notes każdej **Wersji** ([`GLOSSARY.md`](GLOSSARY.md)), od najnowszej. Wpis powstaje przy wydaniu ([workflow](docs/wydania.md#wydanie-nowej-wersji)), w commicie, na którym stoi tag. Ta sama treść jest w opisie tagu i w GitHub Release.
+Wszystkie istotne zmiany w aplikacji są opisane w tym pliku.
 
-Format wpisu:
+Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/). **Wersja** ([`GLOSSARY.md`](GLOSSARY.md)) ma numer MAJOR.MINOR; projekt nie stosuje wersjonowania semantycznego, wagę zmian ocenia Właściciel.
 
-```markdown
-## X.Y (RRRR-MM-DD)
+- Sekcje, w tej kolejności, puste pomijamy: Dodane, Zmienione, Zdezaprobowane, Usunięte, Naprawione, Bezpieczeństwo.
+- Zmiana trafia do „Niewydane” razem z kodem, w tym samym PR-ze. Przy wydaniu „Niewydane” staje się wpisem Wersji ([workflow](docs/wydania.md#wydanie-nowej-wersji)).
+- Piszemy dla ludzi: po polsku, słowami ze słownika, z linkiem do issue albo PR-a. Zmiany bez znaczenia dla używania i wdrażania aplikacji (testy, refaktoryzacja) pomijamy.
+- Pozycja, która zmienia bazę, podaje nazwę migracji (`VersionRRRRMMDDGGMMSS`): przy powrocie do poprzedniej Wersji od niej zależy decyzja o bazie.
 
-### Nowe
+## [Niewydane]
 
-- Co Właściciel albo Gość może teraz zrobić ([#12](https://github.com/trusek/Batchbook/issues/12))
+Initial release
 
-### Poprawki
-
-- Co działało źle, a teraz działa
-
-### Zmiany techniczne
-
-- Zmiany, których nie widać w aplikacji: wdrożenie, narzędzia, testy, dokumentacja
-
-### Migracje bazy
-
-- `VersionRRRRMMDDGGMMSS`: jedno zdanie, co zmienia w bazie
-```
-
-- Po polsku, słowami ze słownika, z punktu widzenia osoby używającej aplikacji.
-- Jedna pozycja na PR albo commit bez PR-a, z linkiem do issue, a gdy go nie ma, do PR-a.
-- Sekcję bez pozycji pomiń. Wyjątek: „Migracje bazy” jest zawsze, bez migracji z treścią „brak”.
-- Numer w nagłówku bez `v`, po nim spacja i data: po nagłówku workflow wydania znajduje notatki.
-
-<!-- Wpisy poniżej, najnowszy na górze. -->
+[Niewydane]: https://github.com/trusek/Batchbook/commits/main
