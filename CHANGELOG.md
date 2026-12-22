@@ -22,6 +22,10 @@ Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1
 - „Logowanie” w Stanie usług obejmuje hasło i Klucz: wymienia dostępne sposoby i zgłasza uszkodzoną wartość także wtedy, gdy drugi sposób działa ([#119](https://github.com/trusek/Batchbook/issues/119)).
 - Stan usług sprawdza na Discordzie każdą skonfigurowaną drogę: bota (token i dostęp do kanału), odbiór kliknięć (adres w panelu Discorda zgodny z `APP_URL`) i webhook, więc działający webhook nie ukrywa awarii bota. Niepełna konfiguracja bota też jest problemem, a sam bot bez webhooka albo sam webhook bez bota działa. Opis wymienia wszystkie problemy i mówi, co poprawić ([#112](https://github.com/trusek/Batchbook/issues/112)).
 
+### Naprawione
+
+- Po odrzuconej edycji nastawu albo wpisu błędne dane widać tylko w polach formularza. Reszta strony (tytuł, pasek boczny, pytanie o usunięcie, etykieta edycji wpisu) pokazuje to, co jest zapisane ([#123](https://github.com/trusek/Batchbook/issues/123)).
+
 ## [1.0] - 2026-12-22
 
 Initial release
