@@ -16,6 +16,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class ReminderTest extends AppWebTestCase
 {
+    use BatchesWithEntries;
+
     private const TODAY = '2026-03-15';
     private const WEBHOOK_URL = 'https://discord.com/api/webhooks/1/test-token';
     private const APP_URL = 'http://batchbook.test';
@@ -43,8 +45,8 @@ final class ReminderTest extends AppWebTestCase
 
     public function testOverduePlansGoToOverdueSectionAtTheStartWithBatchNoteAndLink(): void
     {
-        $merlot = $this->addPlansBeforeTheirDay('Merlot 2026', ['2026-03-08' => 'zlać znad osadu']);
-        $ipa = $this->addPlansBeforeTheirDay('IPA', ['2026-03-14' => 'chmielenie na zimno', '2026-03-16' => 'butelkowanie']);
+        $merlot = $this->addPlans('Merlot 2026', ['2026-03-08' => 'zlać znad osadu']);
+        $ipa = $this->addPlans('IPA', ['2026-03-14' => 'chmielenie na zimno', '2026-03-16' => 'butelkowanie']);
 
         $this->sendReminders();
 
@@ -60,7 +62,7 @@ final class ReminderTest extends AppWebTestCase
 
     public function testOnlyOverduePlansStillGiveReminder(): void
     {
-        $this->addPlansBeforeTheirDay('Wino z aronii', ['2026-03-12' => 'zlać']);
+        $this->addPlans('Wino z aronii', ['2026-03-12' => 'zlać']);
 
         $result = $this->sendReminders();
 
@@ -78,7 +80,7 @@ final class ReminderTest extends AppWebTestCase
             $entries[] = ['2026-03-16', sprintf('jutro %02d ', $i).str_repeat('x', 150)];
             $entries[] = ['2026-03-18', sprintf('za 3 dni %02d ', $i).str_repeat('x', 150)];
         }
-        $this->addPlansBeforeTheirDay('Wino z aronii', $entries);
+        $this->addPlans('Wino z aronii', $entries);
 
         $this->sendReminders();
 
@@ -110,17 +112,23 @@ final class ReminderTest extends AppWebTestCase
     }
 
     /**
-     * Wpis dodany z dzisiejszą datą i przesunięty w edycji na później zostaje zrobiony.
+     * Zrobiony wpis nie może dostać przyszłej daty w edycji, więc każdy jest dodany przy zegarze ustawionym na jego dzień.
      */
     public function testDoneEntriesInThreeDaysAndTomorrowAreLeftOut(): void
     {
-        $this->addBatchWithEntries('Wino z aronii', [
-            '2026-03-15' => 'zrobiony, za 3 dni',
-            '2026-03-16' => 'plan na jutro',
-        ]);
-        $this->addEntry('zrobiony, jutro', '2026-03-15');
-        $this->editEntry('zrobiony, za 3 dni', ['entry_edit[occurredAt]' => '2026-03-18']);
-        $this->editEntry('zrobiony, jutro', ['entry_edit[occurredAt]' => '2026-03-16']);
+        $this->addBatchWithEntries('Wino z aronii', ['2026-03-16' => 'plan na jutro']);
+        $this->setNow('2026-03-16 12:00');
+        $this->addEntry('zrobiony, jutro', '2026-03-16');
+        $this->setNow('2026-03-18 12:00');
+        $this->addEntry('zrobiony, za 3 dni', '2026-03-18');
+        $this->setNow(self::DEFAULT_NOW);
+        $journal = $this->openBatch('Wino z aronii');
+        self::assertSame([
+            ['18.03.2026', 'zrobiony, za 3 dni'],
+            ['16.03.2026', 'zrobiony, jutro'],
+            ['16.03.2026', 'plan na jutro'],
+        ], $this->journal($journal));
+        self::assertCount(1, $journal->filter('[data-entry-plan]'), 'Planem jest tylko „plan na jutro”.');
 
         $this->sendReminders();
 
@@ -129,7 +137,7 @@ final class ReminderTest extends AppWebTestCase
 
     public function testPlanForTodayIsLeftOut(): void
     {
-        $this->addPlansBeforeTheirDay('Wino z aronii', ['2026-03-15' => 'plan na dziś', '2026-03-16' => 'plan na jutro']);
+        $this->addPlans('Wino z aronii', ['2026-03-15' => 'plan na dziś', '2026-03-16' => 'plan na jutro']);
 
         $this->sendReminders();
 
@@ -415,44 +423,6 @@ final class ReminderTest extends AppWebTestCase
     private function withoutLinks(string $message): string
     {
         return (string) preg_replace('/ → \S+$/mu', '', $message);
-    }
-
-    /**
-     * Wpis z datą do dziś włącznie jest od razu zrobiony, więc plany na dziś i zaległe dodaje przy zegarze cofniętym
-     * przed ich dzień, a potem wraca do domyślnego dnia testów.
-     *
-     * @param array<string, string>|list<array{string, string}> $entries jak w addBatchWithEntries, daty od 02.03.2026
-     *
-     * @return string ścieżka strony nastawu, np. /nastawy/7
-     */
-    private function addPlansBeforeTheirDay(string $name, array $entries): string
-    {
-        $this->setNow('2026-03-01 12:00');
-        $path = $this->addBatchWithEntries($name, $entries);
-        $this->setNow(self::DEFAULT_NOW);
-
-        return $path;
-    }
-
-    /**
-     * @param array<string, string>|list<array{string, string}> $entries data wpisu (rrrr-mm-dd) => notatka
-     *                                                                     albo lista par [data, notatka]
-     *
-     * @return string ścieżka strony nastawu, np. /nastawy/7
-     */
-    private function addBatchWithEntries(string $name, array $entries): string
-    {
-        $this->addBatch($name);
-        $this->openBatch($name);
-        $path = $this->client->getRequest()->getPathInfo();
-
-        foreach ($entries as $occurredAt => $note) {
-            [$occurredAt, $note] = \is_array($note) ? $note : [(string) $occurredAt, $note];
-            $this->addEntry($note, $occurredAt);
-            self::assertResponseIsSuccessful();
-        }
-
-        return $path;
     }
 
     /**

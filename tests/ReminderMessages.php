@@ -16,28 +16,6 @@ trait ReminderMessages
     private const TEXT_DISPLAY = 10;
 
     /**
-     * Zegar cofnięty na czas dodawania, bo wpis z datą do dziś włącznie byłby od razu zrobiony, a nie zaległy.
-     *
-     * @param list<array{string, string}> $plans data (od 02.03.2026) i notatka
-     *
-     * @return string ścieżka strony nastawu, np. /nastawy/7
-     */
-    private function addPlans(string $batch, array $plans): string
-    {
-        $this->setNow('2026-03-01 12:00');
-        $this->addBatch($batch);
-        $this->openBatch($batch);
-        $path = $this->client->getRequest()->getPathInfo();
-        foreach ($plans as [$date, $note]) {
-            $this->addEntry($note, $date);
-            self::assertResponseIsSuccessful();
-        }
-        $this->setNow(self::DEFAULT_NOW);
-
-        return $path;
-    }
-
-    /**
      * @return array<string, mixed> wiadomość wysłana przez bota, tak jak Discord odsyła ją potem w kliknięciu
      */
     private function sendReminder(): array

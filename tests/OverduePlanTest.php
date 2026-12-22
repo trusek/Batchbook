@@ -2,14 +2,14 @@
 
 namespace App\Tests;
 
-use Symfony\Component\DomCrawler\Crawler;
-
 /**
  * Plan zaległy: sam upływ czasu nie robi z planu wpisu zrobionego, więc po swoim dniu plan dalej wisi w planach,
  * wyróżniony, i nie udaje ostatniej czynności nastawu.
  */
 final class OverduePlanTest extends AppWebTestCase
 {
+    use DashboardSections;
+
     public function testOverduePlanKeepsPlanTagAndLeadsUpcomingPlansHighlighted(): void
     {
         $this->addBatch('Wino z aronii');
@@ -66,33 +66,7 @@ final class OverduePlanTest extends AppWebTestCase
         $this->setNow('2026-03-17 09:00');
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame(['nastawione'], $this->notes($dashboard, 'Ostatnia aktywność'));
+        self::assertSame(['nastawione'], $this->feedNotes($dashboard, 'Ostatnia aktywność'));
         self::assertSame(['Wino z aronii' => '10.03.2026'], $this->lastEntryDates($dashboard));
-    }
-
-    /**
-     * @return list<array{string, bool}> notatka, czy wyróżniony jako zaległy
-     */
-    private function upcomingPlans(Crawler $dashboard): array
-    {
-        return $this->feedEntries($dashboard, 'Najbliższe plany')->each(static fn (Crawler $e): array => [
-            trim($e->filter('[data-feed-note]')->text()),
-            null !== $e->attr('data-overdue'),
-        ]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function notes(Crawler $dashboard, string $heading): array
-    {
-        return $this->feedEntries($dashboard, $heading)->each(static fn (Crawler $e): string => trim($e->filter('[data-feed-note]')->text()));
-    }
-
-    private function feedEntries(Crawler $dashboard, string $heading): Crawler
-    {
-        return $dashboard->filter('main section')
-            ->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === $heading)
-            ->filter('[data-feed-entry]');
     }
 }

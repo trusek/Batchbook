@@ -6,6 +6,8 @@ use Symfony\Component\DomCrawler\Form;
 
 final class DeleteEntryTest extends AppWebTestCase
 {
+    use EntryEditing;
+
     /**
      * Scenariusz 5 (Poprawka): gdy edytuję lub usunę wpis, wtedy dziennik się aktualizuje, a usunięty wpis znika.
      */

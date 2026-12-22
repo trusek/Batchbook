@@ -2,14 +2,14 @@
 
 namespace App\Tests;
 
-use Symfony\Component\DomCrawler\Crawler;
-
 /**
  * Dane demo: polecenie app:seed-demo wypełnia pustą bazę nastawami z wpisami zrobionymi i Planami
  * względem zegara, żeby aplikację dało się obejrzeć bez ręcznego wpisywania (README: „Dane demo”).
  */
 final class SeedDemoTest extends AppWebTestCase
 {
+    use DashboardSections;
+
     public function testDashboardShowsPlansAndActivityAfterSeeding(): void
     {
         $result = $this->console(['command' => 'app:seed-demo']);
@@ -17,8 +17,8 @@ final class SeedDemoTest extends AppWebTestCase
         self::assertSame(0, $result['exitCode'], $result['errorOutput']);
         $dashboard = $this->client->request('GET', '/');
         self::assertResponseIsSuccessful();
-        self::assertGreaterThan(0, $this->feedEntries($dashboard, 'Najbliższe plany'));
-        self::assertGreaterThan(0, $this->feedEntries($dashboard, 'Ostatnia aktywność'));
+        self::assertNotEmpty($this->feedNotes($dashboard, 'Najbliższe plany'));
+        self::assertNotEmpty($this->feedNotes($dashboard, 'Ostatnia aktywność'));
     }
 
     public function testSeedsThirtyBatchesOneWithLongJournalAndHidesDeletedOnes(): void
@@ -65,13 +65,5 @@ final class SeedDemoTest extends AppWebTestCase
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
         self::assertArrayNotHasKey('Mój nastaw', $sidebar);
         self::assertArrayHasKey('Wino truskawkowe', $sidebar);
-    }
-
-    private function feedEntries(Crawler $dashboard, string $heading): int
-    {
-        return $dashboard->filter('main section')
-            ->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === $heading)
-            ->filter('[data-feed-entry]')
-            ->count();
     }
 }

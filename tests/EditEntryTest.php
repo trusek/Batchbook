@@ -4,6 +4,8 @@ namespace App\Tests;
 
 final class EditEntryTest extends AppWebTestCase
 {
+    use EntryEditing;
+
     public function testEditedEntryMovesToItsPlaceInJournal(): void
     {
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
@@ -61,9 +63,9 @@ final class EditEntryTest extends AppWebTestCase
         self::assertCount(1, $focused);
         self::assertSame('entry_edit[note]', $focused->attr('name'));
 
-        $page = $this->client->submitForm('Zapisz', ['entry_edit[note]' => '']);
+        $this->openBatch('Wino z aronii');
+        $page = $this->editEntryExpectingRejection('zlano znad osadu', ['entry_edit[note]' => '']);
 
-        self::assertResponseStatusCodeSame(422);
         $focused = $page->filter('[autofocus]');
         self::assertCount(1, $focused);
         self::assertSame('entry_edit[note]', $focused->attr('name'));
@@ -105,9 +107,8 @@ final class EditEntryTest extends AppWebTestCase
         $this->openBatch('Wino z aronii');
         $this->addEntry('dodano pożywkę', '2026-03-10');
 
-        $crawler = $this->editEntry('dodano pożywkę', ['entry_edit[note]' => " \n "]);
+        $crawler = $this->editEntryExpectingRejection('dodano pożywkę', ['entry_edit[note]' => " \n "]);
 
-        self::assertResponseStatusCodeSame(422);
         self::assertStringContainsString('Wpisz notatkę.', $crawler->filter('#entry_edit_note')->ancestors()->first()->text());
         self::assertSame([['10.03.2026', 'dodano pożywkę']], $this->journal($this->openBatch('Wino z aronii')));
     }
@@ -118,9 +119,8 @@ final class EditEntryTest extends AppWebTestCase
         $this->openBatch('Wino z aronii');
         $this->addEntry('dodano pożywkę', '2026-03-10');
 
-        $crawler = $this->editEntry('dodano pożywkę', ['entry_edit[occurredAt]' => '']);
+        $crawler = $this->editEntryExpectingRejection('dodano pożywkę', ['entry_edit[occurredAt]' => '']);
 
-        self::assertResponseStatusCodeSame(422);
         self::assertStringContainsString('Podaj datę wpisu.', $crawler->filter('#entry_edit_occurredAt')->ancestors()->first()->text());
         self::assertSame([['10.03.2026', 'dodano pożywkę']], $this->journal($this->openBatch('Wino z aronii')));
     }

@@ -9,6 +9,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class DashboardTest extends AppWebTestCase
 {
+    use DashboardSections;
+
     public function testShowsUpcomingPlansAscendingAndRecentActivityDescendingAcrossBatches(): void
     {
         $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
@@ -29,7 +31,7 @@ final class DashboardTest extends AppWebTestCase
             ['18.03.2026', 'Wino z aronii', 'sprawdzić Blg'],
             ['20.03.2026', 'Piwo pszeniczne', 'zlać do butelek'],
         ], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSame('2026-03-16', $this->feedSection($dashboard, 'Najbliższe plany')->filter('[data-feed-entry] time')->attr('datetime'));
+        self::assertSame('2026-03-16', $this->feedEntries($dashboard, 'Najbliższe plany')->filter('time')->attr('datetime'));
         self::assertSame([
             ['15.03.2026', 'Piwo pszeniczne', 'zadano drożdże'],
             ['12.03.2026', 'Piwo pszeniczne', 'zacieranie'],
@@ -93,7 +95,7 @@ final class DashboardTest extends AppWebTestCase
         $this->addEntry('nastawiono');
 
         $dashboard = $this->client->request('GET', '/');
-        $this->client->click($this->feedSection($dashboard, 'Ostatnia aktywność')->selectLink('Wino z aronii')->link());
+        $this->client->click($this->feedEntries($dashboard, 'Ostatnia aktywność')->selectLink('Wino z aronii')->link());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Wino z aronii');
@@ -108,25 +110,15 @@ final class DashboardTest extends AppWebTestCase
         self::assertSelectorTextContains('h1', 'Nowy nastaw');
     }
 
-    private function feedSection(Crawler $dashboard, string $heading): Crawler
-    {
-        $section = $dashboard->filter('main section')->reduce(
-            static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === $heading,
-        );
-        self::assertCount(1, $section, sprintf('Brak sekcji „%s” na pulpicie.', $heading));
-
-        return $section;
-    }
-
     /**
      * @return list<array{string, string, string}> czas wpisu, nazwa nastawu, notatka
      */
     private function feed(Crawler $dashboard, string $heading): array
     {
-        return $this->feedSection($dashboard, $heading)->filter('[data-feed-entry]')->each(static fn (Crawler $e): array => [
+        return $this->feedEntries($dashboard, $heading)->each(static fn (Crawler $e): array => [
             trim($e->filter('[data-feed-occurred-at]')->text()),
             trim($e->filter('[data-feed-batch]')->text()),
-            trim($e->filter('[data-feed-note]')->text()),
+            self::feedNote($e),
         ]);
     }
 
@@ -136,8 +128,8 @@ final class DashboardTest extends AppWebTestCase
     private function planFlags(Crawler $dashboard, string $heading): array
     {
         $flags = [];
-        $this->feedSection($dashboard, $heading)->filter('[data-feed-entry]')->each(static function (Crawler $e) use (&$flags): void {
-            $flags[trim($e->filter('[data-feed-note]')->text())] = str_contains((string) $e->attr('class'), 'is-plan');
+        $this->feedEntries($dashboard, $heading)->each(static function (Crawler $e) use (&$flags): void {
+            $flags[self::feedNote($e)] = str_contains((string) $e->attr('class'), 'is-plan');
         });
 
         return $flags;
