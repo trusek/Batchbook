@@ -42,8 +42,12 @@ Numer wydania aplikacji (np. 1.0), nadawany tagiem przy wydaniu; ponowne wdroże
 _Unikaj_: release, build
 
 **Właściciel**:
-Osoba, która prowadzi dziennik, jedyna z prawem zapisu. Po zalogowaniu hasłem zakłada, zmienia i usuwa nastawy i wpisy, zgłasza uwagi i widzi stan usług. Na Discordzie rozpoznawany po swoim koncie, może tam tylko oznaczać **Plany** z **Przypomnienia** jako zrobione albo anulowane.
+Osoba, która prowadzi dziennik, jedyna z prawem zapisu. Po zalogowaniu hasłem albo **Kluczem** zakłada, zmienia i usuwa nastawy i wpisy, zgłasza uwagi i widzi stan usług. Na Discordzie rozpoznawany po swoim koncie, może tam tylko oznaczać **Plany** z **Przypomnienia** jako zrobione albo anulowane.
 _Unikaj_: admin, administrator, użytkownik, konto
+
+**Klucz**:
+Fizyczne urządzenie na USB (np. YubiKey), którym Właściciel loguje się przez dotknięcie, zamiast wpisywać hasło. Hasło i Klucz działają niezależnie: każde z nich samo wystarcza do zalogowania.
+_Unikaj_: U2F, passkey, token, drugi składnik
 
 **Gość**:
 Każdy, kto ogląda dziennik bez logowania. Widzi nastawy i ich wpisy, ale niczego nie zmienia.
