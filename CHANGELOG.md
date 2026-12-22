@@ -1,38 +1,38 @@
 # Changelog
 
-Wszystkie istotne zmiany w aplikacji są opisane w tym pliku.
+All notable changes to the application are documented in this file.
 
-Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/). **Wersja** ([`GLOSSARY.md`](GLOSSARY.md)) ma numer MAJOR.MINOR; projekt nie stosuje wersjonowania semantycznego, wagę zmian ocenia Właściciel.
+The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/). A **Version** (*Wersja* in [`GLOSSARY.md`](GLOSSARY.md)) is numbered MAJOR.MINOR; the project does not follow semantic versioning, the Owner decides how significant the changes are.
 
-- Sekcje, w tej kolejności, puste pomijamy: Dodane, Zmienione, Zdezaprobowane, Usunięte, Naprawione, Bezpieczeństwo.
-- Zmiana trafia do „Niewydane” razem z kodem, w tym samym PR-ze. Przy wydaniu „Niewydane” staje się wpisem Wersji ([workflow](docs/wydania.md#wydanie-nowej-wersji)).
-- Piszemy dla ludzi: po polsku, słowami ze słownika, z linkiem do issue albo PR-a. Zmiany bez znaczenia dla używania i wdrażania aplikacji (testy, refaktoryzacja) pomijamy.
-- Pozycja, która zmienia bazę, podaje nazwę migracji (`VersionRRRRMMDDGGMMSS`): przy powrocie do poprzedniej Wersji od niej zależy decyzja o bazie.
+- Sections, in this order, skipping empty ones: Added, Changed, Deprecated, Removed, Fixed, Security.
+- A change goes into "Unreleased" together with its code, in the same PR. On release, "Unreleased" becomes the entry of the new Version ([workflow](docs/wydania.md#wydanie-nowej-wersji)).
+- Write for people: in English, including UI names, using the English code names from the glossary where it gives them (Batch, Entry, Reminder), with a link to the issue or PR. Skip changes that do not matter for using or deploying the application (tests, refactoring).
+- An item that changes the database names its migration (`VersionYYYYMMDDHHMMSS`): the decision about the database when returning to a previous Version depends on it.
 
-## [Niewydane]
+## [Unreleased]
 
-### Dodane
+### Added
 
-- Logowanie **Kluczem**: przycisk „Zaloguj Kluczem” na stronie logowania, obok hasła. Klucz odczytuje się poleceniem `bin/read-security-key.ps1`, a wypisaną linijkę `OWNER_SECURITY_KEY` wkleja do `app.env` ([konfiguracja](docs/logowanie.md#klucz)); bez niej działa samo hasło. Wdrożenie tej zmiany jednorazowo wylogowuje wszystkie urządzenia ([#119](https://github.com/trusek/Batchbook/issues/119)).
-- Przyciski Zrobione i Anuluj pod każdym Planem w Przypomnieniu od bota: po potwierdzeniu w okienku Plan zmienia status, a wiadomość pokazuje bieżący stan swoich wpisów. Działają tylko dla konta Discord Właściciela i wymagają `DISCORD_PUBLIC_KEY` i `DISCORD_OWNER_ID` w `app.env` oraz adresu odbioru kliknięć w panelu Discorda ([konfiguracja](docs/przypomnienia.md#przyciski-zrobione-i-anuluj)); bez nich bot wysyła listę bez przycisków ([#111](https://github.com/trusek/Batchbook/issues/111)).
-- Przypomnienia i wiadomości o Stanie usług może wysyłać bot Discorda (`DISCORD_BOT_TOKEN` i `DISCORD_CHANNEL_ID` w `app.env`). Webhook jest zapasem, gdy bot nie jest skonfigurowany, zostanie odrzucony albo nie odpowie; bez bota wszystko działa jak dotąd ([#110](https://github.com/trusek/Batchbook/issues/110)).
+- **Security Key** login: a button on the login page, next to the password. Read the key with `bin/read-security-key.ps1` and paste the `OWNER_SECURITY_KEY` line it prints into `app.env` ([configuration](docs/logowanie.md#klucz)); without it, only the password works. Deploying this change logs out all devices once ([#119](https://github.com/trusek/Batchbook/issues/119)).
+- Done and Cancel buttons under every Plan in a Reminder sent by the bot: after confirmation in a dialog the Plan changes its status, and the message shows the current state of its entries. They work only for the Owner's Discord account and require `DISCORD_PUBLIC_KEY` and `DISCORD_OWNER_ID` in `app.env`, plus the interactions endpoint URL in the Discord developer portal ([configuration](docs/przypomnienia.md#przyciski-zrobione-i-anuluj)); without them the bot sends the list without buttons ([#111](https://github.com/trusek/Batchbook/issues/111)).
+- Reminders and Service Health messages can be sent by a Discord bot (`DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` in `app.env`). The webhook is the fallback when the bot is not configured, is rejected or does not respond; without a bot everything works as before ([#110](https://github.com/trusek/Batchbook/issues/110)).
 
-### Zmienione
+### Changed
 
-- „Logowanie” w Stanie usług obejmuje hasło i Klucz: wymienia dostępne sposoby i zgłasza uszkodzoną wartość także wtedy, gdy drugi sposób działa ([#119](https://github.com/trusek/Batchbook/issues/119)).
-- Stan usług sprawdza na Discordzie każdą skonfigurowaną drogę: bota (token i dostęp do kanału), odbiór kliknięć (adres w panelu Discorda zgodny z `APP_URL`) i webhook, więc działający webhook nie ukrywa awarii bota. Niepełna konfiguracja bota też jest problemem, a sam bot bez webhooka albo sam webhook bez bota działa. Opis wymienia wszystkie problemy i mówi, co poprawić ([#112](https://github.com/trusek/Batchbook/issues/112)).
+- The login check in Service Health covers both the password and the Security Key: it lists the available methods and reports a malformed value even when the other method works ([#119](https://github.com/trusek/Batchbook/issues/119)).
+- Service Health checks every configured Discord route: the bot (token and channel access), receiving button clicks (the URL in the Discord developer portal matches `APP_URL`) and the webhook, so a working webhook does not hide a bot failure. An incomplete bot configuration is also a problem, while a bot without a webhook or a webhook without a bot is fine. The description lists all problems and says what to fix ([#112](https://github.com/trusek/Batchbook/issues/112)).
 
-### Naprawione
+### Fixed
 
-- Po odrzuconej edycji nastawu albo wpisu błędne dane widać tylko w polach formularza. Reszta strony (tytuł, pasek boczny, pytanie o usunięcie, etykieta edycji wpisu) pokazuje to, co jest zapisane ([#123](https://github.com/trusek/Batchbook/issues/123)).
+- After a rejected edit of a batch or an entry, the invalid data appears only in the form fields. The rest of the page (title, sidebar, delete confirmation, entry edit label) shows what is saved ([#123](https://github.com/trusek/Batchbook/issues/123)).
 
-### Bezpieczeństwo
+### Security
 
-- Zaktualizowane biblioteki, z których korzysta aplikacja (m.in. Symfony 7.4 i Twig): nowe wersje usuwają wszystkie znane luki zgłaszane przez `composer audit`, 41 w 12 pakietach ([#125](https://github.com/trusek/Batchbook/issues/125)).
+- Updated the libraries the application uses (including Symfony 7.4 and Twig): the new versions fix all known vulnerabilities reported by `composer audit`, 41 in 12 packages ([#125](https://github.com/trusek/Batchbook/issues/125)).
 
 ## [1.0] - 2026-12-22
 
 Initial release
 
-[Niewydane]: https://github.com/trusek/Batchbook/compare/v1.0...HEAD
+[Unreleased]: https://github.com/trusek/Batchbook/compare/v1.0...HEAD
 [1.0]: https://github.com/trusek/Batchbook/releases/tag/v1.0

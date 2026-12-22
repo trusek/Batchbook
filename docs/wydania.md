@@ -41,12 +41,12 @@ Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii ro
 
 3. **Numer i release notes.** Zaproponuj numer: kolejny MINOR (po 1.9 jest 1.10) albo nowy MAJOR z MINOR 0; wagę zmian ocenia Właściciel. W [`CHANGELOG.md`](../CHANGELOG.md), według zasad z jego początku:
 
-   - Porównaj „Niewydane” z listą z kroku 2 i dopisz brakujące istotne zmiany oraz każdą nową migrację.
-   - Pod nagłówkiem `## [Niewydane]` wstaw `## [X.Y] - RRRR-MM-DD` z dzisiejszą datą, tak żeby cała treść przeszła do nowej Wersji, a „Niewydane” zostało puste.
+   - Porównaj „Unreleased” z listą z kroku 2 i dopisz brakujące istotne zmiany oraz każdą nową migrację.
+   - Pod nagłówkiem `## [Unreleased]` wstaw `## [X.Y] - RRRR-MM-DD` z dzisiejszą datą, tak żeby cała treść przeszła do nowej Wersji, a „Unreleased” zostało puste.
    - Na końcu pliku ustaw linki (`W.Z` to poprzednia Wersja):
 
      ```markdown
-     [Niewydane]: https://github.com/trusek/Batchbook/compare/vX.Y...HEAD
+     [Unreleased]: https://github.com/trusek/Batchbook/compare/vX.Y...HEAD
      [X.Y]: https://github.com/trusek/Batchbook/compare/vW.Z...vX.Y
      ```
 
@@ -82,7 +82,7 @@ Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii ro
    git show --no-patch "v$v"
    ```
 
-   Gotowe, gdy ostatnie polecenie pokazuje pełne notatki z nagłówkami i polskimi znakami oraz commit „Wydanie X.Y”.
+   Gotowe, gdy ostatnie polecenie pokazuje pełne notatki z nagłówkami oraz commit „Wydanie X.Y”.
 
 7. **Push** commita i tagu, razem albo wcale:
 
