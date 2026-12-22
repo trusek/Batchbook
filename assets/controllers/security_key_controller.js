@@ -57,7 +57,7 @@ export default class extends Controller {
                 timeout,
                 // Bez tego przeglądarka proponuje też telefon i Windows Hello.
                 hints: ['security-key'],
-                allowCredentials: [{ type: 'public-key', id: decode(credentialId), transports: ['usb', 'nfc'] }],
+                allowCredentials: [{ type: 'public-key', id: decode(credentialId), transports: ['usb'] }],
             },
         });
     }

@@ -17,8 +17,6 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 {
     private const APP_URL = 'https://dziennik.example';
     private const DOMAIN = 'dziennik.example';
-    /** framework.rate_limiter.owner_login.limit */
-    private const LOGIN_LIMIT = 5;
 
     private SoftwareSecurityKey $key;
 
@@ -108,7 +106,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->send($answer($this->key, $this->challenge()));
 
         $this->assertRejected();
-        $entries = $this->loginLog();
+        $entries = $this->loginLogEntries();
         self::assertSame(['Nieudane logowanie Kluczem.'], array_column($entries, 'message'));
         self::assertSame('203.0.113.7', $entries[0]['context']['ip'] ?? null);
         self::assertNotSame('', $entries[0]['context']['reason'] ?? '');
@@ -119,7 +117,15 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->client->request('POST', '/logowanie/klucz', server: ['CONTENT_TYPE' => 'application/json'], content: '{');
 
         $this->assertRejected();
-        self::assertCount(1, $this->loginLog());
+        self::assertCount(1, $this->loginLogEntries());
+    }
+
+    public function testOversizedAnswerIsRejectedAndLoggedBeforeParsing(): void
+    {
+        $this->send($this->key->answer($this->challenge(), self::APP_URL) + ['padding' => str_repeat('A', 20_000)]);
+
+        $this->assertRejected();
+        self::assertCount(1, $this->loginLogEntries());
     }
 
     public function testAnswerWorksOnlyOnce(): void
@@ -132,7 +138,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->send($answer);
 
         $this->assertRejected();
-        self::assertCount(1, $this->loginLog());
+        self::assertCount(1, $this->loginLogEntries());
     }
 
     public function testChallengeExpiresAfterTwoMinutes(): void
@@ -167,7 +173,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         self::assertCount(0, $login->filter('[data-login-not-configured]'));
         $rejected = $this->logIn(self::OWNER_PASSWORD);
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('Hasło nie jest ustawione na serwerze. Zaloguj się Kluczem.', $rejected->filter('main')->text());
+        self::assertStringContainsString('Logowanie hasłem jest wyłączone. Zaloguj się Kluczem.', $rejected->filter('main')->text());
 
         $this->logInWithKey();
 
@@ -384,13 +390,5 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     private function assertGuest(string $message = ''): void
     {
         self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'), $message);
-    }
-
-    /**
-     * @return list<array{message: string, context: array<string, mixed>}>
-     */
-    private function loginLog(): array
-    {
-        return array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
     }
 }

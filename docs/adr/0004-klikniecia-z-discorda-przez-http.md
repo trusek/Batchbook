@@ -10,7 +10,7 @@ Właściciel oznacza **Plany** jako zrobione albo anulowane przyciskami w **Przy
 
 ## Konsekwencje
 
-- Kto przejmie konto Discord Właściciela, może zamykać Plany z Przypomnień, ale nic więcej. Pozostały zapis nadal wymaga hasła.
+- Kto przejmie konto Discord Właściciela, może zamykać Plany z Przypomnień, ale nic więcej. Pozostały zapis nadal wymaga zalogowania (hasłem albo Kluczem).
 - Gdy Funnel nie działa, Przypomnienie przychodzi, ale jego przyciski nie działają.
 - Webhook wysyła wiadomość bez przycisków, gdy bot nie jest skonfigurowany, Discord odrzuci jego wiadomość albo nie odpowie w czasie. Po braku odpowiedzi nie wiadomo, czy wiadomość bota doszła, więc może przyjść dwa razy: wolimy to niż brak Przypomnienia.
 - Webhook ukrywałby awarię bota, dlatego **Stan usług** zgłasza każdą skonfigurowaną, a zepsutą drogę.

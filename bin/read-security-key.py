@@ -50,7 +50,7 @@ def origin_and_domain(url: str) -> tuple[str, str]:
 
 def read_key(origin: str, domain: str) -> str:
     if not WindowsClient.is_available():
-        raise ReadingFailed("Ten Windows nie obsługuje kluczy bezpieczeństwa: potrzebny jest Windows 10 1903 lub nowszy.")
+        raise ReadingFailed("Ten Windows nie pozwala odczytać Klucza: potrzebny jest Windows 10 1903 lub nowszy.")
 
     options = PublicKeyCredentialCreationOptions.from_dict({
         "rp": {"id": domain, "name": "Batchbook"},

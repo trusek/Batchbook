@@ -32,6 +32,9 @@ use Webauthn\TrustPath\EmptyTrustPath;
  */
 final class SecurityKeyAuthenticator extends AbstractAuthenticator
 {
+    /** Prawdziwa odpowiedź ma poniżej 2 KB. */
+    private const MAX_ANSWER_BYTES = 16_384;
+
     public function __construct(
         private readonly SecurityKey $securityKey,
         private readonly SecurityKeyChallenges $challenges,
@@ -47,6 +50,10 @@ final class SecurityKeyAuthenticator extends AbstractAuthenticator
 
     public function authenticate(Request $request): Passport
     {
+        // Przed parsowaniem: CBOR z megabajtów od Gościa wyczerpałby pamięć, a tego błędu nie da się złapać ani zalogować.
+        if (\strlen($request->getContent()) > self::MAX_ANSWER_BYTES) {
+            throw new AuthenticationException('Answer too large.');
+        }
         try {
             $answer = $request->toArray();
             $credentialId = self::field($answer, 'id');

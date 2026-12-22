@@ -22,17 +22,24 @@ final class LoginMethods implements ServiceCheck
         return $this->password->isConfigured() || $this->securityKey->isConfigured();
     }
 
+    public function onlySecurityKeyConfigured(): bool
+    {
+        return $this->securityKey->isConfigured() && !$this->password->isConfigured();
+    }
+
     public function check(\DateTimeImmutable $now): CheckResult
     {
         $problems = [];
+        $nobodyLogsIn = !$this->anyConfigured();
         if ($this->password->isDamaged()) {
             $problems[] = sprintf(
                 'OWNER_PASSWORD_HASH w .env nie jest hashem hasła: %s. Wpisz hash w apostrofach, bo znaki $ bez nich znikają (instrukcja w README).',
-                $this->securityKey->isConfigured() ? 'zalogujesz się tylko Kluczem' : 'nikt się nie zaloguje',
+                $nobodyLogsIn ? 'nikt się nie zaloguje' : 'zalogujesz się tylko Kluczem',
             );
         }
         if (null !== $this->securityKey->problem) {
-            $problems[] = $this->securityKey->problem.($this->anyConfigured() || [] !== $problems ? '' : ' Do tego czasu nikt się nie zaloguje.');
+            $alreadySaid = [] !== $problems;
+            $problems[] = $this->securityKey->problem.($nobodyLogsIn && !$alreadySaid ? ' Do tego czasu nikt się nie zaloguje.' : '');
         }
         if ([] !== $problems) {
             return CheckResult::failing(implode(' ', $problems));

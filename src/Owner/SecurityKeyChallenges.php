@@ -16,6 +16,8 @@ final class SecurityKeyChallenges
 {
     /** Dłużej niż okienko przeglądarki (SecurityKeyController::TIMEOUT_MS). */
     private const LIFETIME_SECONDS = 120;
+    /** Dłużej niż ważność wyzwania, żeby zapis o zużyciu nie zniknął przed nim. */
+    private const USED_MARKER_SECONDS = 2 * self::LIFETIME_SECONDS;
     private const RANDOM_BYTES = 32;
     private const EXPIRY_BYTES = 8;
 
@@ -59,7 +61,7 @@ final class SecurityKeyChallenges
         try {
             $item = $this->cache->getItem($key);
 
-            return !$item->isHit() && $this->cache->save($item->set(true)->expiresAfter(self::LIFETIME_SECONDS));
+            return !$item->isHit() && $this->cache->save($item->set(true)->expiresAfter(self::USED_MARKER_SECONDS));
         } finally {
             $lock->release();
         }

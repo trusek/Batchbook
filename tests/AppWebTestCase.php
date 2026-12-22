@@ -39,6 +39,9 @@ abstract class AppWebTestCase extends WebTestCase
     /** Hasło, którego hash jest w .env.test (OWNER_PASSWORD_HASH). */
     protected const OWNER_PASSWORD = 'haslo-wlasciciela';
 
+    /** framework.rate_limiter.owner_login.limit */
+    protected const LOGIN_LIMIT = 5;
+
     protected const BOT_TOKEN = 'sekret-bota';
     protected const BOT_CHANNEL_ID = '200';
     protected const DISCORD_OWNER_ID = '400';
@@ -317,6 +320,14 @@ abstract class AppWebTestCase extends WebTestCase
         }
 
         return $entries;
+    }
+
+    /**
+     * @return list<array{message: string, context: array<string, mixed>, extra: array<string, mixed>, level: int, level_name: string, channel: string, datetime: string}>
+     */
+    protected function loginLogEntries(): array
+    {
+        return array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
     }
 
     protected function logContents(): string
