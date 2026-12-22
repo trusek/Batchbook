@@ -20,6 +20,7 @@ use Twig\Environment;
 /**
  * Kilka tras pokazuje stronę nastawu w różnych stanach, a szablon zależy od formularzy, ich nazw i statusów.
  * Ta wiedza jest tylko tutaj, żeby kontrolery nie składały strony każdy po swojemu.
+ * Zmiany wpisu też są tutaj, bo każda kończy się na stronie nastawu (albo na pulpicie, z którego ją kliknięto).
  */
 final class BatchPage
 {
@@ -77,28 +78,46 @@ final class BatchPage
      */
     public function editEntry(int $entryId, Request $request): Response
     {
-        $entry = $this->entries->findVisible($entryId);
-        if (null === $entry) {
-            return $this->notFound();
-        }
-        $batch = $entry->getBatch();
+        return $this->withEntry($entryId, function (Entry $entry) use ($entryId, $request): Response {
+            $batch = $entry->getBatch();
 
-        $form = $this->formFactory->createNamed(self::EDIT_FORM_NAME, EntryFormType::class, $entry, [
-            'action' => $this->urls->generate('entry_edit', ['id' => $entryId]),
-            'with_status' => true,
-        ]);
-        $form->handleRequest($request);
+            $form = $this->formFactory->createNamed(self::EDIT_FORM_NAME, EntryFormType::class, $entry, [
+                'action' => $this->urls->generate('entry_edit', ['id' => $entryId]),
+                'with_status' => true,
+            ]);
+            $form->handleRequest($request);
 
-        if ($form->isSubmitted()) {
-            if ($form->isValid()) {
-                $this->entries->save($entry);
+            if ($form->isSubmitted()) {
+                if ($form->isValid()) {
+                    $this->entries->save($entry);
 
-                return $this->redirectTo($batch);
+                    return $this->redirectTo($batch);
+                }
+                $this->entries->discardChanges($entry);
             }
-            $this->entries->discardChanges($entry);
-        }
 
-        return $this->respond($batch, $this->newEntryForm($batch, focusNote: false), $form);
+            return $this->respond($batch, $this->newEntryForm($batch, focusNote: false), $form);
+        });
+    }
+
+    public function deleteEntry(int $entryId): Response
+    {
+        return $this->withEntry($entryId, function (Entry $entry): Response {
+            $entry->markDeleted($this->clock->now());
+            $this->entries->save($entry);
+
+            return $this->redirectTo($entry->getBatch());
+        });
+    }
+
+    public function markPlanDone(int $entryId, Request $request): Response
+    {
+        return $this->closePlan($entryId, $request, fn (Entry $plan) => $plan->markDone($this->calendar));
+    }
+
+    public function cancelPlan(int $entryId, Request $request): Response
+    {
+        return $this->closePlan($entryId, $request, static fn (Entry $plan) => $plan->cancel());
     }
 
     /**
@@ -107,6 +126,33 @@ final class BatchPage
     public function notFound(): Response
     {
         return new Response($this->twig->render(self::NOT_FOUND_TEMPLATE), Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * @param callable(Entry): void $close
+     */
+    private function closePlan(int $entryId, Request $request, callable $close): Response
+    {
+        return $this->withEntry($entryId, function (Entry $plan) use ($request, $close): Response {
+            $close($plan);
+            $this->entries->save($plan);
+
+            if (ReturnTo::DASHBOARD === $request->request->get(ReturnTo::FIELD)) {
+                return new RedirectResponse($this->urls->generate('dashboard'), Response::HTTP_SEE_OTHER);
+            }
+
+            return $this->redirectTo($plan->getBatch());
+        });
+    }
+
+    /**
+     * @param callable(Entry): Response $action
+     */
+    private function withEntry(int $entryId, callable $action): Response
+    {
+        $entry = $this->entries->findVisible($entryId);
+
+        return null === $entry ? $this->notFound() : $action($entry);
     }
 
     /**
