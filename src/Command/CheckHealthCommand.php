@@ -50,7 +50,7 @@ final class CheckHealthCommand extends Command
         match ($delivery->outcome) {
             DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: wszystkie usługi działają.', $day)),
             DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: nie działa: %s. Wiadomość wyłączona (pusty DISCORD_WEBHOOK_URL).', $day, $failing)),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: nie działa: %s. Wiadomość wyłączona. %s', $day, $failing, $delivery->reason)),
             DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie działa: %s. Nie wysłano wiadomości. %s', $day, $failing, $delivery->reason), OutputInterface::OUTPUT_RAW),
             DeliveryOutcome::Sent => $output->writeln(sprintf('%s: nie działa: %s. Wysłano wiadomość.', $day, $failing)),
         };

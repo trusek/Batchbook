@@ -51,7 +51,7 @@ ssh serwer "tail -n 50 batchbook/reminders.log"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
 ```
 
-`~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (pusty `DISCORD_WEBHOOK_URL`) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. To samo, w formacie dla programów, jest w [logu aplikacji](#logi) (kanał `discord`). Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
+`~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (bez bota i webhooka) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. To samo, w formacie dla programów, jest w [logu aplikacji](#logi) (kanał `discord`). Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
 
 ## Kopie zapasowe bazy (cron)
 

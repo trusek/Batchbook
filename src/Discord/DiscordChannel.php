@@ -12,18 +12,23 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Kanał Discorda: wysyłka wiadomości przez webhook, bez bota i ponawiania.
- * URL webhooka to sekret: nie trafia do komunikatów błędów ani do logu.
+ * Kanał Discorda: wiadomości wysyła bot, a webhook jest zapasem (ADR 0004). Bez ponawiania.
+ * Token bota i URL webhooka to sekrety: nie trafiają do komunikatów błędów ani do logu.
  * Każda próba wysyłki, także dry-run i pominięta, zostawia wpis w logu (kanał discord).
  *
- * Klient `discord.client` (config/packages/framework.yaml) ma limit czasu;
- * w testach żądania przejmuje udawany webhook (tests/Fake/DiscordWebhook.php).
+ * Klient `discord.client` (config/packages/framework.yaml) ma limit czasu, osobny dla każdej drogi;
+ * w testach żądania przejmuje udawany Discord (tests/Fake/DiscordBotApi.php i DiscordWebhook.php).
  */
 #[WithMonologChannel('discord')]
 final class DiscordChannel implements ServiceCheck
 {
     /** Limit znaków wiadomości Discorda. */
     public const MAX_LENGTH = 2000;
+
+    private const BOT_MESSAGES_URL = 'https://discord.com/api/v10/channels/%s/messages';
+
+    /** Format wymagany przez API Discorda od botów; żądania z innym mogą być blokowane. */
+    private const BOT_USER_AGENT = 'DiscordBot (https://github.com/trusek/Batchbook, 1)';
 
     private const UNAVAILABLE = 'Discord nie odpowiada (przekroczony czas albo błąd połączenia).';
 
@@ -33,6 +38,11 @@ final class DiscordChannel implements ServiceCheck
         private readonly UrlGeneratorInterface $urls,
         #[Autowire(env: 'DISCORD_WEBHOOK_URL')]
         private readonly string $webhookUrl,
+        #[Autowire(env: 'DISCORD_BOT_TOKEN')]
+        #[\SensitiveParameter]
+        private readonly string $botToken,
+        #[Autowire(env: 'DISCORD_CHANNEL_ID')]
+        private readonly string $channelId,
         #[Autowire(env: 'APP_URL')]
         private readonly string $appUrl,
         private readonly LoggerInterface $logger,
@@ -57,13 +67,34 @@ final class DiscordChannel implements ServiceCheck
         if ($dryRun) {
             return Delivery::dryRun($content);
         }
-        if (!$this->isConfigured()) {
-            return Delivery::disabled();
+
+        $botGap = $this->botConfigurationGap();
+
+        return null === $botGap ? $this->sendByBotOrWebhook($content) : $this->sendByWebhookOnly($content, $botGap);
+    }
+
+    private function sendByBotOrWebhook(string $content): Delivery
+    {
+        $botProblem = $this->postAsBot($content);
+        if (null === $botProblem) {
+            return Delivery::sentByBot();
         }
 
-        $problem = $this->post($content);
+        $webhookProblem = $this->hasWebhook() ? $this->postToWebhook($content) : 'pusty DISCORD_WEBHOOK_URL.';
 
-        return null === $problem ? Delivery::sent() : Delivery::failed($problem);
+        return null === $webhookProblem
+            ? Delivery::sentByWebhook($botProblem)
+            : Delivery::failed(sprintf('Bot: %s Webhook: %s', $botProblem, $webhookProblem));
+    }
+
+    private function sendByWebhookOnly(string $content, string $botGap): Delivery
+    {
+        if (!$this->hasWebhook()) {
+            return Delivery::disabled($botGap.' Pusty DISCORD_WEBHOOK_URL.');
+        }
+        $problem = $this->postToWebhook($content);
+
+        return null === $problem ? Delivery::sentByWebhook($botGap) : Delivery::failed($problem, $botGap);
     }
 
     /**
@@ -81,8 +112,11 @@ final class DiscordChannel implements ServiceCheck
      */
     public function check(\DateTimeImmutable $now): CheckResult
     {
-        if (!$this->isConfigured()) {
-            return CheckResult::failing('Przypomnienia wyłączone: pusty DISCORD_WEBHOOK_URL w .env na serwerze (README: „Przypomnienia”).');
+        if (!$this->hasWebhook()) {
+            return CheckResult::failing(sprintf(
+                '%s: pusty DISCORD_WEBHOOK_URL w app.env na serwerze (README: „Przypomnienia”).',
+                null === $this->botConfigurationGap() ? 'Brak drogi zapasowej dla bota' : 'Przypomnienia wyłączone',
+            ));
         }
 
         try {
@@ -93,16 +127,22 @@ final class DiscordChannel implements ServiceCheck
 
         return match (true) {
             $status >= 200 && $status < 300 => CheckResult::working('Webhook działa.'),
-            401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w .env na serwerze.', $status)),
+            401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w app.env na serwerze.', $status)),
             default => CheckResult::failing(sprintf('Discord odpowiedział HTTP %d.', $status)),
         };
     }
 
     private function log(MessageKind $kind, Delivery $delivery): void
     {
-        $context = ['kind' => $kind->value, 'outcome' => $delivery->outcome->value];
+        $context = array_filter([
+            'kind' => $kind->value,
+            'outcome' => $delivery->outcome->value,
+            'route' => $delivery->route?->value,
+            'reason' => $delivery->reason,
+            'fallback_reason' => $delivery->fallbackReason,
+        ], static fn (?string $value): bool => null !== $value);
         if (DeliveryOutcome::Failed === $delivery->outcome) {
-            $this->logger->error('Nieudana wysyłka na Discorda.', $context + ['reason' => $delivery->reason]);
+            $this->logger->error('Nieudana wysyłka na Discorda.', $context);
 
             return;
         }
@@ -110,20 +150,52 @@ final class DiscordChannel implements ServiceCheck
         $this->logger->info(match ($delivery->outcome) {
             DeliveryOutcome::Sent => 'Wysłano wiadomość na Discorda.',
             DeliveryOutcome::DryRun => 'Wiadomość na Discorda tylko wypisana (dry-run).',
-            DeliveryOutcome::Disabled => 'Pominięto wysyłkę na Discorda: pusty DISCORD_WEBHOOK_URL.',
+            DeliveryOutcome::Disabled => 'Pominięto wysyłkę na Discorda: wyłączona.',
             DeliveryOutcome::NothingToSend => 'Pominięto wysyłkę na Discorda: nic do wysłania.',
         }, $context);
     }
 
-    private function isConfigured(): bool
+    private function hasWebhook(): bool
     {
         return '' !== trim($this->webhookUrl);
     }
 
-    private function post(string $content): ?string
+    /**
+     * @return string|null czego brakuje w konfiguracji bota, null = jest kompletna
+     */
+    private function botConfigurationGap(): ?string
+    {
+        $missing = array_keys(array_filter(
+            ['DISCORD_BOT_TOKEN' => $this->botToken, 'DISCORD_CHANNEL_ID' => $this->channelId],
+            static fn (string $value): bool => '' === trim($value),
+        ));
+
+        return [] === $missing ? null : sprintf('Bot nieskonfigurowany (pusty %s).', implode(' i ', $missing));
+    }
+
+    private function postToWebhook(string $content): ?string
+    {
+        return $this->post(trim($this->webhookUrl), $content);
+    }
+
+    private function postAsBot(string $content): ?string
+    {
+        return $this->post(sprintf(self::BOT_MESSAGES_URL, rawurlencode(trim($this->channelId))), $content, [
+            'Authorization' => 'Bot '.trim($this->botToken),
+            'User-Agent' => self::BOT_USER_AGENT,
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return string|null powód niepowodzenia, null = wysłano
+     */
+    private function post(string $url, string $content, array $headers = []): ?string
     {
         try {
-            $response = $this->httpClient->request('POST', trim($this->webhookUrl), [
+            $response = $this->httpClient->request('POST', $url, [
+                'headers' => $headers,
                 'json' => ['content' => $content],
             ]);
             $status = $response->getStatusCode();

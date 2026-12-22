@@ -19,7 +19,9 @@ final class ExternalHttp
 
         return match ($host) {
             GitHubApi::HOST => (new GitHubApi())($method, $url, $options),
-            DiscordWebhook::HOST => (new DiscordWebhook())($method, $url, $options),
+            DiscordWebhook::HOST => str_starts_with((string) parse_url($url, \PHP_URL_PATH), DiscordBotApi::PATH_PREFIX)
+                ? (new DiscordBotApi())($method, $url, $options)
+                : (new DiscordWebhook())($method, $url, $options),
             default => throw new \LogicException(sprintf('Test wysłał żądanie do nieznanego hosta: %s %s', $method, $url)),
         };
     }

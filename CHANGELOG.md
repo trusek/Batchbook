@@ -11,6 +11,10 @@ Format opiera się na [Prowadź Changelog 1.0.0](https://keepachangelog.com/pl/1
 
 ## [Niewydane]
 
+### Dodane
+
+- Przypomnienia i wiadomości o Stanie usług może wysyłać bot Discorda (`DISCORD_BOT_TOKEN` i `DISCORD_CHANNEL_ID` w `app.env`). Webhook jest zapasem, gdy bot nie jest skonfigurowany, zostanie odrzucony albo nie odpowie; bez bota wszystko działa jak dotąd ([#110](https://github.com/trusek/Batchbook/issues/110)).
+
 ## [1.0] - 2026-12-22
 
 Initial release
