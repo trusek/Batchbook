@@ -11,6 +11,8 @@ use Symfony\Component\DomCrawler\Form;
  */
 final class PlanActionsTest extends AppWebTestCase
 {
+    use DashboardSections;
+
     public function testDoneBeforePlanDateMovesEntryToTodayAndOutOfPlans(): void
     {
         $this->addBatch('Wino z aronii');
@@ -192,21 +194,10 @@ final class PlanActionsTest extends AppWebTestCase
     private function clickInUpcomingPlans(string $note, string $button): void
     {
         $dashboard = $this->client->request('GET', '/');
-        $plan = $dashboard->filter('main section [data-feed-entry]')
-            ->reduce(static fn (Crawler $e): bool => trim($e->filter('[data-feed-note]')->text()) === $note);
+        $plan = $this->feedEntries($dashboard, 'Najbliższe plany')
+            ->reduce(static fn (Crawler $e): bool => self::feedNote($e) === $note);
         self::assertCount(1, $plan, sprintf('Brak planu „%s” na pulpicie.', $note));
 
         $this->client->submit($plan->selectButton($button)->form());
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function feedNotes(Crawler $dashboard, string $heading): array
-    {
-        return $dashboard->filter('main section')
-            ->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === $heading)
-            ->filter('[data-feed-entry] [data-feed-note]')
-            ->each(static fn (Crawler $note): string => trim($note->text()));
     }
 }

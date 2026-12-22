@@ -479,19 +479,6 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Edytuje wpis o podanej notatce (pola entry_edit[occurredAt|status|note], status: planned|done|cancelled).
-     *
-     * @param array<string, string> $values
-     */
-    protected function editEntry(string $note, array $values): Crawler
-    {
-        $this->openEntryEdit($note);
-        $crawler = $this->client->submitForm('Zapisz', $values);
-
-        return $this->client->getResponse()->isRedirect() ? $this->client->followRedirect() : $crawler;
-    }
-
-    /**
      * Nie podąża za przekierowaniem.
      *
      * @param array<string, string> $values np. ['_csrf_token' => 'zly'] do testów odrzucenia

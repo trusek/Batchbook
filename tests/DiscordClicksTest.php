@@ -11,6 +11,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class DiscordClicksTest extends AppWebTestCase
 {
+    use BatchesWithEntries;
+    use EntryEditing;
     use ReminderMessages;
 
     private const PATH = '/discord/klikniecia';

@@ -10,6 +10,9 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class EditEntryStatusTest extends AppWebTestCase
 {
+    use DashboardSections;
+    use EntryEditing;
+
     public function testDoneEntryChangedToPlannedWithTomorrowsDateIsPlanAgain(): void
     {
         $this->addBatch('Wino z aronii');
@@ -125,9 +128,8 @@ final class EditEntryStatusTest extends AppWebTestCase
         $this->openBatch('Wino z aronii');
         $this->addEntry('zlano z osadu', '2026-03-10');
 
-        $form = $this->editEntry('zlano z osadu', ['entry_edit[occurredAt]' => '2026-03-16']);
+        $form = $this->editEntryExpectingRejection('zlano z osadu', ['entry_edit[occurredAt]' => '2026-03-16']);
 
-        self::assertResponseStatusCodeSame(422);
         self::assertStringContainsString(
             'zmień status na zaplanowany',
             $form->filter('#entry_edit_status')->ancestors()->first()->text(),
@@ -136,19 +138,5 @@ final class EditEntryStatusTest extends AppWebTestCase
         $journal = $this->openBatch('Wino z aronii');
         self::assertSame([['10.03.2026', 'zlano z osadu']], $this->journal($journal));
         self::assertNull($this->entryWithNote($journal, 'zlano z osadu')->attr('data-entry-plan'));
-    }
-
-    /**
-     * @return list<array{string, bool}> notatka, czy wyróżniony jako zaległy
-     */
-    private function upcomingPlans(Crawler $dashboard): array
-    {
-        return $dashboard->filter('main section')
-            ->reduce(static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === 'Najbliższe plany')
-            ->filter('[data-feed-entry]')
-            ->each(static fn (Crawler $e): array => [
-                trim($e->filter('[data-feed-note]')->text()),
-                null !== $e->attr('data-overdue'),
-            ]);
     }
 }

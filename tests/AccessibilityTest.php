@@ -12,6 +12,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class AccessibilityTest extends AppWebTestCase
 {
+    use EntryEditing;
+
     public function testEveryFormFieldHasLabel(): void
     {
         $this->addBatch('Wino z aronii');
@@ -55,8 +57,7 @@ final class AccessibilityTest extends AppWebTestCase
 
         $this->openBatch('Wino z aronii');
         $this->addEntry('nastawiono');
-        $page = $this->editEntry('nastawiono', ['entry_edit[note]' => '']);
-        self::assertResponseStatusCodeSame(422);
+        $page = $this->editEntryExpectingRejection('nastawiono', ['entry_edit[note]' => '']);
         $this->assertInvalidWithError($page, 'entry_edit_note', 'Wpisz notatkę.');
         self::assertNull($page->filter('#entry_edit_occurredAt')->attr('aria-invalid'));
 

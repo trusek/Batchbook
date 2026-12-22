@@ -13,6 +13,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class ReminderButtonsTest extends AppWebTestCase
 {
+    use BatchesWithEntries;
     use ReminderMessages;
 
     public function testPlansHaveTheirOwnButtonsAndLinksInSections(): void
