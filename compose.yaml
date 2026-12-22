@@ -13,7 +13,8 @@ services:
       target: prod
     restart: unless-stopped
     # APP_SECRET, GITHUB_TOKEN (README: „Zgłaszanie uwag”),
-    # DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_WEBHOOK_URL i APP_URL (README: „Przypomnienia”),
+    # DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, DISCORD_OWNER_ID, DISCORD_WEBHOOK_URL
+    # i APP_URL (README: „Przypomnienia”),
     # OWNER_PASSWORD_HASH (README: „Logowanie”). Pusta wartość wyłącza daną funkcję.
     # Bez sekcji environment: z ${X:-…}, bo miałaby pierwszeństwo przed tym plikiem.
     env_file: app.env

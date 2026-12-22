@@ -49,20 +49,20 @@ final class DiscordChannel implements ServiceCheck
     ) {
     }
 
-    public function deliver(MessageKind $kind, ?string $content, bool $dryRun): Delivery
+    public function deliver(MessageKind $kind, ?Message $message, bool $dryRun): Delivery
     {
-        $delivery = $this->attempt($content, $dryRun);
+        $delivery = $this->attempt($message, $dryRun);
         $this->log($kind, $delivery);
 
         return $delivery;
     }
 
-    private function attempt(?string $content, bool $dryRun): Delivery
+    private function attempt(?Message $message, bool $dryRun): Delivery
     {
-        if (null === $content) {
+        if (null === $message) {
             return Delivery::nothingToSend();
         }
-        $content = mb_substr($content, 0, self::MAX_LENGTH);
+        $content = mb_substr($message->text, 0, self::MAX_LENGTH);
 
         if ($dryRun) {
             return Delivery::dryRun($content);
@@ -70,12 +70,19 @@ final class DiscordChannel implements ServiceCheck
 
         $botGap = $this->botConfigurationGap();
 
-        return null === $botGap ? $this->sendByBotOrWebhook($content) : $this->sendByWebhookOnly($content, $botGap);
+        return null === $botGap
+            ? $this->sendByBotOrWebhook($content, $message->components)
+            : $this->sendByWebhookOnly($content, $botGap);
     }
 
-    private function sendByBotOrWebhook(string $content): Delivery
+    /**
+     * @param list<array<string, mixed>>|null $components
+     */
+    private function sendByBotOrWebhook(string $content, ?array $components): Delivery
     {
-        $botProblem = $this->postAsBot($content);
+        $botProblem = $this->postAsBot(null === $components
+            ? ['content' => $content]
+            : ['flags' => Message::COMPONENTS_FLAG, 'components' => $components]);
         if (null === $botProblem) {
             return Delivery::sentByBot();
         }
@@ -175,28 +182,32 @@ final class DiscordChannel implements ServiceCheck
 
     private function postToWebhook(string $content): ?string
     {
-        return $this->post(trim($this->webhookUrl), $content);
+        return $this->post(trim($this->webhookUrl), ['content' => $content]);
     }
 
-    private function postAsBot(string $content): ?string
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function postAsBot(array $body): ?string
     {
-        return $this->post(sprintf(self::BOT_MESSAGES_URL, rawurlencode(trim($this->channelId))), $content, [
+        return $this->post(sprintf(self::BOT_MESSAGES_URL, rawurlencode(trim($this->channelId))), $body, [
             'Authorization' => 'Bot '.trim($this->botToken),
             'User-Agent' => self::BOT_USER_AGENT,
         ]);
     }
 
     /**
+     * @param array<string, mixed>  $body
      * @param array<string, string> $headers
      *
      * @return string|null powód niepowodzenia, null = wysłano
      */
-    private function post(string $url, string $content, array $headers = []): ?string
+    private function post(string $url, array $body, array $headers = []): ?string
     {
         try {
             $response = $this->httpClient->request('POST', $url, [
                 'headers' => $headers,
-                'json' => ['content' => $content],
+                'json' => $body,
             ]);
             $status = $response->getStatusCode();
             if ($status >= 200 && $status < 300) {

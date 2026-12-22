@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Discord\DeliveryOutcome;
 use App\Discord\DiscordChannel;
+use App\Discord\Message;
 use App\Discord\MessageKind;
 use App\Health\ServiceHealth;
 use Psr\Clock\ClockInterface;
@@ -44,7 +45,8 @@ final class CheckHealthCommand extends Command
         $day = $now->format('Y-m-d');
 
         $summary = $this->health->check($now);
-        $delivery = $this->discord->deliver(MessageKind::ServiceStatus, $summary->message($this->discord->link('health')), (bool) $input->getOption('dry-run'));
+        $text = $summary->message($this->discord->link('health'));
+        $delivery = $this->discord->deliver(MessageKind::ServiceStatus, null === $text ? null : new Message($text), (bool) $input->getOption('dry-run'));
         $failing = $summary->failingLabels();
 
         match ($delivery->outcome) {

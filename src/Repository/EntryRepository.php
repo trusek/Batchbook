@@ -36,6 +36,36 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Także wpisy usunięte i wpisy usuniętych nastawów: wysłana wiadomość ma pokazać, że wpis usunięto.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, Entry> id wpisu => wpis z załadowanym nastawem
+     */
+    public function findWithDeleted(array $ids): array
+    {
+        $filters = $this->getEntityManager()->getFilters();
+        $filters->disable('soft_delete');
+        try {
+            /** @var list<Entry> $entries */
+            $entries = $this->withBatch()
+                ->andWhere('e.id IN (:ids)')
+                ->setParameter('ids', $ids)
+                ->getQuery()
+                ->getResult();
+        } finally {
+            $filters->enable('soft_delete');
+        }
+
+        $byId = [];
+        foreach ($entries as $entry) {
+            $byId[(int) $entry->getId()] = $entry;
+        }
+
+        return $byId;
+    }
+
+    /**
      * Plan zaległy ani anulowany wpis nie udaje ostatniej czynności nastawu.
      *
      * @return array<int, \DateTimeImmutable> id nastawu => data ostatniego zrobionego wpisu
