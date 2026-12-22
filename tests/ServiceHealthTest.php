@@ -5,6 +5,7 @@ namespace App\Tests;
 use App\Tests\Fake\DiscordBotApi;
 use App\Tests\Fake\DiscordWebhook;
 use App\Tests\Fake\GitHubApi;
+use App\Tests\Fake\SoftwareSecurityKey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -121,6 +122,65 @@ final class ServiceHealthTest extends AppWebTestCase
         $this->checkHealth();
 
         self::assertStringContainsString('• Logowanie: '.$expected, $this->onlyDiscordMessage());
+    }
+
+    /**
+     * @return iterable<string, array{string|null, bool, string}>
+     */
+    public static function workingLogins(): iterable
+    {
+        yield 'samo hasło' => [null, false, 'Hasło Właściciela jest ustawione.'];
+        yield 'sam Klucz' => ['', true, 'Klucz Właściciela jest ustawiony, bez hasła.'];
+        yield 'hasło i Klucz' => [null, true, 'Hasło i Klucz Właściciela są ustawione.'];
+    }
+
+    #[DataProvider('workingLogins')]
+    public function testLoginWorksWithAnyMethodAndNamesThem(?string $hash, bool $withKey, string $expected): void
+    {
+        $this->withAppUrl('https://dziennik.example');
+        $this->withSecurityKey($withKey ? (new SoftwareSecurityKey())->configuration('dziennik.example') : '');
+        if (null !== $hash) {
+            $this->withOwnerPasswordHash($hash);
+        }
+
+        $this->checkHealth();
+
+        self::assertSame(['Logowanie', 'działa', $expected], $this->loginRow());
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string, string, list<string>}>
+     */
+    public static function brokenLogins(): iterable
+    {
+        $key = (new SoftwareSecurityKey())->configuration('dziennik.example');
+        yield 'uszkodzone hasło, Klucz działa' => ['2y10abc', $key, 'https://dziennik.example', ['OWNER_PASSWORD_HASH w .env nie jest hashem hasła: zalogujesz się tylko Kluczem.']];
+        yield 'ucięty Klucz, hasło działa' => [null, substr($key, 0, -8), 'https://dziennik.example', ['OWNER_SECURITY_KEY w .env jest uszkodzony', 'bin/read-security-key.ps1']];
+        yield 'Klucz bez hasła dla innej domeny' => ['', $key, 'https://inny.example', ['Klucz odczytano dla domeny dziennik.example, a APP_URL wskazuje inny.example', 'nikt się nie zaloguje']];
+        yield 'Klucz domeny przy pustym APP_URL' => [null, $key, '', ['Klucz odczytano dla domeny dziennik.example, a przy pustym APP_URL działa tylko localhost']];
+        yield 'APP_URL bez HTTPS' => [null, $key, 'http://dziennik.example', ['Klucz nie działa z APP_URL http://dziennik.example']];
+        yield 'uszkodzone oba' => ['2y10abc', 'abc', 'https://dziennik.example', ['OWNER_PASSWORD_HASH w .env nie jest hashem hasła: nikt się nie zaloguje.', 'OWNER_SECURITY_KEY w .env jest uszkodzony']];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('brokenLogins')]
+    public function testBrokenLoginMethodIsReportedEvenWhenOtherWorks(?string $hash, string $key, string $appUrl, array $expected): void
+    {
+        $this->withAppUrl($appUrl);
+        $this->withSecurityKey($key);
+        if (null !== $hash) {
+            $this->withOwnerPasswordHash($hash);
+        }
+
+        $this->checkHealth();
+
+        [, $state, $detail] = $this->loginRow();
+        self::assertSame('nie działa', $state);
+        foreach ($expected as $text) {
+            self::assertStringContainsString($text, $detail);
+        }
     }
 
     /**
@@ -604,6 +664,24 @@ final class ServiceHealthTest extends AppWebTestCase
         $page = $this->client->request('GET', '/stan-uslug');
 
         self::assertSame('Wersja: dev', $page->filter('main [data-version]')->text());
+    }
+
+    /**
+     * Zmiana hasła albo Klucza wylogowuje, a z niedziałającymi oboma nie da się zalogować, więc stronę
+     * otwieramy z powrotem z działającym hasłem.
+     *
+     * @return list<string>
+     */
+    private function loginRow(): array
+    {
+        $this->restoreOwnerPasswordHash();
+        $this->client->request('GET', '/logowanie');
+        if (!$this->client->getResponse()->isRedirect()) {
+            $this->logIn();
+        }
+        $rows = $this->healthRows($this->client->request('GET', '/stan-uslug'));
+
+        return $rows[3];
     }
 
     /**

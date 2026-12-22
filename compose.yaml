@@ -15,7 +15,7 @@ services:
     # APP_SECRET, GITHUB_TOKEN (README: „Zgłaszanie uwag”),
     # DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, DISCORD_OWNER_ID, DISCORD_WEBHOOK_URL
     # i APP_URL (README: „Przypomnienia”),
-    # OWNER_PASSWORD_HASH (README: „Logowanie”). Pusta wartość wyłącza daną funkcję.
+    # OWNER_PASSWORD_HASH i OWNER_SECURITY_KEY (README: „Logowanie”). Pusta wartość wyłącza daną funkcję.
     # Bez sekcji environment: z ${X:-…}, bo miałaby pierwszeństwo przed tym plikiem.
     env_file: app.env
     # Wejście z sieci domowej po HTTP, obok Funnela: działa bez internetu, a sieć domowa jest zaufana (ADR 0003).

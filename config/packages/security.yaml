@@ -1,15 +1,11 @@
-# Logowanie Właściciela samym hasłem (ADR 0003): jeden InMemoryUser Symfony, bez kont i bez nazwy do wpisania.
+# Logowanie Właściciela hasłem albo Kluczem (ADR 0003): jeden użytkownik ze zmiennych środowiskowych, bez kont i bez nazwy do wpisania.
 security:
     password_hashers:
-        Symfony\Component\Security\Core\User\InMemoryUser: auto
+        App\Owner\Owner: auto
 
     providers:
         owner:
-            memory:
-                users:
-                    # Nazwa jest tylko wewnętrzna; Właściciel jej nie wpisuje.
-                    # Pusty albo zniekształcony hash nie pasuje do żadnego hasła, a OwnerAuthenticator nawet go nie sprawdza.
-                    !php/const App\Owner\OwnerAuthenticator::OWNER: { password: '%env(trim:OWNER_PASSWORD_HASH)%', roles: [!php/const App\Owner\OwnerAuthenticator::ROLE] }
+            id: App\Owner\OwnerProvider
 
     firewalls:
         dev:
@@ -22,13 +18,15 @@ security:
             provider: owner
             custom_authenticators:
                 - App\Owner\OwnerAuthenticator
+                - App\Owner\SecurityKeyAuthenticator
+            entry_point: App\Owner\OwnerAuthenticator
             remember_me:
                 secret: '%kernel.secret%'
                 name: !php/const App\Owner\OwnerAuthenticator::REMEMBER_ME_COOKIE
                 # 90 dni liczone od ostatniej wizyty: każde rozpoznanie ciasteczka wystawia nowe.
                 lifetime: 7776000
-                # Nowy hash hasła unieważnia podpis, więc wylogowuje wszystkie urządzenia.
-                signature_properties: [password]
+                # Nowy hash hasła albo zmiana Klucza unieważnia podpis, więc wylogowuje wszystkie urządzenia.
+                signature_properties: [password, securityKey]
             login_throttling:
                 limiter: App\Owner\OwnerLoginRateLimiter
             logout:

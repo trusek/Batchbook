@@ -21,14 +21,12 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 /**
  * Logowanie samym hasłem (ADR 0003): formularz nie ma pola nazwy, więc każda próba dotyczy Właściciela, jedynego
- * InMemoryUser w security.providers.owner.
+ * użytkownika w security.providers.owner.
  * Hasło sprawdza Security z hashem z OWNER_PASSWORD_HASH (security.providers.owner), limit prób to login_throttling.
- * Jako jedyny authenticator zapory jest też jej entry point: tędy Gość trafia na logowanie z trasy Właściciela.
+ * Jest też entry point zapory (security.firewalls.main.entry_point): tędy Gość trafia na logowanie z trasy Właściciela.
  */
 final class OwnerAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
-    /** Klucz InMemoryUser Właściciela w security.providers.owner. */
-    public const OWNER = 'wlasciciel';
     /** security.firewalls.main.remember_me.name */
     public const REMEMBER_ME_COOKIE = 'wlasciciel';
     /**
@@ -57,7 +55,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     }
 
     /**
-     * Bez hasha nikt się nie zaloguje, więc nie ma czego chronić ani czego zapisywać w logu. Wysłanie z nieważnym
+     * Bez hasha nikt się nie zaloguje hasłem, więc nie ma czego chronić ani czego zapisywać w logu. Wysłanie z nieważnym
      * tokenem CSRF (np. z karty otwartej dawno temu) to nie próba hasła, a login_throttling liczy każdą porażkę
      * authenticatora, także odrzucony CsrfTokenBadge. Oba przypadki obsługuje wtedy sam LoginController, a błąd tokenu
      * pokazuje formularz.
@@ -73,7 +71,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     public function authenticate(Request $request): Passport
     {
         return new Passport(
-            new UserBadge(self::OWNER),
+            new UserBadge(Owner::IDENTIFIER),
             new PasswordCredentials(self::stringField($request, 'password')),
             [(new RememberMeBadge())->enable()],
         );

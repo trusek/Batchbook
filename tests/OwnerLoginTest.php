@@ -7,16 +7,13 @@ use App\Owner\OwnerAuthenticator;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Logowanie Właściciela (#68, ADR 0003): Gość tylko czyta, zmiany wymagają zalogowania samym hasłem.
+ * Logowanie Właściciela (#68, ADR 0003): Gość tylko czyta, zmiany wymagają zalogowania (tu hasłem, Kluczem: SecurityKeyLoginTest).
  *
  * Każdy test zaczyna jako zalogowany Właściciel (AppWebTestCase), więc dane przygotowuje zwykłymi formularzami,
  * a potem przechodzi na Gościa przez logOut().
  */
 final class OwnerLoginTest extends AppWebTestCase
 {
-    /** framework.rate_limiter.owner_login.limit */
-    private const LOGIN_LIMIT = 5;
-
     public function testGuestReadsDashboardBatchAndJournalWithoutAnyWayToChangeThem(): void
     {
         $this->addBatch('Wino z aronii', description: 'Aronia z cukrem');
@@ -179,7 +176,7 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logIn($password);
 
         self::assertResponseStatusCodeSame(429);
-        $entries = array_values(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']));
+        $entries = $this->loginLogEntries();
         self::assertSame([
             ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
             'Logowanie zablokowane.',
@@ -204,7 +201,7 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(422);
         self::assertStringNotContainsString('Nieprawidłowe hasło.', $page->filter('main')->text());
         self::assertCount(0, $page->filter('[data-login-blocked]'));
-        $messages = array_column(array_filter($this->logEntries(), static fn (array $entry): bool => 'login' === $entry['channel']), 'message');
+        $messages = array_column($this->loginLogEntries(), 'message');
         self::assertSame(array_fill(0, self::LOGIN_LIMIT - 1, 'Nieudane logowanie.'), $messages);
 
         $this->logIn(self::OWNER_PASSWORD);

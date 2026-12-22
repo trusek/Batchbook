@@ -1,10 +1,11 @@
 {% extends 'base.html.twig' %}
 
 {#
-    Logowanie Właściciela samym hasłem (ADR 0003). Gość trafia tu też z wysłanego formularza w ramce Turbo
+    Logowanie Właściciela hasłem albo Kluczem (ADR 0003). Gość trafia tu też z wysłanego formularza w ramce Turbo
     (np. „journal”), a ta strona nie ma ramek: bez tej meta Turbo wpisałby w ramkę „Content missing”.
 
-    Parametry: form (LoginFormType), configured (czy na serwerze jest hash hasła), blockedUntil (koniec blokady albo null).
+    Parametry: form (LoginFormType), configured (czy działa hasło albo Klucz), blockedUntil (koniec blokady hasła albo null),
+    securityKey (App\Owner\SecurityKey albo null, gdy Klucz nie działa), target (strona powrotu po zalogowaniu).
 #}
 {% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
 
@@ -15,7 +16,7 @@
         <h1>Logowanie</h1>
         <p class="muted">Dziennik czyta każdy. Zmieniać go może tylko Właściciel po zalogowaniu.</p>
         {% if not configured %}
-            <p class="feedback-error" data-login-not-configured>Logowanie nie jest skonfigurowane: na serwerze brakuje hasha hasła. Aplikacja działa tylko do odczytu.</p>
+            <p class="feedback-error" data-login-not-configured>Logowanie nie jest skonfigurowane: na serwerze nie ma działającego hasha hasła ani Klucza. Aplikacja działa tylko do odczytu.</p>
         {% endif %}
         {% if blockedUntil %}
             <p class="feedback-error" data-login-blocked>Za dużo nieudanych prób logowania. Spróbuj ponownie po {{ blockedUntil|date('H:i') }}.</p>
@@ -28,5 +29,20 @@
                 <a href="{{ path('dashboard') }}">Anuluj</a>
             </div>
         {{ form_end(form) }}
+        {% if securityKey %}
+            <div class="login-key" data-controller="security-key"
+                 data-security-key-url-value="{{ path('login_security_key', {(constant('App\\Owner\\LoginTarget::PARAMETER')): target}) }}"
+                 data-security-key-domain-value="{{ securityKey.domain }}">
+                <button type="button" class="secondary" data-security-key-target="button" data-action="security-key#logIn" hidden>Zaloguj Kluczem</button>
+                <p class="muted" data-security-key-target="unavailable" hidden>
+                    {% if securityKey.appUrl %}
+                        Logowanie Kluczem działa tylko pod adresem <a href="{{ securityKey.appUrl }}">{{ securityKey.appUrl }}</a>.
+                    {% else %}
+                        Logowanie Kluczem działa tylko pod adresem localhost.
+                    {% endif %}
+                </p>
+                <p class="feedback-error" data-security-key-target="message" role="alert"></p>
+            </div>
+        {% endif %}
     </div>
 {% endblock %}
