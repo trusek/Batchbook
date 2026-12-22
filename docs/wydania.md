@@ -1,6 +1,6 @@
 # Wydanie i powrót do poprzedniej Wersji
 
-Dwa workflow: [wydanie nowej Wersji](#wydanie-nowej-wersji) i [powrót do poprzedniej Wersji](#powrót-do-poprzedniej-wersji). Jak działają skrypt wdrożenia i dziennik wdrożeń: [README](../README.md#wdrożenie-na-serwer-domowy).
+Dwa workflow: [wydanie nowej Wersji](#wydanie-nowej-wersji) i [powrót do poprzedniej Wersji](#powrót-do-poprzedniej-wersji). Jak działają skrypt wdrożenia i dziennik wdrożeń: [Wdrożenie na serwer domowy](wdrozenie.md).
 
 Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii roboczej (tej, w której jest gałąź `main`). `X.Y` zastąp numerem Wersji. Każdy blok ustawia swoje zmienne sam, więc można je uruchamiać w osobnych sesjach.
 
@@ -111,7 +111,7 @@ Bloki `powershell` uruchamiaj w PowerShellu na PC, z katalogu głównej kopii ro
    ssh serwer "tail -n 1 batchbook/deployments.log"
    ```
 
-   Gotowe, gdy ostatnia linia dziennika wdrożeń ma nową Wersję, a strona Stanu usług pokazuje jej numer. Nieudane wdrożenie z przyczyny spoza kodu (serwer, pendrive, sieć) powtórz z tego samego tagu. Gdy aplikacja po nim nie odpowiada, skrypt odmówi („First return to a version that works”): najpierw [wróć do poprzedniej Wersji](#powrót-do-poprzedniej-wersji). Zrób to także wtedy, gdy winny jest kod, i wydaj poprawkę. Po sprawdzeniu 1.0 Właściciel usuwa [obraz sprzed Wersji](../README.md#dziennik-wdrożeń).
+   Gotowe, gdy ostatnia linia dziennika wdrożeń ma nową Wersję, a strona Stanu usług pokazuje jej numer. Nieudane wdrożenie z przyczyny spoza kodu (serwer, pendrive, sieć) powtórz z tego samego tagu. Gdy aplikacja po nim nie odpowiada, skrypt odmówi („First return to a version that works”): najpierw [wróć do poprzedniej Wersji](#powrót-do-poprzedniej-wersji). Zrób to także wtedy, gdy winny jest kod, i wydaj poprawkę. Po sprawdzeniu 1.0 Właściciel usuwa [obraz sprzed Wersji](wdrozenie.md#dziennik-wdrożeń).
 
 ## Powrót do poprzedniej Wersji
 
@@ -126,7 +126,7 @@ Wdrożenie wypisuje na końcu skrót tych kroków z numerem poprzedniej Wersji. 
    ssh serwer "docker inspect --format '{{json .Config.Labels}}' batchbook-app-1"
    ```
 
-   Brak `deployments.pending` (`No such file`) jest normalny. Dziennik wdrożeń zapisuje wdrożenia, a nie powroty przez przestawienie obrazu, więc działającą Wersję podają etykiety kontenera. Wersja, do której wraca się zwykle, to `poprzednia` z linii wycofywanej Wersji, a po nieudanym wdrożeniu `previous` z `deployments.pending`; „brak” znaczy, że nie jest znana i trzeba ją wybrać z dziennika wdrożeń. Gotowe, gdy znasz docelową Wersję X.Y i wiesz, czy `batchbook:X.Y` jest na serwerze. Powrót z 1.0 do obrazu sprzed Wersji: [README](../README.md#dziennik-wdrożeń).
+   Brak `deployments.pending` (`No such file`) jest normalny. Dziennik wdrożeń zapisuje wdrożenia, a nie powroty przez przestawienie obrazu, więc działającą Wersję podają etykiety kontenera. Wersja, do której wraca się zwykle, to `poprzednia` z linii wycofywanej Wersji, a po nieudanym wdrożeniu `previous` z `deployments.pending`; „brak” znaczy, że nie jest znana i trzeba ją wybrać z dziennika wdrożeń. Gotowe, gdy znasz docelową Wersję X.Y i wiesz, czy `batchbook:X.Y` jest na serwerze. Powrót z 1.0 do obrazu sprzed Wersji: [README](wdrozenie.md#dziennik-wdrożeń).
 
 2. **Migracje po X.Y.** Przejrzyj linie dziennika wdrożeń **po** ostatniej linii `Wersja X.Y`, także „nieudane wdrożenie”, a po nich `deployments.pending`: `migrations` to migracje, które nieudane wdrożenie Wersji `version` mogło wykonać, `backup` to kopia bazy sprzed nich. Migracje wszędzie „brak” oznaczają, że baza się nie zmieniła: przejdź do kroku 4.
 
@@ -139,7 +139,7 @@ Wdrożenie wypisuje na końcu skrót tych kroków z numerem poprzedniej Wersji. 
 
 4. **Przestawienie Wersji**, zależnie od tego, czy obraz jest na serwerze:
 
-   - **Obraz jest na serwerze.** Przy odtwarzaniu kopii najpierw wykonaj [procedurę odtworzenia bazy](../README.md#kopie-zapasowe-bazy) **bez ostatniego `docker compose up -d`**: uruchomiłoby nową Wersję, która od razu powtórzy migracje na odtworzonej bazie. Potem, w każdym przypadku:
+   - **Obraz jest na serwerze.** Przy odtwarzaniu kopii najpierw wykonaj [procedurę odtworzenia bazy](kopie-zapasowe.md) **bez ostatniego `docker compose up -d`**: uruchomiłoby nową Wersję, która od razu powtórzy migracje na odtworzonej bazie. Potem, w każdym przypadku:
 
      ```sh
      cd ~/batchbook
@@ -164,7 +164,7 @@ Wdrożenie wypisuje na końcu skrót tych kroków z numerem poprzedniej Wersji. 
      git switch main
      ```
 
-     `git switch main` wykonaj także po nieudanym wdrożeniu: `git checkout` tagu zostawia kopię roboczą poza gałęzią. Przy odtwarzaniu kopii zrób to dopiero **po** wdrożeniu, całą [procedurą](../README.md#kopie-zapasowe-bazy), i na końcu usuń `~/batchbook/deployments.pending`, jak wyżej. Wcześniej się nie da, bo wdrożenie wymaga działającej aplikacji, a ta powtórzyłaby migracje. Gdy wdrożenie się nie udało, bo stary kod nie odpowiada na nowym schemacie, odtwórz kopię tak samo i wdróż ten tag ponownie, żeby trafił do dziennika wdrożeń.
+     `git switch main` wykonaj także po nieudanym wdrożeniu: `git checkout` tagu zostawia kopię roboczą poza gałęzią. Przy odtwarzaniu kopii zrób to dopiero **po** wdrożeniu, całą [procedurą](kopie-zapasowe.md), i na końcu usuń `~/batchbook/deployments.pending`, jak wyżej. Wcześniej się nie da, bo wdrożenie wymaga działającej aplikacji, a ta powtórzyłaby migracje. Gdy wdrożenie się nie udało, bo stary kod nie odpowiada na nowym schemacie, odtwórz kopię tak samo i wdróż ten tag ponownie, żeby trafił do dziennika wdrożeń.
 
    Gdy aplikacja nie działa, `sh backup-db.sh` z procedury odtwarzania kończy się błędem. Zachowaj wtedy obecną bazę po `docker compose stop app`, a przed kopiowaniem: `docker cp batchbook-app-1:/app/var/data ~/batchbook/data-before-return`.
 

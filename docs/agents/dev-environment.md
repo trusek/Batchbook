@@ -1,10 +1,10 @@
 # Środowisko deweloperskie: pułapki
 
-Polecenia uruchamiania i testów są w [`README.md`](../../README.md). Tu są tylko rzeczy, których nie widać w konfiguracji.
+Polecenia uruchamiania i testów są w [Uruchomieniu](../uruchomienie.md) i [Testach](../testy.md). Tu są tylko rzeczy, których nie widać w konfiguracji.
 
 ## Zanim zgłosisz pracę jako gotową
 
-`composer check` musi przechodzić ([README: Sprawdzenia przed commitem](../../README.md#sprawdzenia-przed-commitem)). Hook pre-commit działa tylko w kopii, w której ustawiono `core.hooksPath`. Świeża kopia robocza (np. worktree agenta) go nie ma, więc zainstaluj hook albo uruchom `check` ręcznie.
+`composer check` musi przechodzić ([Sprawdzenia przed commitem](../sprawdzenia.md)). Hook pre-commit działa tylko w kopii, w której ustawiono `core.hooksPath`. Świeża kopia robocza (np. worktree agenta) go nie ma, więc zainstaluj hook albo uruchom `check` ręcznie.
 
 ## Docker na Windows
 
@@ -22,7 +22,7 @@ sed -i '1s/^\xEF\xBB\xBF//' plik.php
 
 ## Świeża kopia robocza
 
-`vendor/` i `assets/vendor/` nie są w repo. Entrypoint instaluje zależności tylko przy starcie serwera (`docker compose up`), a nie przy `docker compose run … bin/phpunit`. W nowej kopii zacznij więc od `composer install` (polecenie w README).
+`vendor/` i `assets/vendor/` nie są w repo. Entrypoint instaluje zależności tylko przy starcie serwera (`docker compose up`), a nie przy `docker compose run … bin/phpunit`. W nowej kopii zacznij więc od `composer install` ([polecenie](../uruchomienie.md)).
 
 - Testy pokazują `lang="en"` albo brakuje w nich przycisków: nie ma `assets/vendor/`. Uruchom `docker compose run --rm app php bin/console importmap:install`.
 - `post-install-cmd` zgłasza „DirectoryLoader not found”: wyczyść `var/cache/*` i powtórz `composer install`. Skrypt przerywa się na `cache:clear`, więc `importmap:install` też się wtedy nie wykonał.

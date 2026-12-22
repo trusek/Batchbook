@@ -1,6 +1,6 @@
 # Serwer domowy: wdrożona instancja
 
-Jak wdrożyć: [README: Wdrożenie na serwer domowy](../../README.md#wdrożenie-na-serwer-domowy). Tu jest to, czego nie widać w skrypcie.
+Jak wdrożyć: [Wdrożenie na serwer domowy](../wdrozenie.md). Tu jest to, czego nie widać w skrypcie.
 
 ## Dostęp
 
@@ -11,7 +11,7 @@ Jak wdrożyć: [README: Wdrożenie na serwer domowy](../../README.md#wdrożenie-
 
 Nowa **Wersja** albo powrót do poprzedniej: idź krokami z [`docs/wydania.md`](../wydania.md). Tu są tylko szczegóły samego skryptu.
 
-Numer **Wersji** wybiera właściciel: nie zakładaj ani nie zmieniaj tagu bez jego zgody, także po to, żeby przejść [blokadę skryptu](../../README.md#wdrożenie-na-serwer-domowy).
+Numer **Wersji** wybiera właściciel: nie zakładaj ani nie zmieniaj tagu bez jego zgody, także po to, żeby przejść [blokadę skryptu](../wdrozenie.md).
 
 `bin/deploy.ps1` wypisuje pełny log builda (kilkadziesiąt KB). Przekieruj go do pliku i czytaj koniec:
 
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log;
 
 ## Podgląd instancji
 
-Obrazy to `batchbook:X.Y` ([które zostają](../../README.md#dziennik-wdrożeń)) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([README](../../README.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: wynika z nich kolejność usuwania obrazów i poprzednia Wersja. Wyjątek: po odtworzeniu bazy usuwa się `deployments.pending` ([workflow powrotu](../wydania.md#powrót-do-poprzedniej-wersji)). Co działa i z którego commita:
+Obrazy to `batchbook:X.Y` ([które zostają](../wdrozenie.md#dziennik-wdrożeń)) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([Dziennik wdrożeń](../wdrozenie.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: wynika z nich kolejność usuwania obrazów i poprzednia Wersja. Wyjątek: po odtworzeniu bazy usuwa się `deployments.pending` ([workflow powrotu](../wydania.md#powrót-do-poprzedniej-wersji)). Co działa i z którego commita:
 
 ```sh
 ssh serwer "tail -n 10 batchbook/deployments.log"
@@ -30,7 +30,7 @@ ssh serwer "docker image ls batchbook"
 ssh serwer "docker inspect --format '{{json .Config.Labels}}' batchbook-app-1"
 ```
 
-Może tam jeszcze być `dziennik-nastawow:prod`, obraz sprzed Wersji: usuwa go właściciel ([README](../../README.md#dziennik-wdrożeń)).
+Może tam jeszcze być `dziennik-nastawow:prod`, obraz sprzed Wersji: usuwa go właściciel ([Dziennik wdrożeń](../wdrozenie.md#dziennik-wdrożeń)).
 
 Projekt Compose to `batchbook` w `~/batchbook`, kontenery `batchbook-app-1` i `batchbook-tailscale-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`. Zmienne aplikacji są w `~/batchbook/app.env`, Tailscale w `~/batchbook/tailscale.env` (oba 600); `~/batchbook/.env` czyta tylko Compose.
 
@@ -43,7 +43,7 @@ To dane produkcyjne właściciela: tylko odczyt, zapis wyłącznie na jego proś
 
 ## Przypomnienia (cron)
 
-Crontab użytkownika `wojtek` (bez sudo) ma linijkę z przypomnieniami ([README: Przypomnienia](../../README.md#przypomnienia)). Instaluje ją `bin/deploy.ps1`: usuwa linijkę ze znacznikiem `# batchbook-reminders` i dopisuje aktualną. Ręcznie jej nie edytuj, zmień skrypt.
+Crontab użytkownika `wojtek` (bez sudo) ma linijkę z przypomnieniami ([Przypomnienia](../przypomnienia.md)). Instaluje ją `bin/deploy.ps1`: usuwa linijkę ze znacznikiem `# batchbook-reminders` i dopisuje aktualną. Ręcznie jej nie edytuj, zmień skrypt.
 
 ```sh
 ssh serwer "crontab -l"
@@ -55,7 +55,7 @@ ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:remin
 
 ## Kopie zapasowe bazy (cron)
 
-Jak działają, odtwarzanie i polecenia podglądu: [README: Kopie zapasowe bazy](../../README.md#kopie-zapasowe-bazy). Linijkę crona ze znacznikiem `# batchbook-backup` i `~/batchbook/backup-db.sh` instaluje `bin/deploy.ps1`; ręcznie ich nie edytuj.
+Jak działają, odtwarzanie i polecenia podglądu: [Kopie zapasowe bazy](../kopie-zapasowe.md). Linijkę crona ze znacznikiem `# batchbook-backup` i `~/batchbook/backup-db.sh` instaluje `bin/deploy.ps1`; ręcznie ich nie edytuj.
 
 - Ręczny przebieg (`ssh serwer "sh batchbook/backup-db.sh"`) tylko czyta bazę, ale zapisuje plik na pendrivie, gdy baza się zmieniła od ostatniej kopii.
 - Na serwerze nie ma `sqlite3`. Kopię sprawdzisz przez PHP w kontenerze:
@@ -69,7 +69,7 @@ Jak działają, odtwarzanie i polecenia podglądu: [README: Kopie zapasowe bazy]
 
 ## Logi
 
-Co jest w logu i w jakim formacie: [README: Logi](../../README.md#logi). Pliki `prod-RRRR-MM-DD.log` leżą w kontenerze w `/app/var/log`, na wolumenie `batchbook_log_data` (osobnym od bazy, przetrwa wdrożenie). Rotują się codziennie, Monolog sam usuwa pliki starsze niż 30 ostatnich. Na serwerze nie ma `jq`, więc filtruj `grep` po polach JSON:
+Co jest w logu i w jakim formacie: [Logi](../logi.md). Pliki `prod-RRRR-MM-DD.log` leżą w kontenerze w `/app/var/log`, na wolumenie `batchbook_log_data` (osobnym od bazy, przetrwa wdrożenie). Rotują się codziennie, Monolog sam usuwa pliki starsze niż 30 ostatnich. Na serwerze nie ma `jq`, więc filtruj `grep` po polach JSON:
 
 ```sh
 ssh serwer "docker exec batchbook-app-1 ls -l var/log"
@@ -82,7 +82,7 @@ Wzorce `grep` mają `.` w miejscu cudzysłowów JSON, żeby nie walczyć z cytow
 
 ## Stan usług (cron)
 
-Jak działa: [README: Stan usług](../../README.md#stan-usług). Linijkę crona ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`; ręcznie jej nie edytuj.
+Jak działa: [Stan usług](../stan-uslug.md). Linijkę crona ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`; ręcznie jej nie edytuj.
 
 ```sh
 ssh serwer "tail -n 20 batchbook/health.log"
@@ -96,9 +96,9 @@ Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela,
 
 ## Tailscale Funnel
 
-Jak działa i co ustawia właściciel w panelu Tailscale: [README: Dostęp z internetu](../../README.md#dostęp-z-internetu). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
+Jak działa i co ustawia właściciel w panelu Tailscale: [Dostęp z internetu](../dostep-z-internetu.md). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
 
-Aplikacja ma dwa wejścia: Funnel z internetu i port 8080 w sieci domowej ([README: Dostęp z internetu](../../README.md#dostęp-z-internetu)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
+Aplikacja ma dwa wejścia: Funnel z internetu i port 8080 w sieci domowej ([Dostęp z internetu](../dostep-z-internetu.md)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
 
 ```sh
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
