@@ -16,7 +16,7 @@ final class GitHubApi
 
     private const DEFAULT_ISSUE_NUMBER = 101;
 
-    private static function defaultResponse(): MockResponse
+    private static function defaultResponse(string $method, string $url): MockResponse
     {
         return self::issueCreated(self::DEFAULT_ISSUE_NUMBER);
     }

@@ -41,6 +41,7 @@ abstract class AppWebTestCase extends WebTestCase
 
     protected const BOT_TOKEN = 'sekret-bota';
     protected const BOT_CHANNEL_ID = '200';
+    protected const DISCORD_OWNER_ID = '400';
 
     protected KernelBrowser $client;
 
@@ -121,6 +122,27 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->withEnv('DISCORD_BOT_TOKEN', $token);
         $this->withEnv('DISCORD_CHANNEL_ID', $channelId);
+    }
+
+    /**
+     * Aplikacja ma skonfigurowany odbiór kliknięć; pusta wartość = brak tej zmiennej. Działa od następnego żądania.
+     *
+     * @param string|null $publicKey null = klucz pary, którą podpisuje discordKeyPair()
+     */
+    protected function withDiscordClicks(?string $publicKey = null, string $ownerId = self::DISCORD_OWNER_ID): void
+    {
+        $this->withEnv('DISCORD_PUBLIC_KEY', $publicKey ?? bin2hex(sodium_crypto_sign_publickey(self::discordKeyPair())));
+        $this->withEnv('DISCORD_OWNER_ID', $ownerId);
+    }
+
+    /**
+     * Klucz tylko do testów, w miejsce klucza aplikacji Discorda.
+     *
+     * @return non-empty-string
+     */
+    protected static function discordKeyPair(): string
+    {
+        return sodium_crypto_sign_seed_keypair(str_repeat('t', \SODIUM_CRYPTO_SIGN_SEEDBYTES));
     }
 
     /**

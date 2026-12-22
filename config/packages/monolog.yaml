@@ -2,7 +2,7 @@
 # żeby programy czytały log bez parsowania tekstu. Pliki rotują się codziennie; trzymamy 30 ostatnich (cron pisze codziennie, więc to ok. 30 dni).
 monolog:
     channels:
-        # Każda próba wysyłki na Discorda (App\Discord\DiscordChannel).
+        # Każda próba wysyłki na Discorda (App\Discord\DiscordChannel) i kliknięcia z Discorda (App\Controller\DiscordController).
         - discord
         # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).
         - health

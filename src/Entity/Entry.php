@@ -109,6 +109,14 @@ class Entry
     }
 
     /**
+     * Usunięcie nie zmienia statusu, więc usunięty Plan nadal ma status zaplanowany.
+     */
+    public function isOpenPlan(): bool
+    {
+        return $this->isPlan() && !$this->isDeleted();
+    }
+
+    /**
      * Data zrobionego wpisu to dzień wykonania, nie dzień planu. Na wpisie, który nie jest Planem, nic nie zmienia,
      * bo klik może przyjść z nieaktualnej karty.
      */
@@ -157,6 +165,14 @@ class Entry
     public function getDeletedAt(): ?\DateTimeImmutable
     {
         return $this->deletedAt;
+    }
+
+    /**
+     * Wpis usuniętego nastawu nie ma własnego znacznika.
+     */
+    public function isDeleted(): bool
+    {
+        return null !== $this->deletedAt || null !== $this->batch->getDeletedAt();
     }
 
     public function markDeleted(\DateTimeImmutable $deletedAt): void

@@ -10,6 +10,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * Kanał Discorda: wiadomości wysyła bot, a webhook jest zapasem (ADR 0004). Bez ponawiania.
@@ -25,7 +26,8 @@ final class DiscordChannel implements ServiceCheck
     /** Limit znaków wiadomości Discorda. */
     public const MAX_LENGTH = 2000;
 
-    private const BOT_MESSAGES_URL = 'https://discord.com/api/v10/channels/%s/messages';
+    private const BOT_API_URL = 'https://discord.com/api/v10';
+    private const APPLICATION_URL = self::BOT_API_URL.'/applications/@me';
 
     /** Format wymagany przez API Discorda od botów; żądania z innym mogą być blokowane. */
     private const BOT_USER_AGENT = 'DiscordBot (https://github.com/trusek/Batchbook, 1)';
@@ -45,24 +47,25 @@ final class DiscordChannel implements ServiceCheck
         private readonly string $channelId,
         #[Autowire(env: 'APP_URL')]
         private readonly string $appUrl,
+        private readonly Clicks $clicks,
         private readonly LoggerInterface $logger,
     ) {
     }
 
-    public function deliver(MessageKind $kind, ?string $content, bool $dryRun): Delivery
+    public function deliver(MessageKind $kind, ?Message $message, bool $dryRun): Delivery
     {
-        $delivery = $this->attempt($content, $dryRun);
+        $delivery = $this->attempt($message, $dryRun);
         $this->log($kind, $delivery);
 
         return $delivery;
     }
 
-    private function attempt(?string $content, bool $dryRun): Delivery
+    private function attempt(?Message $message, bool $dryRun): Delivery
     {
-        if (null === $content) {
+        if (null === $message) {
             return Delivery::nothingToSend();
         }
-        $content = mb_substr($content, 0, self::MAX_LENGTH);
+        $content = mb_substr($message->text, 0, self::MAX_LENGTH);
 
         if ($dryRun) {
             return Delivery::dryRun($content);
@@ -70,12 +73,19 @@ final class DiscordChannel implements ServiceCheck
 
         $botGap = $this->botConfigurationGap();
 
-        return null === $botGap ? $this->sendByBotOrWebhook($content) : $this->sendByWebhookOnly($content, $botGap);
+        return null === $botGap
+            ? $this->sendByBotOrWebhook($content, $message->components)
+            : $this->sendByWebhookOnly($content, $botGap);
     }
 
-    private function sendByBotOrWebhook(string $content): Delivery
+    /**
+     * @param list<array<string, mixed>>|null $components
+     */
+    private function sendByBotOrWebhook(string $content, ?array $components): Delivery
     {
-        $botProblem = $this->postAsBot($content);
+        $botProblem = $this->postAsBot(null === $components
+            ? ['content' => $content]
+            : ['flags' => Message::COMPONENTS_FLAG, 'components' => $components]);
         if (null === $botProblem) {
             return Delivery::sentByBot();
         }
@@ -108,28 +118,149 @@ final class DiscordChannel implements ServiceCheck
     }
 
     /**
-     * Bez wysyłania wiadomości: GET na URL webhooka zwraca jego opis.
+     * Każda skonfigurowana droga osobno, żeby działający webhook nie ukrył awarii bota (ADR 0004).
+     * Bez wysyłania wiadomości, same odczyty: dlatego brak uprawnienia bota do pisania na kanale wychodzi dopiero przy wysyłce.
      */
     public function check(\DateTimeImmutable $now): CheckResult
     {
-        if (!$this->hasWebhook()) {
-            return CheckResult::failing(sprintf(
-                '%s: pusty DISCORD_WEBHOOK_URL w app.env na serwerze (README: „Przypomnienia”).',
-                null === $this->botConfigurationGap() ? 'Brak drogi zapasowej dla bota' : 'Przypomnienia wyłączone',
-            ));
+        $botUsed = $this->isBotUsed();
+        if (!$botUsed && !$this->hasWebhook()) {
+            return CheckResult::failing('Przypomnienia wyłączone: bot nie jest skonfigurowany, pusty DISCORD_WEBHOOK_URL w app.env na serwerze (README: „Przypomnienia”).');
+        }
+
+        $problems = [
+            ...($botUsed ? [...$this->botConfigurationProblems(), ...$this->botProblems()] : []),
+            ...($this->hasWebhook() ? $this->webhookProblems() : []),
+        ];
+        if ([] !== $problems) {
+            return CheckResult::failing(implode(' ', $problems));
+        }
+
+        return CheckResult::working(implode(' ', [
+            ...($botUsed ? ['Bot działa. Odbiór kliknięć działa.'] : []),
+            ...($this->hasWebhook() ? ['Webhook działa.'] : []),
+        ]));
+    }
+
+    /**
+     * Wystarczy jedna zmienna bota albo odbioru kliknięć: wtedy brak pozostałych to pomyłka, a nie rezygnacja z bota.
+     */
+    private function isBotUsed(): bool
+    {
+        return [] !== array_filter($this->botAndClicksSettings(), static fn (string $value): bool => '' !== $value);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function botConfigurationProblems(): array
+    {
+        $problems = [];
+        $missing = self::missing($this->botAndClicksSettings());
+        if ([] !== $missing) {
+            $problems[] = sprintf('Bot: niekompletna konfiguracja, pusty %s w app.env na serwerze (README: „Przypomnienia”).', implode(', ', $missing));
+        }
+        if ($this->clicks->hasMalformedPublicKey()) {
+            $problems[] = 'Odbiór kliknięć: DISCORD_PUBLIC_KEY w app.env na serwerze jest błędny. Skopiuj Public Key z Discord Developer Portal.';
+        }
+        if (null === $this->link('discord_clicks')) {
+            $problems[] = 'Odbiór kliknięć: pusty APP_URL w app.env na serwerze, więc nie wiadomo, jaki adres powinien mieć Discord.';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function botProblems(): array
+    {
+        if ('' === trim($this->botToken)) {
+            return [];
         }
 
         try {
-            $status = $this->httpClient->request('GET', trim($this->webhookUrl))->getStatusCode();
+            $response = $this->getAsBot(self::APPLICATION_URL);
+            $status = $response->getStatusCode();
+            // Po 401 i braku odpowiedzi pytanie o kanał nie udałoby się z tego samego powodu.
+            if (401 === $status) {
+                return ['Bot: Discord odrzucił token (HTTP 401). Wygeneruj nowy token i podmień DISCORD_BOT_TOKEN w app.env na serwerze.'];
+            }
+            if (!self::isSuccess($status)) {
+                return [sprintf('Bot: Discord odpowiedział HTTP %d.', $status), ...$this->channelProblems()];
+            }
+            $clickAddress = $response->toArray()['interactions_endpoint_url'] ?? null;
         } catch (ExceptionInterface) {
-            return CheckResult::failing(self::UNAVAILABLE);
+            return ['Bot: '.self::UNAVAILABLE];
+        }
+
+        return [...$this->channelProblems(), ...$this->clickAddressProblems(\is_string($clickAddress) ? $clickAddress : '')];
+    }
+
+    /**
+     * Discord sam usuwa adres z ustawień aplikacji, która źle sprawdza podpisy (ADR 0004).
+     *
+     * @return list<string>
+     */
+    private function clickAddressProblems(string $actual): array
+    {
+        $expected = $this->link('discord_clicks');
+        // Pusty APP_URL zgłasza już botConfigurationProblems(), także gdy Discord nie odpowiada.
+        if (null === $expected || $expected === $actual) {
+            return [];
+        }
+
+        return [sprintf(
+            'Odbiór kliknięć: %s, wpisz %s w Discord Developer Portal (General Information → Interactions Endpoint URL).',
+            '' === $actual ? 'Discord nie ma adresu odbioru kliknięć' : sprintf('Discord ma inny adres odbioru kliknięć (%s)', $actual),
+            $expected,
+        )];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function channelProblems(): array
+    {
+        if ('' === trim($this->channelId)) {
+            return [];
+        }
+
+        try {
+            $status = $this->getAsBot($this->channelUrl())->getStatusCode();
+        } catch (ExceptionInterface) {
+            return ['Bot: '.self::UNAVAILABLE];
         }
 
         return match (true) {
-            $status >= 200 && $status < 300 => CheckResult::working('Webhook działa.'),
-            401 === $status, 404 === $status => CheckResult::failing(sprintf('Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w app.env na serwerze.', $status)),
-            default => CheckResult::failing(sprintf('Discord odpowiedział HTTP %d.', $status)),
+            self::isSuccess($status) => [],
+            // 400 to odpowiedź Discorda na ID kanału, które nie jest liczbą.
+            400 === $status, 403 === $status, 404 === $status => [sprintf('Bot: nie ma dostępu do kanału (HTTP %d). Zaproś bota na serwer Discorda i daj mu na kanale uprawnienia do podglądu kanału i wysyłania wiadomości albo popraw DISCORD_CHANNEL_ID w app.env na serwerze.', $status)],
+            default => [sprintf('Bot: Discord odpowiedział HTTP %d na pytanie o kanał.', $status)],
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function webhookProblems(): array
+    {
+        try {
+            $status = $this->httpClient->request('GET', trim($this->webhookUrl))->getStatusCode();
+        } catch (ExceptionInterface) {
+            return ['Webhook: '.self::UNAVAILABLE];
+        }
+
+        return match (true) {
+            self::isSuccess($status) => [],
+            401 === $status, 404 === $status => [sprintf('Webhook: Discord nie zna webhooka (HTTP %d): został usunięty albo URL jest błędny. Utwórz nowy webhook i podmień DISCORD_WEBHOOK_URL w app.env na serwerze.', $status)],
+            default => [sprintf('Webhook: Discord odpowiedział HTTP %d.', $status)],
+        };
+    }
+
+    private static function isSuccess(int $status): bool
+    {
+        return $status >= 200 && $status < 300;
     }
 
     private function log(MessageKind $kind, Delivery $delivery): void
@@ -165,41 +296,86 @@ final class DiscordChannel implements ServiceCheck
      */
     private function botConfigurationGap(): ?string
     {
-        $missing = array_keys(array_filter(
-            ['DISCORD_BOT_TOKEN' => $this->botToken, 'DISCORD_CHANNEL_ID' => $this->channelId],
-            static fn (string $value): bool => '' === trim($value),
-        ));
+        $missing = self::missing($this->botSettings());
 
         return [] === $missing ? null : sprintf('Bot nieskonfigurowany (pusty %s).', implode(' i ', $missing));
     }
 
-    private function postToWebhook(string $content): ?string
+    /**
+     * @return array<string, string> zmienna środowiskowa => wartość, pusta = brak
+     */
+    private function botSettings(): array
     {
-        return $this->post(trim($this->webhookUrl), $content);
-    }
-
-    private function postAsBot(string $content): ?string
-    {
-        return $this->post(sprintf(self::BOT_MESSAGES_URL, rawurlencode(trim($this->channelId))), $content, [
-            'Authorization' => 'Bot '.trim($this->botToken),
-            'User-Agent' => self::BOT_USER_AGENT,
-        ]);
+        return ['DISCORD_BOT_TOKEN' => trim($this->botToken), 'DISCORD_CHANNEL_ID' => trim($this->channelId)];
     }
 
     /**
+     * @return array<string, string> zmienna środowiskowa => wartość, pusta = brak
+     */
+    private function botAndClicksSettings(): array
+    {
+        return [...$this->botSettings(), ...$this->clicks->settings()];
+    }
+
+    /**
+     * @param array<string, string> $settings
+     *
+     * @return list<string>
+     */
+    private static function missing(array $settings): array
+    {
+        return array_keys($settings, '', true);
+    }
+
+    private function postToWebhook(string $content): ?string
+    {
+        return $this->post(trim($this->webhookUrl), ['content' => $content]);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function postAsBot(array $body): ?string
+    {
+        return $this->post($this->channelUrl().'/messages', $body, $this->botHeaders());
+    }
+
+    private function getAsBot(string $url): ResponseInterface
+    {
+        return $this->httpClient->request('GET', $url, ['headers' => $this->botHeaders()]);
+    }
+
+    private function channelUrl(): string
+    {
+        return self::BOT_API_URL.'/channels/'.rawurlencode(trim($this->channelId));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function botHeaders(): array
+    {
+        return [
+            'Authorization' => 'Bot '.trim($this->botToken),
+            'User-Agent' => self::BOT_USER_AGENT,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>  $body
      * @param array<string, string> $headers
      *
      * @return string|null powód niepowodzenia, null = wysłano
      */
-    private function post(string $url, string $content, array $headers = []): ?string
+    private function post(string $url, array $body, array $headers = []): ?string
     {
         try {
             $response = $this->httpClient->request('POST', $url, [
                 'headers' => $headers,
-                'json' => ['content' => $content],
+                'json' => $body,
             ]);
             $status = $response->getStatusCode();
-            if ($status >= 200 && $status < 300) {
+            if (self::isSuccess($status)) {
                 return null;
             }
             $body = mb_substr(trim($response->getContent(false)), 0, 300);

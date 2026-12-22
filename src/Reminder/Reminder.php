@@ -2,7 +2,9 @@
 
 namespace App\Reminder;
 
+use App\Discord\Clicks;
 use App\Discord\DiscordChannel;
+use App\Discord\Message;
 use App\Entity\Entry;
 use App\Repository\EntryRepository;
 use App\Time\Calendar;
@@ -22,41 +24,54 @@ final class Reminder
         'tomorrow' => ['heading' => 'Jutro', 'daysAhead' => 1],
     ];
 
-    private const MAX_NOTE_LENGTH = 200;
-
     private const WEEKDAYS = [1 => 'pn', 2 => 'wt', 3 => 'śr', 4 => 'cz', 5 => 'pt', 6 => 'sb', 7 => 'nd'];
 
     public function __construct(
         private readonly EntryRepository $entries,
-        private readonly DiscordChannel $discord,
+        private readonly EntryLine $line,
+        private readonly ReminderLayout $layout,
+        private readonly Clicks $clicks,
     ) {
     }
 
     /**
      * @param \DateTimeImmutable $today dzień w Polsce (z Calendar)
      */
-    public function compose(\DateTimeImmutable $today): ?string
+    public function compose(\DateTimeImmutable $today): ?Message
     {
-        $plans = $this->entries->findPlansBefore($this->dayAfterFarthestSection($today));
+        $sections = $this->sections($today);
+        if ([] === $sections) {
+            return null;
+        }
+        $titles = $this->titles($today);
 
-        /** @var array<string, list<string>> $sections klucz sekcji => pozycje */
+        return new Message(
+            $this->text($this->fittingRows($titles, $sections, fn (array $rows): bool => mb_strlen($this->text($rows)) <= DiscordChannel::MAX_LENGTH)),
+            // Przyciski, których kliknięcia nie da się odebrać, tylko by myliły.
+            $this->clicks->areConfigured()
+                ? $this->layout->compose($this->fittingRows($titles, $sections, $this->layout->fits(...)))
+                : null,
+        );
+    }
+
+    /**
+     * @return array<string, list<Entry>> klucz sekcji => jej Plany
+     */
+    private function sections(\DateTimeImmutable $today): array
+    {
         $sections = [];
-        foreach ($plans as $plan) {
+        foreach ($this->entries->findPlansBefore($this->dayAfterFarthestSection($today)) as $plan) {
             $occurredAt = $plan->getOccurredAt();
             if (null === $occurredAt) {
                 continue;
             }
             $section = $this->sectionFor(Calendar::daysBetween($today, $occurredAt));
             if (null !== $section) {
-                $sections[$section][] = $this->item($plan);
+                $sections[$section][] = $plan;
             }
         }
 
-        if ([] === $sections) {
-            return null;
-        }
-
-        return $this->fit($this->titles($today), $sections);
+        return $sections;
     }
 
     private function dayAfterFarthestSection(\DateTimeImmutable $today): \DateTimeImmutable
@@ -95,46 +110,32 @@ final class Reminder
         return $titles;
     }
 
-    private function item(Entry $entry): string
-    {
-        $batch = $entry->getBatch();
-        $note = (string) preg_replace('/\s+/u', ' ', trim((string) $entry->getNote()));
-        if (mb_strlen($note) > self::MAX_NOTE_LENGTH) {
-            $note = rtrim(mb_substr($note, 0, self::MAX_NOTE_LENGTH - 1)).'…';
-        }
-
-        $item = sprintf('• %s: %s', $batch->getName(), $note);
-        $link = null === $batch->getId() ? null : $this->discord->link('batch_show', ['id' => $batch->getId()]);
-        if (null !== $link) {
-            $item .= ' → '.$link;
-        }
-
-        return $item;
-    }
-
     /**
      * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca sekcji, zaczynając od najdalszego wyprzedzenia:
      * pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” jako „Zaległe”, a „Zaległe” wracają
      * codziennie aż do zmiany statusu. Sekcja z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje,
      * nawet gdy nie zmieści się żadna.
      *
-     * @param array<string, string>       $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
-     * @param array<string, list<string>> $sections klucz sekcji => pozycje
+     * @param array<string, string>              $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     * @param array<string, list<Entry>>         $sections klucz sekcji => jej Plany
+     * @param callable(list<string|Entry>): bool $fits
+     *
+     * @return list<string|Entry> jak rows()
      */
-    private function fit(array $titles, array $sections): string
+    private function fittingRows(array $titles, array $sections, callable $fits): array
     {
         /** @var array<string, int> $kept klucz sekcji => ile pierwszych pozycji zostawić */
         $kept = array_map(count(...), $sections);
 
-        $message = $this->render($titles, $sections, $kept);
+        $rows = $this->rows($titles, $sections, $kept);
         foreach ($this->dropOrder() as $section) {
-            while (mb_strlen($message) > DiscordChannel::MAX_LENGTH && ($kept[$section] ?? 0) > 0) {
+            while (($kept[$section] ?? 0) > 0 && !$fits($rows)) {
                 --$kept[$section];
-                $message = $this->render($titles, $sections, $kept);
+                $rows = $this->rows($titles, $sections, $kept);
             }
         }
 
-        return $message;
+        return $rows;
     }
 
     /**
@@ -149,26 +150,39 @@ final class Reminder
     }
 
     /**
-     * @param array<string, string>       $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
-     * @param array<string, list<string>> $sections klucz sekcji => pozycje
-     * @param array<string, int>          $kept     klucz sekcji => ile pierwszych pozycji zostawić
+     * @param list<string|Entry> $rows
      */
-    private function render(array $titles, array $sections, array $kept): string
+    private function text(array $rows): string
     {
-        $lines = [];
+        return implode("\n", array_map(
+            fn (string|Entry $row): string => \is_string($row) ? $row : $this->line->render($row),
+            $rows,
+        ));
+    }
+
+    /**
+     * @param array<string, string>      $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     * @param array<string, list<Entry>> $sections klucz sekcji => jej Plany
+     * @param array<string, int>         $kept     klucz sekcji => ile pierwszych pozycji zostawić
+     *
+     * @return list<string|Entry> nagłówki i dopiski „…i N innych” oraz Plany, w kolejności w wiadomości
+     */
+    private function rows(array $titles, array $sections, array $kept): array
+    {
+        $rows = [];
         foreach ($titles as $section => $title) {
-            $items = $sections[$section] ?? [];
-            if ([] === $items) {
+            $plans = $sections[$section] ?? [];
+            if ([] === $plans) {
                 continue;
             }
-            $lines[] = $title;
-            array_push($lines, ...\array_slice($items, 0, $kept[$section]));
-            $omitted = \count($items) - $kept[$section];
+            $rows[] = $title;
+            array_push($rows, ...\array_slice($plans, 0, $kept[$section]));
+            $omitted = \count($plans) - $kept[$section];
             if ($omitted > 0) {
-                $lines[] = sprintf('…i %d innych', $omitted);
+                $rows[] = sprintf('…i %d innych', $omitted);
             }
         }
 
-        return implode("\n", $lines);
+        return $rows;
     }
 }
