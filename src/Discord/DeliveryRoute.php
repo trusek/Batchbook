@@ -3,11 +3,11 @@
 namespace App\Discord;
 
 /**
- * Wartość trafia do kontekstu wpisu w logu.
+ * The value goes into the context of the log record.
  */
 enum DeliveryRoute: string
 {
     case Bot = 'bot';
-    /** Zapas, gdy bot nie jest skonfigurowany albo nie wysłał wiadomości (ADR 0004). */
+    /** The fallback when the bot is not configured or did not send the message (ADR 0004). */
     case Webhook = 'webhook';
 }

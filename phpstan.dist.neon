@@ -1,4 +1,4 @@
-# Rozszerzenia dołączone ręcznie zamiast przez wtyczkę phpstan/extension-installer.
+# Extensions included manually instead of through the phpstan/extension-installer plugin.
 includes:
     - vendor/phpstan/phpstan-symfony/extension.neon
     - vendor/phpstan/phpstan-symfony/rules.neon
@@ -8,7 +8,7 @@ includes:
     - vendor/phpstan/phpstan-phpunit/rules.neon
 
 parameters:
-    # Poziom 9+ wymaga typowania wyników DQL (objectManagerLoader) w repozytoriach.
+    # Level 9+ requires typing DQL results (objectManagerLoader) in the repositories.
     level: 8
     paths:
         - src
@@ -16,18 +16,18 @@ parameters:
         - tools
     excludePaths:
         analyse:
-            # Przykłady naruszeń dla testów reguł z tools/PHPStan.
+            # Sample violations for the tests of the rules in tools/PHPStan.
             - tests/Tools/PHPStan/data
     tmpDir: var/cache/phpstan
     symfony:
-        # Kontener kompiluje `lint:container`, które `composer check` uruchamia wcześniej.
+        # The container is compiled by `lint:container`, which `composer check` runs earlier.
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
     doctrine:
-        # Formularze wiążą się wprost z encjami: pole wymagane jest null, dopóki
-        # walidacja (NotBlank/NotNull) nie potwierdzi wartości przed zapisem.
+        # Forms bind directly to entities: a required field is null until
+        # validation (NotBlank/NotNull) confirms the value before saving.
         allowNullablePropertyForRequiredField: true
 
-# Reguły projektu (tools/PHPStan), testowane w tests/Tools/PHPStan.
+# Project rules (tools/PHPStan), tested in tests/Tools/PHPStan.
 rules:
     - App\Tools\PHPStan\NoImplicitNowRule
     - App\Tools\PHPStan\HttpOnlyTestsRule

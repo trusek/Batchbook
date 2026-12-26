@@ -9,8 +9,8 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * „Teraz” wyłącznie z ClockInterface: zakazuje funkcji i konstruktorów,
- * które same odczytują bieżący czas systemu.
+ * "Now" only from ClockInterface: forbids functions and constructors
+ * that read the current system time themselves.
  *
  * @implements Rule<Node\Expr\CallLike>
  */
@@ -37,8 +37,8 @@ final class NoImplicitNowRule implements Rule
 
             return match (true) {
                 in_array($function, self::ALWAYS_FORBIDDEN, true) => $this->error(sprintf('%s()', $function)),
-                in_array($function, self::WITHOUT_TIMESTAMP, true) && count($node->getArgs()) < 2 => $this->error(sprintf('%s() bez znacznika czasu', $function)),
-                in_array($function, self::WITHOUT_DATE_FUNCTIONS, true) && $this->readsNow($node, $scope) => $this->error(sprintf('%s() bez daty', $function)),
+                in_array($function, self::WITHOUT_TIMESTAMP, true) && count($node->getArgs()) < 2 => $this->error(sprintf('%s() without a timestamp', $function)),
+                in_array($function, self::WITHOUT_DATE_FUNCTIONS, true) && $this->readsNow($node, $scope) => $this->error(sprintf('%s() without a date', $function)),
                 default => [],
             };
         }
@@ -47,7 +47,7 @@ final class NoImplicitNowRule implements Rule
             $class = $node->class->toString();
 
             if (in_array(strtolower($class), self::WITHOUT_DATE_CLASSES, true) && $this->readsNow($node, $scope)) {
-                return $this->error(sprintf('new %s() bez daty', $class));
+                return $this->error(sprintf('new %s() without a date', $class));
             }
         }
 
@@ -88,7 +88,7 @@ final class NoImplicitNowRule implements Rule
     private function error(string $source): array
     {
         return [
-            RuleErrorBuilder::message(sprintf('„Teraz” bierz z ClockInterface, nie z %s.', $source))
+            RuleErrorBuilder::message(sprintf('Take "now" from ClockInterface, not from %s.', $source))
                 ->identifier('app.implicitNow')
                 ->build(),
         ];

@@ -19,18 +19,18 @@ final class NoImplicitNowRuleTest extends RuleTestCase
     public function testReportsReadingCurrentTimeOutsideClock(): void
     {
         $this->analyse([__DIR__.'/data/implicit-now.php'], [
-            ['„Teraz” bierz z ClockInterface, nie z time().', 9],
-            ['„Teraz” bierz z ClockInterface, nie z strtotime().', 10],
-            ['„Teraz” bierz z ClockInterface, nie z date() bez znacznika czasu.', 11],
-            ['„Teraz” bierz z ClockInterface, nie z gmdate() bez znacznika czasu.', 13],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTime() bez daty.', 15],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTimeImmutable() bez daty.', 16],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTimeImmutable() bez daty.', 17],
-            ['„Teraz” bierz z ClockInterface, nie z date_create() bez daty.', 20],
-            ['„Teraz” bierz z ClockInterface, nie z date_create_immutable() bez daty.', 21],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTimeImmutable() bez daty.', 23],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTimeImmutable() bez daty.', 24],
-            ['„Teraz” bierz z ClockInterface, nie z new DateTimeImmutable() bez daty.', 25],
+            ['Take "now" from ClockInterface, not from time().', 9],
+            ['Take "now" from ClockInterface, not from strtotime().', 10],
+            ['Take "now" from ClockInterface, not from date() without a timestamp.', 11],
+            ['Take "now" from ClockInterface, not from gmdate() without a timestamp.', 13],
+            ['Take "now" from ClockInterface, not from new DateTime() without a date.', 15],
+            ['Take "now" from ClockInterface, not from new DateTimeImmutable() without a date.', 16],
+            ['Take "now" from ClockInterface, not from new DateTimeImmutable() without a date.', 17],
+            ['Take "now" from ClockInterface, not from date_create() without a date.', 20],
+            ['Take "now" from ClockInterface, not from date_create_immutable() without a date.', 21],
+            ['Take "now" from ClockInterface, not from new DateTimeImmutable() without a date.', 23],
+            ['Take "now" from ClockInterface, not from new DateTimeImmutable() without a date.', 24],
+            ['Take "now" from ClockInterface, not from new DateTimeImmutable() without a date.', 25],
         ]);
     }
 }

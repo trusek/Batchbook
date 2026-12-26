@@ -5,8 +5,8 @@ namespace App\Tests\Fake;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Udawane API GitHuba w środowisku test: ExternalHttp kieruje tu żądania do HOST,
- * więc żaden test nie wysyła żądań do prawdziwego GitHuba.
+ * Fake GitHub API in the test environment: ExternalHttp routes requests to HOST here,
+ * so no test sends requests to the real GitHub.
  */
 final class GitHubApi
 {

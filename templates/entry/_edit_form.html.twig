@@ -1,30 +1,30 @@
 {#
-    Edycja wpisu w miejscu wpisu (ta sama ramka "entry-<id>").
-    Formularz i „Usuń wpis” wysyłają się do ramki "journal": po zapisie lub usunięciu odświeża się cały
-    dziennik, więc wpis trafia na właściwe miejsce. „Usuń wpis” to osobny formularz (formularzy nie można
-    zagnieżdżać), dlatego „Zapisz” wskazuje swój formularz atrybutem form.
+    Editing an entry in its place (the same "entry-<id>" frame).
+    The form and "Delete entry" submit to the "journal" frame: saving or deleting refreshes the whole Journal, so
+    the entry lands in the right place. "Delete entry" is a separate form (forms cannot be nested), so "Save" points
+    to its form with the form attribute.
 #}
 {% set form_id = 'entry-edit-' ~ entry.id %}
 <turbo-frame id="entry-{{ entry.id }}">
-    <div class="log-row log-edit" data-entry-edit role="group" aria-label="Edycja wpisu z {{ entry.occurredAt|date('d.m.Y') }}">
+    <div class="log-row log-edit" data-entry-edit role="group" aria-label="{{ 'Edit entry from %date%'|trans({'%date%': entry.occurredAt|date('d.m.Y')}) }}">
         {{ form_start(form, {attr: {'data-turbo-frame': 'journal', id: form_id}}) }}
             <div class="edit-grid">
                 <div>
-                    {{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Data wpisu'}) }}
+                    {{ include('form/_compact_field.html.twig', {field: form.occurredAt, label: 'Entry date'|trans}) }}
                     {{ include('form/_compact_field.html.twig', {field: form.status}) }}
                 </div>
-                <div>{{ include('form/_compact_field.html.twig', {field: form.note, label: 'Notatka'}) }}</div>
+                <div>{{ include('form/_compact_field.html.twig', {field: form.note, label: 'Note'|trans}) }}</div>
             </div>
             {{ form_rest(form) }}
         {{ form_end(form) }}
         <div class="edit-actions">
-            <button type="submit" form="{{ form_id }}">Zapisz</button>
-            <a href="{{ path('batch_show', {id: entry.batch.id}) }}">Anuluj</a>
+            <button type="submit" form="{{ form_id }}">{{ 'Save'|trans }}</button>
+            <a href="{{ path('batch_show', {id: entry.batch.id}) }}">{{ 'Cancel'|trans }}</a>
             <span class="danger">
                 {{ include('_delete_form.html.twig', {
                     action: path('entry_delete', {id: entry.id}),
-                    message: 'Usunąć ten wpis?',
-                    label: 'Usuń wpis',
+                    message: 'Delete this entry?'|trans,
+                    label: 'Delete entry'|trans,
                     frame: 'journal',
                 }) }}
             </span>

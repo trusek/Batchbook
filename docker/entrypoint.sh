@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
 
-# Przy starcie serwera instalujemy brakujące zależności (dev z podmontowanym
-# kodem) i dociągamy schemat bazy do najnowszej migracji.
+# When the server starts, we install missing dependencies (dev with mounted
+# code) and bring the database schema up to the latest migration.
 if [ "$1" = 'frankenphp' ]; then
     mkdir -p var/data
     if [ ! -f vendor/autoload.php ]; then

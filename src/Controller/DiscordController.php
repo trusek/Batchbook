@@ -16,10 +16,13 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Bez logowania i CSRF: żądania wysyła Discord, a nie przeglądarka Właściciela. Zastępuje je podpis Discorda (ADR 0004).
- * Discord czeka na odpowiedź 3 s. Token interakcji z żądania to sekret, więc treść żądania nie trafia do logu.
+ * No login and no CSRF: Discord sends these requests, not the Owner's browser. Discord's signature replaces them
+ * (ADR 0004).
+ * Discord waits 3 s for a response. The interaction token in the request is a secret, so the request body never
+ * goes to the log.
  */
 #[WithMonologChannel('discord')]
 final class DiscordController
@@ -33,7 +36,7 @@ final class DiscordController
     private const UPDATE_MESSAGE = 7;
     private const MODAL = 9;
 
-    /** Wiadomość widoczna tylko dla osoby, która kliknęła. */
+    /** A message visible only to the person who clicked. */
     private const EPHEMERAL_FLAG = 1 << 6;
 
     public function __construct(
@@ -42,10 +45,15 @@ final class DiscordController
         private readonly ReminderLayout $layout,
         private readonly Calendar $calendar,
         private readonly LoggerInterface $logger,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
-    #[Route('/discord/klikniecia', name: 'discord_clicks', methods: ['POST'])]
+    /**
+     * The Polish address may still be registered in the Discord Developer Portal; without it the buttons would stop working.
+     */
+    #[Route('/discord/clicks', name: 'discord_clicks', methods: ['POST'])]
+    #[Route('/discord/klikniecia', name: 'discord_clicks_legacy', methods: ['POST'])]
     public function __invoke(Request $request): Response
     {
         $isSigned = $this->clicks->isSignedByDiscord(
@@ -71,7 +79,7 @@ final class DiscordController
 
             return self::respond(self::CHANNEL_MESSAGE, [
                 'flags' => self::EPHEMERAL_FLAG,
-                'content' => 'Tylko Właściciel może oznaczać Plany.',
+                'content' => $this->translator->trans('Only the Owner can mark Plans.'),
             ]);
         }
 
@@ -87,19 +95,20 @@ final class DiscordController
     }
 
     /**
-     * @param array<array<string, mixed>> $sent komponenty klikniętej wiadomości
+     * @param array<array<string, mixed>> $sent components of the clicked message
      */
     private function ask(PlanButton $button, array $sent): Response
     {
         $plan = $this->findPlan($button);
         $this->logAccepted('button', $button, null === $plan ? 'unchanged' : 'asked');
 
-        // Nie ma o co pytać, gdy wpis zamknięto lub usunięto gdzie indziej: wiadomość od razu pokazuje jego stan.
+        // There is nothing to ask when the entry was closed or deleted elsewhere: the message shows its
+        // state right away.
         return null === $plan ? $this->update($sent) : self::respond(self::MODAL, $this->layout->question($button, $plan));
     }
 
     /**
-     * @param array<array<string, mixed>> $sent komponenty wiadomości, z której otwarto okienko
+     * @param array<array<string, mixed>> $sent components of the message the dialog was opened from
      */
     private function close(PlanButton $button, array $sent): Response
     {
@@ -144,7 +153,7 @@ final class DiscordController
 
     private function logAccepted(string $step, PlanButton $button, string $outcome): void
     {
-        $this->logger->info('Przyjęto kliknięcie z Discorda.', [
+        $this->logger->info('Accepted a click from Discord.', [
             'step' => $step,
             'action' => $button->action->value,
             'entry' => $button->entryId,
@@ -157,6 +166,6 @@ final class DiscordController
      */
     private function logRejected(string $reason, array $context = []): void
     {
-        $this->logger->warning('Odrzucono kliknięcie z Discorda.', ['reason' => $reason] + $context);
+        $this->logger->warning('Rejected a click from Discord.', ['reason' => $reason] + $context);
     }
 }

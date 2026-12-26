@@ -8,81 +8,82 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Logowanie Właściciela (#68, ADR 0003): Gość tylko czyta, zmiany wymagają zalogowania (tu hasłem, Kluczem: SecurityKeyLoginTest).
+ * Owner login (#68, ADR 0003): a Guest only reads, changes require logging in (here with the password, with the
+ * Security Key: SecurityKeyLoginTest).
  *
- * Każdy test zaczyna jako zalogowany Właściciel (AppWebTestCase), więc dane przygotowuje zwykłymi formularzami,
- * a potem przechodzi na Gościa przez logOut().
+ * Every test starts as the logged-in Owner (AppWebTestCase), so it prepares data with the ordinary forms
+ * and then switches to a Guest through logOut().
  */
 final class OwnerLoginTest extends AppWebTestCase
 {
     public function testGuestReadsDashboardBatchAndJournalWithoutAnyWayToChangeThem(): void
     {
-        $this->addBatch('Wino z aronii', description: 'Aronia z cukrem');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-14');
+        $this->addBatch('Chokeberry wine', description: 'Chokeberries with sugar');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-14');
 
         $dashboard = $this->logOut();
 
-        self::assertSame('Pulpit', trim($dashboard->filter('main h1')->text()));
-        self::assertCount(1, $this->sidebarItem($dashboard, 'Wino z aronii'));
+        self::assertSame('Dashboard', trim($dashboard->filter('main h1')->text()));
+        self::assertCount(1, $this->sidebarItem($dashboard, 'Chokeberry wine'));
         $this->assertNoWayToChange($dashboard);
 
-        $batch = $this->openBatch('Wino z aronii');
+        $batch = $this->openBatch('Chokeberry wine');
 
         self::assertResponseIsSuccessful();
-        self::assertSame('Aronia z cukrem', trim($batch->filter('[data-batch-description]')->text()));
-        self::assertSame([['14.03.2026', 'nastawiono']], $this->journal($batch));
+        self::assertSame('Chokeberries with sugar', trim($batch->filter('[data-batch-description]')->text()));
+        self::assertSame([['14.03.2026', 'started']], $this->journal($batch));
         $this->assertNoWayToChange($batch);
-        self::assertCount(0, $batch->filter('main form'), 'Gość nie ma formularza nowego wpisu.');
+        self::assertCount(0, $batch->filter('main form'), 'The Guest has no new entry form.');
     }
 
     public function testGuestOpeningBatchEditLogsInAndReturnsThere(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatchEdit('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatchEdit('Chokeberry wine');
         $editPath = $this->client->getRequest()->getRequestUri();
         $this->logOut();
 
         $this->client->request('GET', $editPath);
 
-        self::assertResponseRedirects('/logowanie?powrot='.$editPath, 303);
+        self::assertResponseRedirects('/login?return_to='.$editPath, 303);
         $login = $this->client->followRedirect();
-        self::assertSame('Logowanie', trim($login->filter('main h1')->text()));
+        self::assertSame('Login', trim($login->filter('main h1')->text()));
 
-        $this->client->submitForm('Zaloguj', ['login[password]' => self::OWNER_PASSWORD]);
+        $this->client->submitForm('Log in', ['login[password]' => self::OWNER_PASSWORD]);
 
         self::assertResponseRedirects($editPath, 303);
         $edit = $this->client->followRedirect();
-        self::assertSame('Wino z aronii', $edit->filter('#batch_name')->attr('value'));
+        self::assertSame('Chokeberry wine', $edit->filter('#batch_name')->attr('value'));
     }
 
     public function testGuestOpeningEntryEditLogsInAndReturnsThere(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono');
-        $this->openEntryEdit('nastawiono');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started');
+        $this->openEntryEdit('started');
         $editPath = $this->client->getRequest()->getRequestUri();
         $this->logOut();
 
         $this->client->request('GET', $editPath);
         $this->client->followRedirect();
-        $this->client->submitForm('Zaloguj', ['login[password]' => self::OWNER_PASSWORD]);
+        $this->client->submitForm('Log in', ['login[password]' => self::OWNER_PASSWORD]);
         self::assertResponseRedirects($editPath, 303);
         $edit = $this->client->followRedirect();
 
-        self::assertSame('nastawiono', trim($edit->filter('#entry_edit_note')->text()));
+        self::assertSame('started', trim($edit->filter('#entry_edit_note')->text()));
     }
 
     public function testLoginLinkInSidebarReturnsToTheOpenedPage(): void
     {
-        $this->addBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
         $this->logOut();
-        $batch = $this->openBatch('Wino z aronii');
+        $batch = $this->openBatch('Chokeberry wine');
         $batchPath = $this->client->getRequest()->getRequestUri();
 
-        $this->client->click($batch->filter('aside')->selectLink('Zaloguj')->link());
-        $this->client->submitForm('Zaloguj', ['login[password]' => self::OWNER_PASSWORD]);
+        $this->client->click($batch->filter('aside')->selectLink('Log in')->link());
+        $this->client->submitForm('Log in', ['login[password]' => self::OWNER_PASSWORD]);
 
         self::assertResponseRedirects($batchPath, 303);
     }
@@ -91,9 +92,9 @@ final class OwnerLoginTest extends AppWebTestCase
     {
         $this->logOut();
 
-        // Przeglądarka usuwa z adresu tabulator i znaki nowej linii, więc „/\t/zly.example” to dla niej „//zly.example”.
-        foreach (['https://zly.example/', '//zly.example/', '/\\zly.example/', "/\t/zly.example/", "/\n/zly.example/", "/\r/zly.example/", "/ok\n"] as $target) {
-            $this->logIn(from: '/logowanie?powrot='.rawurlencode($target));
+        // The browser strips tabs and newlines from an address, so to it "/\t/evil.example" is "//evil.example".
+        foreach (['https://evil.example/', '//evil.example/', '/\\evil.example/', "/\t/evil.example/", "/\n/evil.example/", "/\r/evil.example/", "/ok\n"] as $target) {
+            $this->logIn(from: '/login?return_to='.rawurlencode($target));
 
             self::assertResponseRedirects('/', 303, rawurlencode($target));
             $this->logOut();
@@ -101,41 +102,41 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Formularze z ważnymi tokenami CSRF pobrane jako Właściciel, a wysłane po wylogowaniu: tak wygląda POST Gościa,
-     * który podejrzał formularz albo wysyła go z karty otwartej przed wylogowaniem.
+     * Forms with valid CSRF tokens fetched as the Owner and submitted after logging out: this is what a POST looks like
+     * from a Guest who peeked at the form or submits it from a tab opened before logging out.
      */
     public function testGuestPostsChangeNothingAndSendNothing(): void
     {
-        $this->addBatch('Wino z aronii');
-        $batch = $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-14');
+        $this->addBatch('Chokeberry wine');
+        $batch = $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-14');
         $forms = [
-            'nowy nastaw' => $this->client->request('GET', '/nastawy/nowy')->selectButton('Zapisz')->form(['batch[name]' => 'Obcy nastaw']),
-            'nowy wpis' => $batch->selectButton('Dodaj')->form(['entry[note]' => 'obcy wpis']),
-            'zgłoszenie uwagi' => $batch->selectButton('Wyślij zgłoszenie')->form(['feedback[title]' => 'Spam']),
+            'new batch' => $this->client->request('GET', '/batches/new')->selectButton('Save')->form(['batch[name]' => 'Foreign batch']),
+            'new entry' => $batch->selectButton('Add')->form(['entry[note]' => 'foreign entry']),
+            'feedback report' => $batch->selectButton('Send report')->form(['feedback[title]' => 'Spam']),
         ];
-        $edit = $this->openBatchEdit('Wino z aronii');
-        $forms['edycja nastawu'] = $edit->selectButton('Zapisz')->form(['batch[name]' => 'Zmienione']);
-        $forms['usunięcie nastawu'] = $edit->selectButton('Usuń nastaw')->form();
-        $this->openBatch('Wino z aronii');
-        $entryEdit = $this->openEntryEdit('nastawiono');
-        $forms['edycja wpisu'] = $entryEdit->selectButton('Zapisz')->form(['entry_edit[note]' => 'zmieniony']);
-        $forms['usunięcie wpisu'] = $entryEdit->selectButton('Usuń wpis')->form();
-        $forms['sprawdzenie stanu usług'] = $this->client->request('GET', '/stan-uslug')->selectButton('Sprawdź teraz')->form();
+        $edit = $this->openBatchEdit('Chokeberry wine');
+        $forms['batch edit'] = $edit->selectButton('Save')->form(['batch[name]' => 'Changed']);
+        $forms['batch deletion'] = $edit->selectButton('Delete batch')->form();
+        $this->openBatch('Chokeberry wine');
+        $entryEdit = $this->openEntryEdit('started');
+        $forms['entry edit'] = $entryEdit->selectButton('Save')->form(['entry_edit[note]' => 'changed']);
+        $forms['entry deletion'] = $entryEdit->selectButton('Delete entry')->form();
+        $forms['service health check'] = $this->client->request('GET', '/health')->selectButton('Check now')->form();
         $this->logOut();
 
         foreach ($forms as $name => $form) {
             $this->client->submit($form);
 
-            self::assertResponseRedirects('/logowanie', 303, $name);
+            self::assertResponseRedirects('/login', 303, $name);
         }
 
         $this->logIn();
-        $page = $this->openBatch('Wino z aronii');
-        self::assertSame(['Wino z aronii'], array_keys($this->sidebar($page)));
-        self::assertSame([['14.03.2026', 'nastawiono']], $this->journal($page));
-        self::assertSame([], $this->gitHubRequests(), 'Ani zgłoszenia, ani sprawdzenia tokena.');
-        self::assertStringContainsString('Jeszcze nie sprawdzano.', $this->client->request('GET', '/stan-uslug')->filter('main')->text());
+        $page = $this->openBatch('Chokeberry wine');
+        self::assertSame(['Chokeberry wine'], array_keys($this->sidebar($page)));
+        self::assertSame([['14.03.2026', 'started']], $this->journal($page));
+        self::assertSame([], $this->gitHubRequests(), 'Neither a report nor a token check.');
+        self::assertStringContainsString('Not checked yet.', $this->client->request('GET', '/health')->filter('main')->text());
     }
 
     public function testWrongPasswordDoesNotLogIn(): void
@@ -145,9 +146,9 @@ final class OwnerLoginTest extends AppWebTestCase
         $page = $this->logIn('haslo-wlasciciela ');
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('Nieprawidłowe hasło.', $page->filter('main')->text());
-        self::assertStringNotContainsString('haslo-wlasciciela', $page->html(), 'Wpisane hasło nie wraca w formularzu.');
-        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
+        self::assertStringContainsString('Incorrect password.', $page->filter('main')->text());
+        self::assertStringNotContainsString('haslo-wlasciciela', $page->html(), 'The typed password does not come back in the form.');
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Log in'));
     }
 
     public function testLoginIsBlockedAfterFiveFailuresUntilWindowEnds(): void
@@ -159,8 +160,8 @@ final class OwnerLoginTest extends AppWebTestCase
 
         self::assertResponseStatusCodeSame(429);
         self::assertResponseHeaderSame('Retry-After', '900');
-        self::assertSame('Za dużo nieudanych prób logowania. Spróbuj ponownie po 12:15.', trim($page->filter('[data-login-blocked]')->text()));
-        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
+        self::assertSame('Too many failed login attempts. Try again after 12:15.', trim($page->filter('[data-login-blocked]')->text()));
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Log in'));
 
         $this->setNow('2026-03-15 12:15:01');
         $this->logIn(self::OWNER_PASSWORD);
@@ -171,7 +172,7 @@ final class OwnerLoginTest extends AppWebTestCase
     public function testFailedAttemptsAndBlocksAreLoggedWithoutPassword(): void
     {
         $this->logOut();
-        $password = 'haslo-nie-do-logowania';
+        $password = 'not-the-login-password';
 
         $this->failLogIns(self::LOGIN_LIMIT, $password);
         $this->logIn($password);
@@ -179,31 +180,31 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(429);
         $entries = $this->loginLogEntries();
         self::assertSame([
-            ...array_fill(0, self::LOGIN_LIMIT, 'Nieudane logowanie.'),
-            'Logowanie zablokowane.',
-            'Odrzucone logowanie w trakcie blokady.',
+            ...array_fill(0, self::LOGIN_LIMIT, 'Failed login.'),
+            'Login blocked.',
+            'Login rejected during the block.',
         ], array_column($entries, 'message'));
         $blocks = array_column(\array_slice($entries, -2), 'context');
-        self::assertSame(['2026-03-15T12:15:00+01:00', '2026-03-15T12:15:00+01:00'], array_column($blocks, 'until'), 'Koniec blokady w czasie lokalnym.');
+        self::assertSame(['2026-03-15T12:15:00+01:00', '2026-03-15T12:15:00+01:00'], array_column($blocks, 'until'), 'The end of the block in local time.');
         self::assertStringNotContainsString($password, $this->logContents());
     }
 
     /**
-     * Np. formularz z karty otwartej przed zmianą APP_SECRET: to nie próba hasła, więc nie zbliża blokady.
+     * E.g. a form from a tab opened before APP_SECRET changed: it is not a password attempt, so it does not bring the block closer.
      */
     public function testSubmitWithInvalidCsrfTokenIsNotAFailedAttempt(): void
     {
         $this->logOut();
         $this->failLogIns(self::LOGIN_LIMIT - 1);
 
-        $this->client->request('GET', '/logowanie');
-        $page = $this->client->submitForm('Zaloguj', ['login[password]' => 'niepoprawne-haslo', 'login[_token]' => 'zly-token']);
+        $this->client->request('GET', '/login');
+        $page = $this->client->submitForm('Log in', ['login[password]' => 'wrong-password', 'login[_token]' => 'bad-token']);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringNotContainsString('Nieprawidłowe hasło.', $page->filter('main')->text());
+        self::assertStringNotContainsString('Incorrect password.', $page->filter('main')->text());
         self::assertCount(0, $page->filter('[data-login-blocked]'));
         $messages = array_column($this->loginLogEntries(), 'message');
-        self::assertSame(array_fill(0, self::LOGIN_LIMIT - 1, 'Nieudane logowanie.'), $messages);
+        self::assertSame(array_fill(0, self::LOGIN_LIMIT - 1, 'Failed login.'), $messages);
 
         $this->logIn(self::OWNER_PASSWORD);
 
@@ -242,7 +243,7 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->logOut();
         for ($attempt = 1; $attempt <= self::LOGIN_LIMIT; ++$attempt) {
             $this->throughHostPort('203.0.113.'.$attempt);
-            $this->logIn('niepoprawne-haslo');
+            $this->logIn('wrong-password');
         }
 
         $this->throughHostPort('198.51.100.20');
@@ -252,7 +253,7 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Z sieci domowej wszyscy mogą mieć jedno IP, więc czyjeś nieudane próby nie mogą wylogować Właściciela.
+     * On the home network everyone may share one IP, so someone's failed attempts must not log the Owner out.
      */
     public function testBlockedIpKeepsRememberedOwnerLoggedIn(): void
     {
@@ -276,45 +277,45 @@ final class OwnerLoginTest extends AppWebTestCase
             $page = $this->logIn($password);
 
             self::assertResponseStatusCodeSame(422);
-            self::assertStringContainsString('Logowanie nie jest skonfigurowane', $page->filter('main')->text());
-            self::assertCount(0, $page->filter('[aria-invalid="true"]'), 'Brak hasha opisuje jeden komunikat, bez drugiego przy polu.');
+            self::assertStringContainsString('Login is not configured', $page->filter('main')->text());
+            self::assertCount(0, $page->filter('[aria-invalid="true"]'), 'One message describes the missing hash, without a second one at the field.');
         }
-        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'));
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Log in'));
     }
 
     public function testOwnerSeesEverythingAndLogOutGivesGuestView(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $page = $this->addEntry('nastawiono');
+        $page = $this->addEntry('started');
 
-        self::assertSame([['15.03.2026', 'nastawiono']], $this->journal($page));
+        self::assertSame([['15.03.2026', 'started']], $this->journal($page));
         $this->assertOwnerControls($page);
-        self::assertCount(1, $page->filter('main h1')->selectLink('Edytuj nastaw'));
-        self::assertCount(1, $this->entryWithNote($page, 'nastawiono')->selectLink('Edytuj wpis'));
+        self::assertCount(1, $page->filter('main h1')->selectLink('Edit batch'));
+        self::assertCount(1, $this->entryWithNote($page, 'started')->selectLink('Edit entry'));
 
         $page = $this->logOut();
 
         $this->assertNoWayToChange($page);
-        $this->assertNoWayToChange($this->openBatch('Wino z aronii'));
+        $this->assertNoWayToChange($this->openBatch('Chokeberry wine'));
 
         $this->logIn();
-        $this->assertOwnerControls($this->openBatch('Wino z aronii'));
+        $this->assertOwnerControls($this->openBatch('Chokeberry wine'));
     }
 
     /**
-     * Przeglądarka blokuje przekierowanie ze strony HTTPS na http:// (mixed content) i zostaje na stronie Właściciela (#131).
+     * The browser blocks a redirect from an HTTPS page to http:// (mixed content) and stays on the Owner's page (#131).
      */
     public function testLogOutThroughFunnelStaysOnHttps(): void
     {
         $this->client->request('GET', '/');
         $this->client->setServerParameter('REMOTE_ADDR', '127.0.0.1');
         $this->client->setServerParameter('HTTP_X_FORWARDED_PROTO', 'https');
-        // Klient testowy wysyła Referer z http://, a ochrona CSRF porównuje pochodzenie razem z protokołem.
+        // The test client sends a Referer with http://, and the CSRF protection compares the origin including the scheme.
         $this->client->setServerParameter('HTTP_ORIGIN', 'https://localhost');
 
-        $this->client->submitForm('Wyloguj');
+        $this->client->submitForm('Log out');
 
         self::assertResponseStatusCodeSame(303);
         self::assertResponseHeaderSame('Location', 'https://localhost/');
@@ -329,7 +330,7 @@ final class OwnerLoginTest extends AppWebTestCase
         $this->client->request('GET', '/');
         $this->client->setServerParameters($server);
 
-        $this->client->submitForm('Wyloguj');
+        $this->client->submitForm('Log out');
 
         self::assertResponseStatusCodeSame(303);
         self::assertResponseHeaderSame('Location', 'http://localhost/');
@@ -340,14 +341,14 @@ final class OwnerLoginTest extends AppWebTestCase
      */
     public static function plainHttpRequests(): iterable
     {
-        yield 'zaufany adres bez nagłówka' => [['REMOTE_ADDR' => '127.0.0.1']];
-        yield 'sieć domowa' => [['REMOTE_ADDR' => '192.168.1.50']];
-        yield 'nagłówek z niezaufanego adresu' => [['REMOTE_ADDR' => '192.168.1.50', 'HTTP_X_FORWARDED_PROTO' => 'https']];
+        yield 'trusted address without the header' => [['REMOTE_ADDR' => '127.0.0.1']];
+        yield 'home network' => [['REMOTE_ADDR' => '192.168.1.50']];
+        yield 'header from an untrusted address' => [['REMOTE_ADDR' => '192.168.1.50', 'HTTP_X_FORWARDED_PROTO' => 'https']];
     }
 
     /**
-     * Zalogowanie w setUp() o 15.03.2026 12:00; każda wizyta liczy 90 dni od nowa. Remember-me liczy dni po 24 godziny,
-     * więc po zmianie czasu na letni (29.03) ciasteczko wygasa godzinę później w czasie ściennym.
+     * Logged in by setUp() on 15.03.2026 at 12:00; every visit restarts the 90 days. Remember-me counts days of 24 hours,
+     * so after the switch to summer time (29.03) the cookie expires an hour later in wall-clock time.
      */
     public function testOwnerIsRemembered90DaysFromLastVisit(): void
     {
@@ -369,33 +370,33 @@ final class OwnerLoginTest extends AppWebTestCase
 
     public function testNewPasswordHashLogsOutEveryDevice(): void
     {
-        $this->withOwnerPasswordHash(password_hash('nowe-haslo', \PASSWORD_BCRYPT, ['cost' => 4]));
+        $this->withOwnerPasswordHash(password_hash('new-password', \PASSWORD_BCRYPT, ['cost' => 4]));
 
         $this->assertNoWayToChange($this->client->request('GET', '/'));
 
         $this->logIn();
         self::assertResponseStatusCodeSame(422);
-        $this->logIn('nowe-haslo');
+        $this->logIn('new-password');
         $this->assertOwnerControls($this->client->followRedirect());
     }
 
     public function testMissingBatchPageShowsOwnerAndGuestTheirSidebar(): void
     {
-        $this->assertOwnerControls($this->client->request('GET', '/nastawy/999'));
+        $this->assertOwnerControls($this->client->request('GET', '/batches/999'));
         $this->assertBatchNotFoundPage();
 
         $this->logOut();
 
-        $this->assertNoWayToChange($this->client->request('GET', '/nastawy/999'));
+        $this->assertNoWayToChange($this->client->request('GET', '/batches/999'));
         $this->assertBatchNotFoundPage();
     }
 
     public function testPagesAreNotIndexed(): void
     {
-        $this->addBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
         $this->logOut();
 
-        foreach (['/', '/nastawy/1', '/logowanie', '/nastawy/999'] as $url) {
+        foreach (['/', '/batches/1', '/login', '/batches/999'] as $url) {
             $page = $this->client->request('GET', $url);
 
             self::assertSame('noindex, nofollow', $page->filter('head meta[name="robots"]')->attr('content'), $url);
@@ -408,7 +409,7 @@ final class OwnerLoginTest extends AppWebTestCase
         self::assertSame("User-agent: *\nDisallow: /\n", $this->client->getResponse()->getContent());
     }
 
-    private function failLogIns(int $count, string $password = 'niepoprawne-haslo'): void
+    private function failLogIns(int $count, string $password = 'wrong-password'): void
     {
         for ($attempt = 1; $attempt <= $count; ++$attempt) {
             $this->logIn($password);
@@ -423,7 +424,7 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Z sieci domowej przez port opublikowany na hoście połączenie przychodzi z adresu urządzenia, z dowolnym nagłówkiem.
+     * From the home network, through the port published on the host, the connection comes from the device's address, with any header.
      */
     private function throughHostPort(string $forwardedFor): void
     {
@@ -437,32 +438,32 @@ final class OwnerLoginTest extends AppWebTestCase
     }
 
     /**
-     * Pasek boczny Właściciela.
+     * The Owner's sidebar.
      */
     private function assertOwnerControls(Crawler $page): void
     {
         $sidebar = $page->filter('aside');
-        self::assertCount(1, $sidebar->selectLink('+ Nowy nastaw'));
-        self::assertCount(1, $sidebar->selectButton('Zgłoś uwagę'));
-        self::assertCount(1, $sidebar->selectButton('Wyloguj'));
+        self::assertCount(1, $sidebar->selectLink('+ New batch'));
+        self::assertCount(1, $sidebar->selectButton('Report feedback'));
+        self::assertCount(1, $sidebar->selectButton('Log out'));
         self::assertCount(1, $sidebar->filter('[data-health-dot]'));
-        self::assertCount(0, $sidebar->selectLink('Zaloguj'));
+        self::assertCount(0, $sidebar->selectLink('Log in'));
     }
 
     /**
-     * Ani przycisków zapisu, ani „Zgłoś uwagę”, ani niczego ze Stanu usług.
+     * No save buttons, no "Report feedback" and nothing from Service Health.
      */
     private function assertNoWayToChange(Crawler $page): void
     {
-        foreach (['+ Nowy nastaw', 'Dodaj nastaw', 'Edytuj nastaw', 'Usuń nastaw', 'Edytuj wpis', 'Usuń wpis', 'Zobacz, co poprawić', 'Sprawdź stan usług'] as $link) {
-            self::assertCount(0, $page->selectLink($link), sprintf('Gość widzi „%s”.', $link));
+        foreach (['+ New batch', 'Add a batch', 'Edit batch', 'Delete batch', 'Edit entry', 'Delete entry', 'See what to fix', 'Check service health'] as $link) {
+            self::assertCount(0, $page->selectLink($link), sprintf('The Guest sees "%s".', $link));
         }
-        foreach (['Zgłoś uwagę', 'Dodaj', 'Wyloguj'] as $button) {
-            self::assertCount(0, $page->selectButton($button), sprintf('Gość widzi przycisk „%s”.', $button));
+        foreach (['Report feedback', 'Add', 'Log out'] as $button) {
+            self::assertCount(0, $page->selectButton($button), sprintf('The Guest sees the button "%s".', $button));
         }
         self::assertCount(0, $page->filter('[data-feedback-dialog]'));
         self::assertCount(0, $page->filter('[data-health-dot], [data-health-notice]'));
-        self::assertCount(0, $page->filter('a[href="/stan-uslug"]'));
-        self::assertCount(1, $page->filter('aside')->selectLink('Zaloguj'));
+        self::assertCount(0, $page->filter('a[href="/health"]'));
+        self::assertCount(1, $page->filter('aside')->selectLink('Log in'));
     }
 }

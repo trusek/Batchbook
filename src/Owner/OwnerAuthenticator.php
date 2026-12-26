@@ -20,18 +20,20 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 /**
- * Logowanie samym hasłem (ADR 0003): formularz nie ma pola nazwy, więc każda próba dotyczy Właściciela, jedynego
- * użytkownika w security.providers.owner.
- * Hasło sprawdza Security z hashem z OWNER_PASSWORD_HASH (security.providers.owner), limit prób to login_throttling.
- * Jest też entry point zapory (security.firewalls.main.entry_point): tędy Gość trafia na logowanie z trasy Właściciela.
+ * Login with a password alone (ADR 0003): the form has no name field, so every attempt concerns the Owner, the
+ * only user in security.providers.owner.
+ * Security checks the password against the hash from OWNER_PASSWORD_HASH (security.providers.owner), and
+ * login_throttling limits the attempts.
+ * It is also the firewall's entry point (security.firewalls.main.entry_point): this is how a Guest gets from an
+ * Owner route to the login page.
  */
 final class OwnerAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
     /** security.firewalls.main.remember_me.name */
-    public const REMEMBER_ME_COOKIE = 'wlasciciel';
+    public const REMEMBER_ME_COOKIE = 'owner';
     /**
-     * Wymaga jej każda trasa, która zmienia dane, wysyła coś na zewnątrz albo pokazuje Stan usług: Gość tylko czyta
-     * (ADR 0003). Szablony pytają o nią wprost przez is_granted('ROLE_OWNER').
+     * Required by every route that changes data, sends something outside or shows Service Health: a Guest only
+     * reads (ADR 0003). Templates ask for it directly with is_granted('ROLE_OWNER').
      */
     public const ROLE = 'ROLE_OWNER';
 
@@ -43,9 +45,9 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     }
 
     /**
-     * Gość wraca po zalogowaniu tylko na stronę, którą otworzył (GET). Wysłanego formularza nie da się powtórzyć,
-     * więc po POST trafia na pulpit. Zapora jest bezstanowa, więc adres powrotu niesie adres strony logowania,
-     * nie sesja.
+     * After logging in, a Guest returns only to a page they opened (GET). A submitted form cannot be repeated,
+     * so after a POST they land on the dashboard. The firewall is stateless, so the login page address carries
+     * the return address, not the session.
      */
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
@@ -55,10 +57,10 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     }
 
     /**
-     * Bez hasha nikt się nie zaloguje hasłem, więc nie ma czego chronić ani czego zapisywać w logu. Wysłanie z nieważnym
-     * tokenem CSRF (np. z karty otwartej dawno temu) to nie próba hasła, a login_throttling liczy każdą porażkę
-     * authenticatora, także odrzucony CsrfTokenBadge. Oba przypadki obsługuje wtedy sam LoginController, a błąd tokenu
-     * pokazuje formularz.
+     * Without a hash nobody can log in with a password, so there is nothing to protect and nothing to log. A
+     * submission with an invalid CSRF token (e.g. from a tab opened long ago) is not a password attempt, and
+     * login_throttling counts every failure of the authenticator, including a rejected CsrfTokenBadge.
+     * LoginController alone then handles both cases, and the form shows the token error.
      */
     public function supports(Request $request): bool
     {
@@ -83,7 +85,8 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     }
 
     /**
-     * Formularz z błędem pokazuje LoginController, a zapora jest bezstanowa, więc błąd przekazuje żądanie, nie sesja.
+     * LoginController shows the form with the error, and the firewall is stateless, so the request carries the
+     * error, not the session.
      */
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
@@ -93,7 +96,7 @@ final class OwnerAuthenticator extends AbstractAuthenticator implements Authenti
     }
 
     /**
-     * Token pola LoginFormType, wspólny dla formularzy (framework.form.csrf_protection.token_id).
+     * The token of the LoginFormType field, shared by all forms (framework.form.csrf_protection.token_id).
      */
     private function hasValidCsrfToken(Request $request): bool
     {

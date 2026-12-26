@@ -1,7 +1,7 @@
-"""Odczytanie Klucza przez systemowe API Windows; uruchamia je bin/read-security-key.ps1.
+"""Reads the Security Key through the Windows system API; run by bin/read-security-key.ps1.
 
-Zwykły użytkownik nie ma w Windows bezpośredniego dostępu do urządzeń FIDO, więc biblioteka rozmawia z Kluczem
-przez okienko systemu (WindowsClient), bez uprawnień administratora.
+A regular user has no direct access to FIDO devices on Windows, so the library talks to the Security Key
+through a system dialog (WindowsClient), without administrator rights.
 """
 
 import re
@@ -19,7 +19,7 @@ from fido2.webauthn import PublicKeyCredentialCreationOptions
 ES256 = -7
 TIMEOUT_MS = 60_000
 
-# Kody HRESULT z webauthn.dll.
+# HRESULT codes from webauthn.dll.
 CANCELLED = {0x80090036, 0x800704C7}  # NTE_USER_CANCELLED, ERROR_CANCELLED
 TIMED_OUT = {0x800705B4}  # ERROR_TIMEOUT
 NO_KEY = {0x80090011, 0x80090035}  # NTE_NOT_FOUND, NTE_DEVICE_NOT_FOUND
@@ -34,35 +34,35 @@ def origin_and_domain(url: str) -> tuple[str, str]:
         parts = urlsplit(url)
         domain, port = parts.hostname or "", parts.port
     except ValueError:
-        raise ReadingFailed(f"Błędny adres aplikacji: {url}") from None
+        raise ReadingFailed(f"Invalid app address: {url}") from None
 
     if parts.scheme not in ("http", "https") or not domain:
-        raise ReadingFailed(f"Błędny adres aplikacji: {url}. Podaj cały adres, np. http://localhost:8080")
+        raise ReadingFailed(f"Invalid app address: {url}. Give the full address, e.g. http://localhost:8080")
     if domain != "localhost":
-        # Tych samych adresów nie przyjmuje przeglądarka przy logowaniu Kluczem.
+        # The browser rejects the same addresses when logging in with the Security Key.
         if not re.fullmatch(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])", domain):
-            raise ReadingFailed(f"Klucz działa tylko dla domeny, a nie dla adresu IP ani samej nazwy: {domain}")
+            raise ReadingFailed(f"The Security Key works only for a domain, not for an IP address or a bare name: {domain}")
         if parts.scheme != "https":
-            raise ReadingFailed("Poza localhost Klucz działa tylko przez https://")
+            raise ReadingFailed("Outside localhost the Security Key works only over https://")
 
     return f"{parts.scheme}://{domain}" + (f":{port}" if port else ""), domain
 
 
 def read_key(origin: str, domain: str) -> str:
     if not WindowsClient.is_available():
-        raise ReadingFailed("Ten Windows nie pozwala odczytać Klucza: potrzebny jest Windows 10 1903 lub nowszy.")
+        raise ReadingFailed("This Windows cannot read the Security Key: Windows 10 1903 or newer is required.")
 
     options = PublicKeyCredentialCreationOptions.from_dict({
         "rp": {"id": domain, "name": "Batchbook"},
-        "user": {"id": secrets.token_bytes(16), "name": "Właściciel", "displayName": "Właściciel"},
+        "user": {"id": secrets.token_bytes(16), "name": "Owner", "displayName": "Owner"},
         "challenge": secrets.token_bytes(32),
         "pubKeyCredParams": [{"type": "public-key", "alg": ES256}],
         "timeout": TIMEOUT_MS,
         "authenticatorSelection": {"residentKey": "discouraged", "userVerification": "discouraged"},
         "attestation": "none",
     })
-    # Tryb U2F: samo dotknięcie. W trybie FIDO2 Windows żąda PIN-u, gdy Klucz ma go ustawiony, a z zablokowanym PIN-em
-    # odczyt się nie udaje. Biblioteka zna ten tryb Windows, ale odrzuca go w opcjach, bo nie należy do WebAuthn.
+    # U2F mode: just a touch. In FIDO2 mode Windows demands the PIN when the Security Key has one set, and with a blocked PIN
+    # the read fails. The library knows this Windows mode but rejects it in the options, because it is not part of WebAuthn.
     object.__setattr__(
         options.authenticator_selection,
         "authenticator_attachment",
@@ -75,7 +75,7 @@ def read_key(origin: str, domain: str) -> str:
 
     credential = registration.response.attestation_object.auth_data.credential_data
     if credential is None or credential.public_key.get(3) != ES256:
-        raise ReadingFailed("Klucz zwrócił nieobsługiwany rodzaj klucza publicznego (potrzebny ES256).")
+        raise ReadingFailed("The Security Key returned an unsupported public key type (ES256 is required).")
 
     return ":".join([domain, websafe_encode(credential.credential_id), websafe_encode(cbor.encode(dict(credential.public_key)))])
 
@@ -84,30 +84,30 @@ def explain(error: ClientError) -> str:
     winerror = getattr(error.cause, "winerror", None)
     code = winerror & 0xFFFFFFFF if winerror is not None else None
     if code in CANCELLED:
-        return "Anulowano albo minął czas na dotknięcie Klucza. Spróbuj ponownie."
+        return "Cancelled, or the time to touch the Security Key ran out. Try again."
     if code in TIMED_OUT:
-        return "Minął czas na dotknięcie Klucza. Spróbuj ponownie."
+        return "The time to touch the Security Key ran out. Try again."
     if code in NO_KEY:
-        return "Nie znaleziono Klucza. Podłącz go do USB i spróbuj ponownie."
+        return "Security Key not found. Plug it into USB and try again."
 
-    return f"Nie udało się odczytać Klucza: {error.cause or error!r}"
+    return f"Could not read the Security Key: {error.cause or error!r}"
 
 
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if not stream.isatty():
-            # Domyślne kodowanie przekierowanego wyjścia (np. cp1252) nie ma polskich znaków.
+            # The default encoding of redirected output (e.g. cp1252) lacks characters that a localized Windows error may contain.
             stream.reconfigure(encoding="utf-8")
     try:
         origin, domain = origin_and_domain(sys.argv[1])
-        # Na stderr, żeby stdout miał samą linijkę do wklejenia.
-        print(f"Podłącz Klucz i dotknij go, gdy poprosi o to okienko Windows (domena: {domain}).", file=sys.stderr, flush=True)
+        # To stderr, so that stdout has only the line to paste.
+        print(f"Plug in the Security Key and touch it when the Windows dialog asks for it (domain: {domain}).", file=sys.stderr, flush=True)
         value = read_key(origin, domain)
     except ReadingFailed as error:
         print(error, file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("Anulowano.", file=sys.stderr)
+        print("Cancelled.", file=sys.stderr)
         return 1
 
     print(f"OWNER_SECURITY_KEY='{value}'")

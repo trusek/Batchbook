@@ -1,17 +1,18 @@
 {% extends 'base.html.twig' %}
 
 {#
-    Na tę stronę trafiają też żądania z ramek Turbo (edycja wpisu w ramce wpisu, zapis i usunięcie w ramce "journal"),
-    a ona nie ma tych ramek. Bez tej meta Turbo wpisałby w ramkę „Content missing”; z nią pokazuje całą stronę.
+    Requests from Turbo frames get here too (editing an entry in its frame, saving and deleting in the "journal"
+    frame), and this page has none of those frames. Without this meta tag Turbo would put "Content missing" into the
+    frame; with it, Turbo shows the whole page.
 #}
 {% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
 
-{% block title %}Nie ma takiego nastawu{% endblock %}
+{% block title %}{{ 'Batch not found'|trans }}{% endblock %}
 
 {% block body %}
     <div class="blank">
-        <h1>Nie ma takiego nastawu</h1>
-        <p>Nastaw nie istnieje albo został usunięty.</p>
-        <a href="{{ path('dashboard') }}" role="button">Wróć na pulpit</a>
+        <h1>{{ 'Batch not found'|trans }}</h1>
+        <p>{{ 'The batch does not exist or has been deleted.'|trans }}</p>
+        <a href="{{ path('dashboard') }}" role="button">{{ 'Back to the dashboard'|trans }}</a>
     </div>
 {% endblock %}

@@ -9,10 +9,11 @@ use Monolog\Attribute\WithMonologChannel;
 use Psr\Log\LoggerInterface;
 
 /**
- * Stan usług (GLOSSARY).
- * Sprawdzenie uruchamia codziennie cron (app:health:check) albo przycisk „Sprawdź teraz” na stronie stanu usług;
- * pasek boczny i strona tylko czytają zapisany wynik (summary()), bez żądań do GitHuba i Discorda.
- * Plik stanu trzyma tylko ostatni wynik, więc historię sprawdzeń daje log (kanał health), wpis dla każdej usługi.
+ * Service Health (GLOSSARY).
+ * Cron (app:health:check) runs the check every day, or the "Check now" button on the Service Health page does; the
+ * sidebar and the page only read the saved result (summary()), without requests to GitHub and Discord.
+ * The status file keeps only the last result, so the log (the health channel) provides the history of checks, one
+ * record per service.
  */
 #[WithMonologChannel('health')]
 final class ServiceHealth
@@ -48,11 +49,11 @@ final class ServiceHealth
 
     private function log(ServiceStatus $status): void
     {
-        $context = ['service' => $status->service->value, 'detail' => $status->detail];
+        $context = ['service' => $status->service->value, 'detail' => $status->describeInEnglish()];
         if ($status->working) {
-            $this->logger->info(sprintf('Usługa działa: %s.', $status->service->label()), $context);
+            $this->logger->info(sprintf('Service works: %s.', $status->service->label()->getMessage()), $context);
         } else {
-            $this->logger->warning(sprintf('Usługa nie działa: %s.', $status->service->label()), $context);
+            $this->logger->warning(sprintf('Service does not work: %s.', $status->service->label()->getMessage()), $context);
         }
     }
 

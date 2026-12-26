@@ -10,13 +10,13 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
- * Logowanie Kluczem (#119) przez te same żądania HTTP, które wysyła assets/controllers/security_key_controller.js.
- * Samo okienko przeglądarki sprawdza Właściciel prawdziwym Kluczem.
+ * Security Key login (#119) through the same HTTP requests that assets/controllers/security_key_controller.js sends.
+ * The browser prompt itself is checked by the Owner with a real Security Key.
  */
 final class SecurityKeyLoginTest extends AppWebTestCase
 {
-    private const APP_URL = 'https://dziennik.example';
-    private const DOMAIN = 'dziennik.example';
+    private const APP_URL = 'https://journal.example';
+    private const DOMAIN = 'journal.example';
 
     private SoftwareSecurityKey $key;
 
@@ -32,14 +32,14 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     public function testKeyLogsInReturnsToOpenedPageAndRemembersOwnerFor90Days(): void
     {
-        $this->client->request('GET', '/stan-uslug');
+        $this->client->request('GET', '/health');
         $login = $this->client->followRedirect();
         $url = $this->keyUrl($login);
 
         $this->send($this->key->answer($this->challenge($url), self::APP_URL), $url);
 
         self::assertResponseIsSuccessful();
-        self::assertSame('/stan-uslug', $this->json()['location'] ?? null);
+        self::assertSame('/health', $this->json()['location'] ?? null);
         $cookie = $this->client->getResponse()->headers->getCookies()[0];
         self::assertSame(OwnerAuthenticator::REMEMBER_ME_COOKIE, $cookie->getName());
         self::assertSame('2026-06-13 13:00', (new \DateTimeImmutable('@'.$cookie->getExpiresTime()))->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->format('Y-m-d H:i'));
@@ -54,7 +54,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     public function testReturnAddressOutsideTheAppLeadsToDashboard(): void
     {
-        $url = '/logowanie/klucz?powrot='.rawurlencode('//zly.example/');
+        $url = '/login/security-key?return_to='.rawurlencode('//evil.example/');
 
         $this->send($this->key->answer($this->challenge($url), self::APP_URL), $url);
 
@@ -63,7 +63,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     public function testBrowserIsAskedForConfiguredKeyWithoutPin(): void
     {
-        $this->client->request('GET', '/logowanie/klucz');
+        $this->client->request('GET', '/login/security-key');
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
@@ -79,19 +79,19 @@ final class SecurityKeyLoginTest extends AppWebTestCase
      */
     public static function rejectedAnswers(): iterable
     {
-        yield 'inny klucz' => [static fn (SoftwareSecurityKey $key, string $challenge): array => (new SoftwareSecurityKey('obcy-klucz'))->answer($challenge, self::APP_URL)];
-        yield 'inny klucz podający identyfikator Klucza' => [static fn (SoftwareSecurityKey $key, string $challenge): array => (new SoftwareSecurityKey())->answer($challenge, self::APP_URL)];
-        yield 'inna domena' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://zly.example')];
-        yield 'inny adres pochodzenia z domeną Klucza' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://zly.example', self::DOMAIN)];
-        yield 'subdomena' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://zly.dziennik.example', self::DOMAIN)];
-        yield 'ta sama domena bez HTTPS' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'http://dziennik.example')];
-        yield 'inny port' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, self::APP_URL.':8443')];
-        yield 'localhost przy ustawionym APP_URL' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'http://localhost', self::DOMAIN)];
-        yield 'bez dotknięcia' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, self::APP_URL, touched: false)];
-        yield 'wyzwanie nie od aplikacji' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer(str_repeat('A', \strlen($challenge)), self::APP_URL)];
-        yield 'uszkodzona odpowiedź' => [static fn (SoftwareSecurityKey $key, string $challenge): array => ['authenticatorData' => 'AAAA'] + $key->answer($challenge, self::APP_URL)];
-        yield 'pola innego typu' => [static fn (SoftwareSecurityKey $key, string $challenge): array => ['id' => ['x'], 'signature' => 1] + $key->answer($challenge, self::APP_URL)];
-        yield 'pusta odpowiedź' => [static fn (SoftwareSecurityKey $key, string $challenge): array => []];
+        yield 'different key' => [static fn (SoftwareSecurityKey $key, string $challenge): array => (new SoftwareSecurityKey('foreign-key'))->answer($challenge, self::APP_URL)];
+        yield 'different key presenting the ID of the Security Key' => [static fn (SoftwareSecurityKey $key, string $challenge): array => (new SoftwareSecurityKey())->answer($challenge, self::APP_URL)];
+        yield 'different domain' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://evil.example')];
+        yield 'different origin with the domain of the Security Key' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://evil.example', self::DOMAIN)];
+        yield 'subdomain' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'https://evil.journal.example', self::DOMAIN)];
+        yield 'same domain without HTTPS' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'http://journal.example')];
+        yield 'different port' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, self::APP_URL.':8443')];
+        yield 'localhost with APP_URL set' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, 'http://localhost', self::DOMAIN)];
+        yield 'without a touch' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer($challenge, self::APP_URL, touched: false)];
+        yield 'challenge not from the application' => [static fn (SoftwareSecurityKey $key, string $challenge): array => $key->answer(str_repeat('A', \strlen($challenge)), self::APP_URL)];
+        yield 'malformed answer' => [static fn (SoftwareSecurityKey $key, string $challenge): array => ['authenticatorData' => 'AAAA'] + $key->answer($challenge, self::APP_URL)];
+        yield 'fields of a different type' => [static fn (SoftwareSecurityKey $key, string $challenge): array => ['id' => ['x'], 'signature' => 1] + $key->answer($challenge, self::APP_URL)];
+        yield 'empty answer' => [static fn (SoftwareSecurityKey $key, string $challenge): array => []];
     }
 
     /**
@@ -107,14 +107,14 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
         $this->assertRejected();
         $entries = $this->loginLogEntries();
-        self::assertSame(['Nieudane logowanie Kluczem.'], array_column($entries, 'message'));
+        self::assertSame(['Failed Security Key login.'], array_column($entries, 'message'));
         self::assertSame('203.0.113.7', $entries[0]['context']['ip'] ?? null);
         self::assertNotSame('', $entries[0]['context']['reason'] ?? '');
     }
 
     public function testBodyThatIsNotJsonIsRejectedAndLogged(): void
     {
-        $this->client->request('POST', '/logowanie/klucz', server: ['CONTENT_TYPE' => 'application/json'], content: '{');
+        $this->client->request('POST', '/login/security-key', server: ['CONTENT_TYPE' => 'application/json'], content: '{');
 
         $this->assertRejected();
         self::assertCount(1, $this->loginLogEntries());
@@ -160,8 +160,8 @@ final class SecurityKeyLoginTest extends AppWebTestCase
      */
     public static function unusablePasswordHashes(): iterable
     {
-        yield 'pusty' => [''];
-        yield 'uszkodzony' => ['2y10abc'];
+        yield 'empty' => [''];
+        yield 'malformed' => ['2y10abc'];
     }
 
     #[DataProvider('unusablePasswordHashes')]
@@ -169,11 +169,11 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     {
         $this->withOwnerPasswordHash($hash);
 
-        $login = $this->client->request('GET', '/logowanie');
+        $login = $this->client->request('GET', '/login');
         self::assertCount(0, $login->filter('[data-login-not-configured]'));
         $rejected = $this->logIn(self::OWNER_PASSWORD);
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('Logowanie hasłem jest wyłączone. Zaloguj się Kluczem.', $rejected->filter('main')->text());
+        self::assertStringContainsString('Password login is disabled. Log in with the Security Key.', $rejected->filter('main')->text());
 
         $this->logInWithKey();
 
@@ -183,7 +183,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     public function testNewPasswordLogsOutKeyDeviceButKeyStillLogsIn(): void
     {
         $this->logInWithKey();
-        $this->withOwnerPasswordHash(password_hash('nowe-haslo', \PASSWORD_BCRYPT, ['cost' => 4]));
+        $this->withOwnerPasswordHash(password_hash('new-password', \PASSWORD_BCRYPT, ['cost' => 4]));
         $this->assertGuest();
 
         $this->logInWithKey();
@@ -201,7 +201,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->logOut();
 
         $this->logIn(self::OWNER_PASSWORD);
-        self::assertResponseStatusCodeSame(429, 'Udane logowanie Kluczem nie zeruje limitu hasła.');
+        self::assertResponseStatusCodeSame(429, 'A successful Security Key login does not reset the password limit.');
     }
 
     public function testFailedKeyAttemptsDoNotBlockPassword(): void
@@ -221,9 +221,9 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     {
         $this->logInWithKey();
         $changes = [
-            'zmiana' => (new SoftwareSecurityKey('nowy-klucz'))->configuration(self::DOMAIN),
-            'usunięcie' => '',
-            'dodanie' => $this->key->configuration(self::DOMAIN),
+            'change' => (new SoftwareSecurityKey('new-key'))->configuration(self::DOMAIN),
+            'removal' => '',
+            'addition' => $this->key->configuration(self::DOMAIN),
         ];
 
         foreach ($changes as $change => $configuration) {
@@ -239,7 +239,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     public function testGuestGetsNoCookies(): void
     {
-        foreach (['/', '/logowanie', '/logowanie/klucz'] as $url) {
+        foreach (['/', '/login', '/login/security-key'] as $url) {
             $this->client->request('GET', $url);
             self::assertSame([], $this->receivedCookies(), $url);
         }
@@ -252,9 +252,9 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->withoutAppUrl();
         $this->withSecurityKey($this->key->configuration('localhost'));
 
-        $this->send($this->key->answer($this->challenge(), 'http://zly.example', 'localhost'));
+        $this->send($this->key->answer($this->challenge(), 'http://evil.example', 'localhost'));
         $this->assertRejected();
-        $this->send($this->key->answer($this->challenge(), 'http://localhost.zly.example', 'localhost'));
+        $this->send($this->key->answer($this->challenge(), 'http://localhost.evil.example', 'localhost'));
         $this->assertRejected();
         $this->send($this->key->answer($this->challenge(), 'http://localhost:8080'));
 
@@ -263,18 +263,18 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     public function testHostHeaderDoesNotChangeAllowedDomain(): void
     {
-        $this->client->setServerParameter('HTTP_HOST', 'zly.example');
+        $this->client->setServerParameter('HTTP_HOST', 'evil.example');
 
-        $this->send($this->key->answer($this->challenge(), 'http://zly.example'));
+        $this->send($this->key->answer($this->challenge(), 'http://evil.example'));
 
         $this->assertRejected();
     }
 
     public function testLoginPageOffersKeyUnderPasswordFormAndLinksToWorkingAddress(): void
     {
-        $page = $this->client->request('GET', '/logowanie');
+        $page = $this->client->request('GET', '/login');
 
-        self::assertCount(1, $page->filter('form[name="login"] ~ [data-controller="security-key"]')->selectButton('Zaloguj Kluczem'));
+        self::assertCount(1, $page->filter('form[name="login"] ~ [data-controller="security-key"]')->selectButton('Log in with Security Key'));
         self::assertSame(self::APP_URL, $page->filter('[data-security-key-target="unavailable"] a')->attr('href'));
     }
 
@@ -283,9 +283,9 @@ final class SecurityKeyLoginTest extends AppWebTestCase
      */
     public static function unusableKeys(): iterable
     {
-        yield 'pusty' => [''];
-        yield 'uszkodzony' => ['dziennik.example:abc'];
-        yield 'odczytany dla innej domeny' => [(new SoftwareSecurityKey())->configuration('localhost')];
+        yield 'empty' => [''];
+        yield 'malformed' => ['journal.example:abc'];
+        yield 'read for a different domain' => [(new SoftwareSecurityKey())->configuration('localhost')];
     }
 
     #[DataProvider('unusableKeys')]
@@ -293,10 +293,10 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     {
         $this->withSecurityKey($configuration);
 
-        $page = $this->client->request('GET', '/logowanie');
-        self::assertCount(0, $page->selectButton('Zaloguj Kluczem'));
+        $page = $this->client->request('GET', '/login');
+        self::assertCount(0, $page->selectButton('Log in with Security Key'));
         self::assertCount(0, $page->filter('[data-login-not-configured]'));
-        $this->client->request('GET', '/logowanie/klucz');
+        $this->client->request('GET', '/login/security-key');
         self::assertResponseStatusCodeSame(404);
         $this->send([]);
         self::assertResponseStatusCodeSame(404);
@@ -311,7 +311,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         $this->withOwnerPasswordHash('');
         $this->withSecurityKey('');
 
-        $page = $this->client->request('GET', '/logowanie');
+        $page = $this->client->request('GET', '/login');
 
         self::assertCount(1, $page->filter('[data-login-not-configured]'));
     }
@@ -327,7 +327,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
         return (string) $login->filter('[data-controller="security-key"]')->attr('data-security-key-url-value');
     }
 
-    private function challenge(string $url = '/logowanie/klucz'): string
+    private function challenge(string $url = '/login/security-key'): string
     {
         $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
@@ -340,7 +340,7 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     /**
      * @param array<string, mixed> $answer
      */
-    private function send(array $answer, string $url = '/logowanie/klucz'): void
+    private function send(array $answer, string $url = '/login/security-key'): void
     {
         $this->client->request('POST', $url, server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($answer, \JSON_THROW_ON_ERROR));
     }
@@ -359,12 +359,12 @@ final class SecurityKeyLoginTest extends AppWebTestCase
     private function failPassword(int $count): void
     {
         for ($attempt = 1; $attempt <= $count; ++$attempt) {
-            $this->logIn('niepoprawne-haslo');
+            $this->logIn('wrong-password');
         }
     }
 
     /**
-     * Bez ciasteczek usuwanych: po nieudanym logowaniu Symfony kasuje remember-me.
+     * Without cookies being cleared: after a failed login Symfony deletes remember-me.
      *
      * @return list<string>
      */
@@ -384,11 +384,11 @@ final class SecurityKeyLoginTest extends AppWebTestCase
 
     private function assertLoggedIn(): void
     {
-        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectButton('Wyloguj'));
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectButton('Log out'));
     }
 
     private function assertGuest(string $message = ''): void
     {
-        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Zaloguj'), $message);
+        self::assertCount(1, $this->client->request('GET', '/')->filter('aside')->selectLink('Log in'), $message);
     }
 }

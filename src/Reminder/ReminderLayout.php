@@ -4,14 +4,16 @@ namespace App\Reminder;
 
 use App\Entity\Entry;
 use App\Repository\EntryRepository;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Aplikacja nie zapisuje wysłanych wiadomości, więc wiadomość sama niesie ID swoich wpisów: id komponentu tekstowego to
- * ENTRY_ID_OFFSET + ID wpisu. Zostaje ono także przy pozycji bez przycisków, a Discord odsyła je z każdym kliknięciem.
+ * The application does not store sent messages, so the message itself carries the IDs of its entries: the id of a
+ * text component is ENTRY_ID_OFFSET + entry ID. It also stays on an item without buttons, and Discord sends it
+ * back with every click.
  */
 final class ReminderLayout
 {
-    /** Oddziela wpisy od pozostałych komponentów. Wysłane wiadomości działają bezterminowo, więc nie wolno go zmieniać. */
+    /** Separates entries from other components. Sent messages work indefinitely, so it must not change. */
     private const ENTRY_ID_OFFSET = 1000;
 
     private const ACTION_ROW = 1;
@@ -21,7 +23,7 @@ final class ReminderLayout
     private const GREEN = 3;
     private const GRAY = 2;
 
-    /** Limity Discorda na wiadomość; do komponentów liczą się też zagnieżdżone, tu przyciski w wierszach. */
+    /** Discord's limits for a message; nested components count too, here the buttons in rows. */
     private const MAX_COMPONENTS = 40;
     private const MAX_TEXT_LENGTH = 4000;
 
@@ -30,11 +32,12 @@ final class ReminderLayout
     public function __construct(
         private readonly EntryLine $line,
         private readonly EntryRepository $entries,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
     /**
-     * @param list<string|Entry> $rows jak w compose()
+     * @param list<string|Entry> $rows as in compose()
      */
     public function fits(array $rows): bool
     {
@@ -45,7 +48,7 @@ final class ReminderLayout
     }
 
     /**
-     * @param list<string|Entry> $rows wiersze stałe (nagłówki sekcji, „…i N innych”) i wpisy, w kolejności w wiadomości
+     * @param list<string|Entry> $rows fixed rows (section headings, "…and N more") and entries, in message order
      *
      * @return list<array<string, mixed>>
      */
@@ -60,20 +63,20 @@ final class ReminderLayout
     }
 
     /**
-     * Wiersze stałe zostają takie, jak przy wysyłce, bo aplikacja nie zapisuje, z czego powstały.
+     * Fixed rows stay as they were sent, because the application does not store what they were made from.
      *
-     * @param array<array<string, mixed>> $sent komponenty wiadomości odesłane przez Discorda
+     * @param array<array<string, mixed>> $sent message components sent back by Discord
      *
      * @return list<array<string, mixed>>
      */
     public function refresh(array $sent): array
     {
-        // Wiersze przycisków powstają od nowa razem z pozycjami.
+        // Button rows are built anew together with the items.
         $texts = array_values(array_filter($sent, static fn (array $component): bool => self::TEXT === $component['type']));
         $entryIds = array_map(static fn (array $text): int => $text['id'] - self::ENTRY_ID_OFFSET, $texts);
         $entries = $this->entries->findWithDeleted(array_values(array_filter($entryIds, static fn (int $id): bool => $id > 0)));
 
-        // Dopiski o stanie i dłuższe notatki mogą nie zmieścić się w limicie, a każda pozycja ma zostać widoczna.
+        // State labels and longer notes may not fit within the limit, and every item should stay visible.
         $maxLabelLength = EntryLine::MAX_LABEL_LENGTH;
         do {
             $components = [];
@@ -81,7 +84,7 @@ final class ReminderLayout
                 array_push($components, ...match (true) {
                     $entryIds[$i] <= 0 => [self::text($text['id'], $text['content'])],
                     isset($entries[$entryIds[$i]]) => $this->item($entries[$entryIds[$i]], $maxLabelLength),
-                    default => [self::text($text['id'], '• Usunięty')],
+                    default => [self::text($text['id'], '• '.$this->translator->trans('Deleted'))],
                 });
             }
             $maxLabelLength -= self::LABEL_SHORTENING_STEP;
@@ -91,13 +94,13 @@ final class ReminderLayout
     }
 
     /**
-     * @return array<string, mixed> okienko Discorda (modal) z samym tekstem, bez pól
+     * @return array<string, mixed> a Discord dialog (modal) with text only, no fields
      */
     public function question(PlanButton $button, Entry $plan): array
     {
         return [
             'custom_id' => $button->customId(),
-            'title' => $button->action->question(),
+            'title' => $button->action->question()->trans($this->translator),
             'components' => [[
                 'type' => self::TEXT,
                 'content' => EntryLine::shorten(sprintf("**%s**\n%s", $plan->getBatch()->getName(), trim((string) $plan->getNote())), self::MAX_TEXT_LENGTH),
@@ -113,7 +116,7 @@ final class ReminderLayout
         $id = (int) $entry->getId();
         $text = self::text(self::ENTRY_ID_OFFSET + $id, $this->line->render($entry, $maxLabelLength));
 
-        return $entry->isOpenPlan() ? [$text, self::buttons($id)] : [$text];
+        return $entry->isOpenPlan() ? [$text, $this->buttons($id)] : [$text];
     }
 
     /**
@@ -127,12 +130,12 @@ final class ReminderLayout
     /**
      * @return array<string, mixed>
      */
-    private static function buttons(int $entryId): array
+    private function buttons(int $entryId): array
     {
-        return ['type' => self::ACTION_ROW, 'components' => array_map(static fn (PlanAction $action): array => [
+        return ['type' => self::ACTION_ROW, 'components' => array_map(fn (PlanAction $action): array => [
             'type' => self::BUTTON,
             'style' => PlanAction::Done === $action ? self::GREEN : self::GRAY,
-            'label' => $action->label(),
+            'label' => $action->label()->trans($this->translator),
             'custom_id' => (new PlanButton($action, $entryId))->customId(),
         ], PlanAction::cases())];
     }

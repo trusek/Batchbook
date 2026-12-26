@@ -26,13 +26,14 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
- * Logowanie Kluczem (#118), niezależne od hasła. Ma osobną trasę, więc OwnerLoginRateLimiter go nie obejmuje:
- * podpisu Klucza nie da się zgadnąć, a zgadujący hasło nie może zablokować Klucza.
- * Token CSRF jest zbędny: jednorazowe wyzwanie i adres pochodzenia podpisuje sam Klucz.
+ * Security Key login (#118), independent of the password. It has its own route, so OwnerLoginRateLimiter does not
+ * cover it: the key's signature cannot be guessed, and someone guessing the password must not block the Security
+ * Key.
+ * A CSRF token is unnecessary: the key itself signs the one-time challenge and the origin.
  */
 final class SecurityKeyAuthenticator extends AbstractAuthenticator
 {
-    /** Prawdziwa odpowiedź ma poniżej 2 KB. */
+    /** A real answer is under 2 KB. */
     private const MAX_ANSWER_BYTES = 16_384;
 
     public function __construct(
@@ -50,7 +51,8 @@ final class SecurityKeyAuthenticator extends AbstractAuthenticator
 
     public function authenticate(Request $request): Passport
     {
-        // Przed parsowaniem: CBOR z megabajtów od Gościa wyczerpałby pamięć, a tego błędu nie da się złapać ani zalogować.
+        // Before parsing: CBOR from megabytes sent by a Guest would exhaust memory, and that error can be
+        // neither caught nor logged.
         if (\strlen($request->getContent()) > self::MAX_ANSWER_BYTES) {
             throw new AuthenticationException('Answer too large.');
         }
@@ -64,7 +66,8 @@ final class SecurityKeyAuthenticator extends AbstractAuthenticator
                 self::field($answer, 'signature'),
             );
         } catch (\Throwable $error) {
-            // Dane podaje klient, a biblioteka zgłasza uszkodzone wieloma klasami, także TypeError.
+            // The client supplies the data, and the library reports damaged data with many classes,
+            // including TypeError.
             throw new AuthenticationException('Malformed answer.', previous: $error);
         }
 
@@ -97,7 +100,7 @@ final class SecurityKeyAuthenticator extends AbstractAuthenticator
         $key = $this->securityKey;
         $ceremony = new CeremonyStepManagerFactory();
         $ceremony->setAllowedOrigins([$key->allowedOriginFor($response->clientDataJSON->origin)]);
-        // Konfiguracja jest tylko do odczytu, więc licznika podpisów nie zapisujemy: 0 przyjmuje każdy.
+        // The configuration is read-only, so we do not store the signature counter: 0 accepts any.
         $record = CredentialRecord::create(
             $key->credentialId,
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,

@@ -4,10 +4,11 @@ namespace App\Time;
 
 use App\Kernel;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /**
- * Dzień kalendarzowy w Polsce: „dziś” to zawsze dzień polski, niezależnie od strefy zegara, serwera czy przeglądarki.
- * Dzień to północ czasu polskiego.
+ * A calendar day in Poland: "today" is always the Polish day, whatever the time zone of the clock, the server or
+ * the browser. A day is midnight, Polish time.
  */
 final class Calendar
 {
@@ -21,7 +22,7 @@ final class Calendar
     }
 
     /**
-     * Wpis z dzisiejszą datą należy już do dziennika, więc plan zaczyna się od jutra.
+     * An entry dated today already belongs to the Journal, so a plan starts tomorrow.
      */
     public function firstFutureDay(): \DateTimeImmutable
     {
@@ -34,7 +35,7 @@ final class Calendar
     }
 
     /**
-     * Plan na dziś nie jest jeszcze zaległy: staje się nim dopiero od następnego dnia w Polsce.
+     * A plan for today is not overdue yet: it becomes overdue only from the next day in Poland.
      */
     public function isOverdue(\DateTimeInterface $planDate): bool
     {
@@ -42,22 +43,24 @@ final class Calendar
     }
 
     /**
-     * Słowami, nie liczbą dni: czytający ma bez liczenia wiedzieć, kiedy coś się działo. Godzina nie ma znaczenia,
-     * więc sprawdzenie z 23:55 jest „wczoraj” już pięć minut po północy w Polsce.
+     * In words, not as a number of days: the reader should know when something happened without counting. The
+     * time does not matter, so a check from 23:55 is "yesterday" just five minutes after midnight in Poland.
      */
-    public function describeDay(\DateTimeInterface $date): string
+    public function describeDay(\DateTimeInterface $date): TranslatableMessage
     {
         return self::describeDaysFromToday($this->daysFromToday($date));
     }
 
     /**
-     * Dzień rozpoczęcia nastawu to „dzień 1”.
+     * The day a batch starts is "day 1".
      */
-    public function describeBatchDay(\DateTimeInterface $startDate): string
+    public function describeBatchDay(\DateTimeInterface $startDate): TranslatableMessage
     {
         $days = $this->daysFromToday($startDate);
 
-        return $days <= 0 ? 'dzień '.(1 - $days) : 'start '.self::describeDaysFromToday($days);
+        return $days <= 0
+            ? new TranslatableMessage('day %count%', ['%count%' => 1 - $days])
+            : new TranslatableMessage('starts %when%', ['%when%' => self::describeDaysFromToday($days)]);
     }
 
     private function daysFromToday(\DateTimeInterface $date): int
@@ -65,23 +68,24 @@ final class Calendar
         return self::daysBetween($this->today(), $date);
     }
 
-    private static function describeDaysFromToday(int $days): string
+    private static function describeDaysFromToday(int $days): TranslatableMessage
     {
         return match (true) {
-            0 === $days => 'dziś',
-            -1 === $days => 'wczoraj',
-            1 === $days => 'jutro',
-            $days < 0 => -$days.' dni temu',
-            default => 'za '.$days.' dni',
+            0 === $days => new TranslatableMessage('today'),
+            -1 === $days => new TranslatableMessage('yesterday'),
+            1 === $days => new TranslatableMessage('tomorrow'),
+            $days < 0 => new TranslatableMessage('%count% days ago', ['%count%' => -$days]),
+            default => new TranslatableMessage('in %count% days', ['%count%' => $days]),
         };
     }
 
     /**
-     * @return int dodatnia, gdy dzień $to jest później niż dzień $from
+     * @return int positive when the day of $to is later than the day of $from
      */
     public static function daysBetween(\DateTimeInterface $from, \DateTimeInterface $to): int
     {
-        // Doba w dniu zmiany czasu ma 23 albo 25 godzin, więc różnicę dat liczy się w UTC, gdzie każda ma 24.
+        // A day on which the clocks change has 23 or 25 hours, so the date difference is computed in UTC,
+        // where every day has 24.
         $utc = new \DateTimeZone('UTC');
         $fromDay = new \DateTimeImmutable(self::dayInPoland($from)->format('Y-m-d'), $utc);
         $toDay = new \DateTimeImmutable(self::dayInPoland($to)->format('Y-m-d'), $utc);
@@ -90,15 +94,16 @@ final class Calendar
     }
 
     /**
-     * @param string $date RRRR-MM-DD
+     * @param string $date YYYY-MM-DD
      *
-     * @return ?\DateTimeImmutable null, gdy zapis nie jest istniejącą datą (np. 2026-02-30)
+     * @return ?\DateTimeImmutable null when the text is not an existing date (e.g. 2026-02-30)
      */
     public static function parseDay(string $date): ?\DateTimeImmutable
     {
         $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, new \DateTimeZone(Kernel::TIMEZONE));
 
-        // createFromFormat przenosi nieistniejący dzień na następny miesiąc, więc poprawność sprawdza zapis zwrotny.
+        // createFromFormat moves a non-existent day to the next month, so formatting the result back
+        // verifies it.
         return false !== $parsed && $parsed->format('Y-m-d') === $date ? $parsed : null;
     }
 

@@ -3,13 +3,13 @@
 namespace App\Tests\Fake;
 
 /**
- * Strona, która zawsze kończy się niezłapanym wyjątkiem, jak błąd aplikacji. Tylko w środowisku test
- * (config/routes.yaml, config/services.yaml), bo aplikacja nie ma strony, którą da się zepsuć na żądanie.
+ * A page that always ends with an uncaught exception, like an application error. Only in the test environment
+ * (config/routes.yaml, config/services.yaml), because the application has no page that can be broken on demand.
  */
 final class FailingController
 {
-    public const PATH = '/test/blad-aplikacji';
-    public const MESSAGE = 'Celowy błąd aplikacji z testu.';
+    public const PATH = '/test/application-error';
+    public const MESSAGE = 'Deliberate application error from a test.';
 
     public function __invoke(): never
     {

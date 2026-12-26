@@ -3,8 +3,8 @@
 namespace App\Health;
 
 /**
- * Sprawdzenie jednej usługi Stanu usług (Service). Każda usługa zna własne reguły (co znaczy „działa”
- * i co poprawić), a ServiceHealth tylko zbiera wyniki.
+ * The check of one service of Service Health (Service). Each service knows its own rules (what "works" means and
+ * what to fix), and ServiceHealth only collects the results.
  */
 interface ServiceCheck
 {

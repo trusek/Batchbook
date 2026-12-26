@@ -7,30 +7,30 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * „Zgłoś uwagę”: dialog w pasku bocznym zakłada issue w trusek/Batchbook przez API GitHuba (ADR 0001).
- * GitHub jest udawany (Fake\GitHubApi).
+ * "Report feedback": the dialog in the sidebar creates an issue in trusek/Batchbook through the GitHub API (ADR 0001).
+ * GitHub is faked (Fake\GitHubApi).
  */
 final class FeedbackTest extends AppWebTestCase
 {
     public function testButtonAndDialogFormAreInSidebarOnEveryPage(): void
     {
-        $this->addBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
         $pages = [
-            'pulpit' => $this->client->request('GET', '/'),
-            'nowy nastaw' => $this->client->request('GET', '/nastawy/nowy'),
-            'strona nastawu' => $this->openBatch('Wino z aronii'),
+            'dashboard' => $this->client->request('GET', '/'),
+            'new batch' => $this->client->request('GET', '/batches/new'),
+            'batch page' => $this->openBatch('Chokeberry wine'),
         ];
         $batchPath = $this->client->getRequest()->getPathInfo();
-        $pages['edycja nastawu'] = $this->openBatchEdit('Wino z aronii');
-        $paths = ['pulpit' => '/', 'nowy nastaw' => '/nastawy/nowy', 'strona nastawu' => $batchPath, 'edycja nastawu' => $batchPath.'/edycja'];
+        $pages['batch edit'] = $this->openBatchEdit('Chokeberry wine');
+        $paths = ['dashboard' => '/', 'new batch' => '/batches/new', 'batch page' => $batchPath, 'batch edit' => $batchPath.'/edit'];
 
         foreach ($pages as $name => $page) {
-            $button = $page->filter('aside button')->reduce(static fn ($b): bool => 'Zgłoś uwagę' === trim($b->text()));
+            $button = $page->filter('aside button')->reduce(static fn ($b): bool => 'Report feedback' === trim($b->text()));
             self::assertCount(1, $button, $name);
             self::assertSame('feedback-dialog', $button->attr('aria-controls'), $name);
             $dialog = $this->feedbackDialog($page);
             self::assertSame('feedback-dialog', $dialog->attr('id'));
-            self::assertNull($dialog->attr('open'), sprintf('%s: dialog zamknięty, dopóki się go nie otworzy', $name));
+            self::assertNull($dialog->attr('open'), sprintf('%s: the dialog is closed until it is opened', $name));
             self::assertSame($paths[$name], $dialog->filter('[name="feedback[path]"]')->attr('value'), $name);
         }
     }
@@ -41,42 +41,42 @@ final class FeedbackTest extends AppWebTestCase
 
         $page = $this->client->request('GET', '/');
 
-        self::assertCount(1, $page->filter('aside button:contains("Zgłoś uwagę")'), 'Przycisk jest także bez konfiguracji.');
+        self::assertCount(1, $page->filter('aside button:contains("Report feedback")'), 'The button is there without configuration too.');
         $dialog = $this->feedbackDialog($page);
-        self::assertStringContainsString('Zgłaszanie nie jest skonfigurowane: brak GITHUB_TOKEN w .env, patrz README.', $dialog->text());
+        self::assertStringContainsString('Feedback is not configured: GITHUB_TOKEN is missing in .env, see README.', $dialog->text());
         self::assertCount(0, $dialog->filter('form'));
     }
 
     public function testReportWithoutTokenIsNotSent(): void
     {
         $this->client->request('GET', '/');
-        $form = $this->client->getCrawler()->selectButton('Wyślij zgłoszenie')->form(['feedback[title]' => 'Coś']);
+        $form = $this->client->getCrawler()->selectButton('Send report')->form(['feedback[title]' => 'Something']);
         $this->withoutGitHubToken();
 
         $page = $this->client->submit($form);
 
         self::assertResponseStatusCodeSame(503);
-        self::assertStringContainsString('Zgłaszanie nie jest skonfigurowane', $this->feedbackDialog($page)->text());
+        self::assertStringContainsString('Feedback is not configured', $this->feedbackDialog($page)->text());
         self::assertSame([], $this->gitHubRequests());
     }
 
     public function testReportCreatesIssueAndShowsItsNumberAndLink(): void
     {
-        $page = $this->reportFeedback('Brakuje sortowania', 'Chcę sortować nastawy po dacie.');
+        $page = $this->reportFeedback('Sorting is missing', 'I want to sort batches by date.');
 
         self::assertResponseIsSuccessful();
         $dialog = $this->feedbackDialog($page);
-        self::assertStringContainsString('Zgłoszono uwagę #101', $dialog->text());
+        self::assertStringContainsString('Feedback reported: #101. It will be triaged on GitHub.', $dialog->text());
         self::assertSame('https://github.com/trusek/Batchbook/issues/101', $dialog->selectLink('#101')->attr('href'));
-        self::assertCount($dialog->filter('form')->count(), $dialog->filter('[hidden] form'), 'Po sukcesie formularz jest ukryty.');
+        self::assertCount($dialog->filter('form')->count(), $dialog->filter('[hidden] form'), 'After success the form is hidden.');
 
         $requests = $this->gitHubRequests();
         self::assertCount(1, $requests);
         self::assertSame('POST', $requests[0]['method']);
         self::assertSame('https://api.github.com/repos/trusek/Batchbook/issues', $requests[0]['url']);
         self::assertSame([
-            'title' => 'Brakuje sortowania',
-            'body' => "Chcę sortować nastawy po dacie.\n\nZgłoszono z: `/`",
+            'title' => 'Sorting is missing',
+            'body' => "I want to sort batches by date.\n\nReported from: `/`",
             'labels' => ['needs-triage'],
         ], $this->sentIssue($requests[0]));
         $headers = $requests[0]['options']['normalized_headers'] ?? [];
@@ -87,54 +87,54 @@ final class FeedbackTest extends AppWebTestCase
 
     public function testAfterSuccessDialogHoldsEmptyFormForNextReport(): void
     {
-        $page = $this->reportFeedback('Brakuje sortowania', 'Chcę sortować nastawy po dacie.', '/nastawy/nowy');
+        $page = $this->reportFeedback('Sorting is missing', 'I want to sort batches by date.', '/batches/new');
 
         $blank = $this->feedbackDialog($page)->filter('[data-feedback-form]');
-        self::assertCount(1, $blank, 'Po zamknięciu dialogu kontroler pokazuje ten pusty formularz.');
+        self::assertCount(1, $blank, 'After the dialog is closed the controller shows this empty form.');
         self::assertNotNull($blank->attr('hidden'));
         self::assertSame('', (string) $blank->filter('#feedback_title')->attr('value'));
         self::assertSame('', $blank->filter('#feedback_description')->text());
-        self::assertSame('/nastawy/nowy', $blank->filter('[name="feedback[path]"]')->attr('value'));
-        self::assertCount(1, $blank->selectButton('Wyślij zgłoszenie'));
+        self::assertSame('/batches/new', $blank->filter('[name="feedback[path]"]')->attr('value'));
+        self::assertCount(1, $blank->selectButton('Send report'));
     }
 
     public function testFooterHasPathOfReportingPageWithoutBatchData(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01', 'Tajny przepis babci');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01', 'Secret recipe from Grandma');
+        $this->openBatch('Chokeberry wine');
         $batchPath = $this->client->getRequest()->getPathInfo();
-        self::assertMatchesRegularExpression('#^/nastawy/\d+$#', $batchPath);
+        self::assertMatchesRegularExpression('#^/batches/\d+$#', $batchPath);
 
-        $this->reportFeedback('Dziennik się nie przewija', from: $batchPath.'?x=1');
+        $this->reportFeedback('The journal does not scroll', from: $batchPath.'?x=1');
 
         $issue = $this->sentIssue($this->gitHubRequests()[0]);
-        self::assertSame(sprintf('Zgłoszono z: `%s`', $batchPath), $issue['body']);
-        self::assertStringNotContainsString('aronii', (string) json_encode($issue));
-        self::assertStringNotContainsString('babci', (string) json_encode($issue));
+        self::assertSame(sprintf('Reported from: `%s`', $batchPath), $issue['body']);
+        self::assertStringNotContainsString('Chokeberry', (string) json_encode($issue));
+        self::assertStringNotContainsString('Grandma', (string) json_encode($issue));
     }
 
     public function testBlankDescriptionGivesBodyWithFooterOnly(): void
     {
-        $this->reportFeedback('Krótka myśl', "  \n ", '/nastawy/nowy');
+        $this->reportFeedback('A short thought', "  \n ", '/batches/new');
 
-        self::assertSame('Zgłoszono z: `/nastawy/nowy`', $this->sentIssue($this->gitHubRequests()[0])['body']);
+        self::assertSame('Reported from: `/batches/new`', $this->sentIssue($this->gitHubRequests()[0])['body']);
     }
 
     public function testBlankTitleIsRejectedAtFieldAndNothingIsSent(): void
     {
-        $page = $this->reportFeedback('   ', 'Sam opis bez tytułu.');
+        $page = $this->reportFeedback('   ', 'Just a description without a title.');
 
         self::assertResponseStatusCodeSame(422);
         $dialog = $this->feedbackDialog($page);
         $titleRow = $dialog->filter('#feedback_title')->ancestors()->first();
-        self::assertStringContainsString('Wpisz tytuł zgłoszenia.', $titleRow->text());
-        self::assertSame('Sam opis bez tytułu.', $dialog->filter('#feedback_description')->text());
+        self::assertStringContainsString('Enter the report title.', $titleRow->text());
+        self::assertSame('Just a description without a title.', $dialog->filter('#feedback_description')->text());
         self::assertSame([], $this->gitHubRequests());
     }
 
     public function testInvalidCsrfTokenIsRejectedAndNothingIsSent(): void
     {
-        $this->reportFeedback('Uwaga z obcej strony', values: ['feedback[_token]' => 'zly-token']);
+        $this->reportFeedback('Feedback from a foreign page', values: ['feedback[_token]' => 'bad-token']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame([], $this->gitHubRequests());
@@ -145,29 +145,29 @@ final class FeedbackTest extends AppWebTestCase
      */
     public static function gitHubFailures(): iterable
     {
-        yield '401 nieprawidłowy lub wygasły token' => [
+        yield '401 invalid or expired token' => [
             new MockResponse('{"message":"Bad credentials"}', ['http_code' => 401]),
-            'GitHub odrzucił token: jest nieprawidłowy albo wygasł. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env',
+            'GitHub rejected the token: it is invalid or has expired. Generate a new token and replace GITHUB_TOKEN in .env',
         ];
-        yield '403 brak uprawnień' => [
+        yield '403 no permission' => [
             new MockResponse('{"message":"Resource not accessible by personal access token"}', ['http_code' => 403]),
-            'Token nie ma uprawnień do zakładania issue w trusek/Batchbook.',
+            'The token has no permission to create issues in trusek/Batchbook.',
         ];
-        yield '404 brak dostępu do repozytorium' => [
+        yield '404 no access to the repository' => [
             new MockResponse('{"message":"Not Found"}', ['http_code' => 404]),
-            'Token nie ma uprawnień do zakładania issue w trusek/Batchbook.',
+            'The token has no permission to create issues in trusek/Batchbook.',
         ];
-        yield '500 błąd GitHuba' => [
+        yield '500 GitHub error' => [
             new MockResponse('', ['http_code' => 500]),
-            'GitHub nie odpowiada, spróbuj później.',
+            'GitHub is not responding, try again later.',
         ];
-        yield 'przekroczony czas' => [
+        yield 'timeout' => [
             new MockResponse('', ['error' => 'Idle timeout reached for "https://api.github.com/repos/trusek/Batchbook/issues".']),
-            'GitHub nie odpowiada, spróbuj później.',
+            'GitHub is not responding, try again later.',
         ];
-        yield 'nieoczekiwana odpowiedź 201' => [
-            new MockResponse('nie JSON', ['http_code' => 201]),
-            'GitHub nie odpowiada, spróbuj później.',
+        yield 'unexpected 201 response' => [
+            new MockResponse('not JSON', ['http_code' => 201]),
+            'GitHub is not responding, try again later.',
         ];
     }
 
@@ -176,15 +176,15 @@ final class FeedbackTest extends AppWebTestCase
     {
         GitHubApi::respondWith($response);
 
-        $page = $this->reportFeedback('Brakuje sortowania', "Po dacie\ni po nazwie.");
+        $page = $this->reportFeedback('Sorting is missing', "By date\nand by name.");
 
         self::assertResponseStatusCodeSame(502);
         $dialog = $this->feedbackDialog($page);
         self::assertStringContainsString($message, $dialog->filter('[role="alert"]')->text());
-        self::assertSame('Brakuje sortowania', $dialog->filter('#feedback_title')->attr('value'));
-        self::assertSame("Po dacie\ni po nazwie.", $dialog->filter('#feedback_description')->text(normalizeWhitespace: false));
+        self::assertSame('Sorting is missing', $dialog->filter('#feedback_title')->attr('value'));
+        self::assertSame("By date\nand by name.", $dialog->filter('#feedback_description')->text(normalizeWhitespace: false));
         self::assertSame('/', $dialog->filter('[name="feedback[path]"]')->attr('value'));
-        self::assertCount(1, $dialog->selectButton('Wyślij zgłoszenie'), 'Można ponowić.');
+        self::assertCount(1, $dialog->selectButton('Send report'), 'It can be retried.');
     }
 
     /**

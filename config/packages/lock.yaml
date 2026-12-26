@@ -1,4 +1,4 @@
 framework:
-    # Jedyny użytkownik to limit prób logowania (framework.rate_limiter). Aplikacja działa w jednym kontenerze,
-    # więc wystarczy blokada na pliku.
+    # The only user is the login attempt limit (framework.rate_limiter). The application runs in one container, so
+    # a file lock is enough.
     lock: flock

@@ -1,6 +1,7 @@
 {#
-    Formularz nastawu (nowy i edycja).
-    Parametry: form, heading, cancel (URL „Anuluj”), batch (opcjonalnie, przy edycji: na dole „Usuń nastaw”).
+    The batch form (new and edit).
+    Parameters: form, heading, cancel (URL of "Cancel"), batch (optional, when editing: "Delete batch" at the
+    bottom).
 #}
 <div class="batch-form">
     <h1>{{ heading }}</h1>
@@ -15,20 +16,20 @@
         {{ form_row(form.description) }}
         {{ form_rest(form) }}
         <div class="form-actions">
-            <button type="submit">Zapisz</button>
-            <a href="{{ cancel }}">Anuluj</a>
+            <button type="submit">{{ 'Save'|trans }}</button>
+            <a href="{{ cancel }}">{{ 'Cancel'|trans }}</a>
         </div>
     {{ form_end(form) }}
 
-    {# Usuwanie nastawu jest rzadkie: tylko tutaj, na końcu strony edycji. #}
+    {# Deleting a batch is rare: only here, at the end of the edit page. #}
     {% if batch is defined %}
         <div class="danger danger-zone">
             {{ include('_delete_form.html.twig', {
                 action: path('batch_delete', {id: batch.id}),
-                message: 'Usunąć nastaw „' ~ batch.name ~ '” razem z wpisami?',
-                label: 'Usuń nastaw',
+                message: 'Delete the batch "%name%" together with its entries?'|trans({'%name%': batch.name}),
+                label: 'Delete batch'|trans,
             }) }}
-            <small>Nastaw zniknie z aplikacji razem z wpisami.</small>
+            <small>{{ 'The batch will disappear from the application together with its entries.'|trans }}</small>
         </div>
     {% endif %}
 </div>

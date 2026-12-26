@@ -3,11 +3,11 @@
 namespace App\Tests;
 
 /**
- * Wpisy sprzed statusu (#92) dostają go z daty: do dziś włącznie (dzień w Polsce w chwili migracji) zrobione,
- * później zaplanowane, żeby po wdrożeniu plany i dziennik wyglądały tak samo jak przed nim.
+ * Entries from before statuses (#92) get one from their date: up to and including today (the day in Poland at the time
+ * of the migration) done, later ones planned, so that after the deployment plans and the journal look the same as before.
  *
- * Wyjątek od testów tylko przez HTTP: wpisu bez statusu nie da się dodać przez aplikację, więc stan przed i po
- * ustawia i odczytuje SQL (dbal:run-sql), a migrację cofa i powtarza polecenie migracji.
+ * An exception to HTTP-only tests: an entry without a status cannot be added through the application, so the state before
+ * and after is set and read with SQL (dbal:run-sql), and the migration command reverts and repeats the migration.
  */
 final class EntryStatusMigrationTest extends AppWebTestCase
 {
@@ -15,21 +15,21 @@ final class EntryStatusMigrationTest extends AppWebTestCase
 
     public function testEntriesUpToTodayAreDoneAndLaterArePlannedIncludingDeletedOnes(): void
     {
-        // W Polsce już 16 marca, w UTC jeszcze 15: migracja licząca dzień w UTC uznałaby dzisiejszy wpis za plan.
+        // Already 16 March in Poland, still 15 in UTC: a migration counting the day in UTC would take today's entry for a plan.
         $this->setNow('2026-03-16 00:30');
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('wczoraj', '2026-03-15');
-        $this->addEntry('dziś', '2026-03-16');
-        $this->addEntry('jutro', '2026-03-17');
-        $this->addEntry('usunięty plan', '2026-03-18');
-        $this->deleteEntry('usunięty plan');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('yesterday', '2026-03-15');
+        $this->addEntry('today', '2026-03-16');
+        $this->addEntry('tomorrow', '2026-03-17');
+        $this->addEntry('deleted plan', '2026-03-18');
+        $this->deleteEntry('deleted plan');
         $this->migrate('--down');
 
         $this->migrate('--up');
 
         self::assertSame(
-            ['dziś=done', 'jutro=planned', 'usunięty plan=planned', 'wczoraj=done'],
+            ['deleted plan=planned', 'today=done', 'tomorrow=planned', 'yesterday=done'],
             $this->sqlColumn("SELECT note || '=' || status AS v FROM entry ORDER BY note"),
         );
     }

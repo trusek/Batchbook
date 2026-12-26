@@ -19,10 +19,10 @@ final class HttpOnlyTestsRuleTest extends RuleTestCase
     public function testReportsTestReachingPastHttpToDatabase(): void
     {
         $this->analyse([__DIR__.'/data/test-bypassing-http.php'], [
-            ['Testy tylko przez HTTP: nie używaj App\Repository\BatchRepository.', 6],
-            ['Testy tylko przez HTTP: nie używaj Doctrine\DBAL\Connection.', 7],
-            ['Testy tylko przez HTTP: nie używaj Doctrine\ORM\EntityManagerInterface.', 8],
-            ['Testy tylko przez HTTP: nie używaj Doctrine\ORM\EntityManagerInterface.', 15],
+            ['Tests go through HTTP only: do not use App\Repository\BatchRepository.', 6],
+            ['Tests go through HTTP only: do not use Doctrine\DBAL\Connection.', 7],
+            ['Tests go through HTTP only: do not use Doctrine\ORM\EntityManagerInterface.', 8],
+            ['Tests go through HTTP only: do not use Doctrine\ORM\EntityManagerInterface.', 15],
         ]);
     }
 

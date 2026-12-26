@@ -29,6 +29,6 @@
 
 /.claude/settings.local.json
 
-# Sekrety usług z serwera (compose.yaml: env_file); lokalnie nie powinny istnieć.
+# Service secrets from the server (compose.yaml: env_file); they should not exist locally.
 /app.env
 /tailscale.env

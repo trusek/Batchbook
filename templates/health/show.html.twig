@@ -1,35 +1,35 @@
 {#
-    Stan usług (GLOSSARY): ostatni zapisany wynik sprawdzenia.
-    Przycisk „Sprawdź teraz” sprawdza od razu (HealthController::check), bez wiadomości na Discorda.
+    Service Health (GLOSSARY): the last saved result of the check.
+    The "Check now" button checks right away (HealthController::check), without a Discord message.
 
-    Parametry: summary (App\Health\HealthSummary), version (Wersja z GLOSSARY albo „dev”).
+    Parameters: summary (App\Health\HealthSummary), version (the Version from GLOSSARY or "dev").
 #}
 {% extends 'base.html.twig' %}
 
-{% block title %}Stan usług{% endblock %}
+{% block title %}{{ 'Service health'|trans }}{% endblock %}
 
 {% block body %}
-    <h1>Stan usług</h1>
-    <p data-version>Wersja: {{ version }}</p>
+    <h1>{{ 'Service health'|trans }}</h1>
+    <p data-version>{{ 'Version: %version%'|trans({'%version%': version}) }}</p>
     {% set checked_at = summary.checkedAt %}
     {% if checked_at is null %}
-        <p>Jeszcze nie sprawdzano. Sprawdzenie uruchamia codziennie cron na serwerze albo przycisk poniżej.</p>
+        <p>{{ 'Not checked yet. Cron on the server runs the check every day, or use the button below.'|trans }}</p>
     {% else %}
         <p>
-            Ogólnie: {{ summary.level.label }}.
-            Sprawdzono <time data-health-checked-at datetime="{{ checked_at|date('Y-m-d\\TH:i') }}" title="{{ checked_at|date('d.m.Y H:i') }}">{{ checked_at|relative_day }}, {{ checked_at|date('H:i') }}</time>.
+            {{ 'Overall: %state%.'|trans({'%state%': summary.level.label}) }}
+            {{ 'Checked'|trans }} <time data-health-checked-at datetime="{{ checked_at|date('Y-m-d\\TH:i') }}" title="{{ checked_at|date('d.m.Y H:i') }}">{{ checked_at|relative_day }}, {{ checked_at|date('H:i') }}</time>.
         </p>
         {% if summary.stale %}
-            <p class="health-stale">Ostatnie sprawdzenie jest starsze niż {{ constant('App\\Health\\HealthSummary::MAX_AGE_HOURS') }} godzin: codzienny cron stanu usług nie działa. Sprawdź <code>crontab -l</code> i <code>~/batchbook/health.log</code> na serwerze.</p>
+            <p class="health-stale">{{ 'The last check is more than %hours% hours old: the daily Service Health cron does not work. Check %crontab% and %log% on the server.'|trans({'%hours%': constant('App\\Health\\HealthSummary::MAX_AGE_HOURS'), '%crontab%': '<code>crontab -l</code>', '%log%': '<code>~/batchbook/health.log</code>'})|raw }}</p>
         {% endif %}
         <ul class="health-list">
             {% for status in summary.statuses %}
                 <li data-health-service>
                     <span class="health-dot health-{{ status.working ? 'ok' : 'down' }}" aria-hidden="true"></span>
                     <div>
-                        <strong data-health-name>{{ status.service.label }}</strong>
-                        · <span data-health-state>{{ status.working ? 'działa' : 'nie działa' }}</span>
-                        <p data-health-detail>{{ status.detail }}</p>
+                        <strong data-health-name>{{ status.service.label|trans }}</strong>
+                        · <span data-health-state>{{ status.working ? 'works'|trans : 'does not work'|trans }}</span>
+                        <p data-health-detail>{{ status.details|map(detail => detail|trans)|join(' ') }}</p>
                     </div>
                 </li>
             {% endfor %}
@@ -38,6 +38,6 @@
     <form method="post" action="{{ path('health_check') }}">
         <input type="hidden" name="{{ constant('App\\Controller\\HealthController::TOKEN_FIELD') }}"
                value="{{ csrf_token(constant('App\\Controller\\HealthController::TOKEN_ID')) }}" data-controller="csrf-protection">
-        <button type="submit" class="secondary">Sprawdź teraz</button>
+        <button type="submit" class="secondary">{{ 'Check now'|trans }}</button>
     </form>
 {% endblock %}

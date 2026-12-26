@@ -2,19 +2,21 @@
 
 namespace App\Entity;
 
+use Symfony\Component\Translation\TranslatableMessage;
+
 /**
- * Nowy typ = nowy przypadek z etykietą; nic więcej nie trzeba zmieniać.
+ * A new type = a new case with a label and its Polish translation; nothing else needs to change.
  */
 enum BatchType: string
 {
     case Wine = 'wine';
     case Beer = 'beer';
 
-    public function label(): string
+    public function label(): TranslatableMessage
     {
         return match ($this) {
-            self::Wine => 'Wino',
-            self::Beer => 'Piwo',
+            self::Wine => new TranslatableMessage('Wine'),
+            self::Beer => new TranslatableMessage('Beer'),
         };
     }
 }

@@ -5,7 +5,8 @@ namespace App\Discord;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Odbiór kliknięć z Discorda (ADR 0004): zamiast hasła Właściciela wystarcza podpis Discorda i ID konta Właściciela.
+ * Click handling for Discord (ADR 0004): Discord's signature and the ID of the Owner's account are enough instead
+ * of the Owner's password.
  */
 final class Clicks
 {
@@ -23,7 +24,7 @@ final class Clicks
     }
 
     /**
-     * @return array<string, string> zmienna środowiskowa => wartość, pusta = brak
+     * @return array<string, string> environment variable => value, empty = missing
      */
     public function settings(): array
     {
@@ -36,7 +37,7 @@ final class Clicks
     }
 
     /**
-     * @param string $body surowa treść żądania, bo podpis obejmuje dokładnie te bajty
+     * @param string $body the raw request body, because the signature covers exactly these bytes
      */
     public function isSignedByDiscord(string $signature, string $timestamp, string $body): bool
     {
@@ -51,12 +52,12 @@ final class Clicks
 
     public function isOwner(string $userId): bool
     {
-        // Bez skonfigurowanego ID nikt nie jest Właścicielem, także żądanie bez użytkownika.
+        // Without a configured ID nobody is the Owner, and neither is a request without a user.
         return '' !== $userId && trim($this->ownerId) === $userId;
     }
 
     /**
-     * @return non-empty-string|null null, gdy klucza nie ma albo jest błędnie wpisany
+     * @return non-empty-string|null null when the key is missing or mistyped
      */
     private function publicKeyBytes(): ?string
     {
@@ -68,7 +69,7 @@ final class Clicks
      */
     private static function hexBytes(string $hex, int $length): ?string
     {
-        // Sodium zgłasza wyjątek przy innej długości, a podpis przychodzi od kogokolwiek z internetu.
+        // Sodium throws on any other length, and the signature can come from anyone on the internet.
         if (2 * $length !== \strlen($hex) || !ctype_xdigit($hex)) {
             return null;
         }

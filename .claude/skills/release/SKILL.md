@@ -1,13 +1,13 @@
 ---
 name: release
-description: Wydanie nowej Wersji - release notes, tag, GitHub Release i wdrożenie na serwer domowy.
+description: Release a new Version - release notes, tag, GitHub Release and deployment to the home server.
 disable-model-invocation: true
 ---
 
-# Wydanie nowej Wersji
+# Releasing a new Version
 
-Przejdź po kolei kroki [„Wydanie nowej Wersji”](../../../docs/wydania.md#wydanie-nowej-wersji) z `docs/wydania.md`. Każdy kończ jego warunkiem „Gotowe”; gdy nie jest spełniony, zatrzymaj się i pokaż Właścicielowi wynik.
+Go through the steps of ["Releasing a new Version"](../../../docs/releases.md#releasing-a-new-version) from `docs/releases.md` in order. Finish each one with its "Done when" condition; when it is not met, stop and show the Owner the result.
 
-**Bramka: krok 4.** Pokaż Właścicielowi numer Wersji i pełną treść release notes i zakończ turę. Commit, tag, push, GitHub Release i wdrożenie robisz dopiero po jego odpowiedzi ze zgodą na ten numer i tę treść. Samo wywołanie `/release`, także z numerem, jest prośbą o przygotowanie wydania, a nie tą zgodą.
+**Gate: step 4.** Show the Owner the Version number and the full release notes and end your turn. Do the commit, tag, push, GitHub Release and deployment only after they reply approving that number and that content. Invoking `/release`, even with a number, is a request to prepare the release, not that approval.
 
-Na koniec podaj numer Wersji, adres GitHub Release, linię z dziennika wdrożeń i kroki powrotu, które wypisało wdrożenie.
+At the end give the Version number, the address of the GitHub Release, the line from the deployment log and the return steps the deployment printed.

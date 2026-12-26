@@ -5,21 +5,21 @@ namespace App\Tests;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Odczyt sekcji pulpitu („Najbliższe plany”, „Ostatnia aktywność”) po ich nagłówku.
+ * Reads the dashboard sections ("Upcoming plans", "Recent activity") by their heading.
  *
  * @phpstan-require-extends AppWebTestCase
  */
 trait DashboardSections
 {
     /**
-     * Brak sekcji to błąd testu, żeby nie wyglądał jak pusta lista.
+     * A missing section is a test error, so that it does not look like an empty list.
      */
     private function feedEntries(Crawler $dashboard, string $heading): Crawler
     {
         $section = $dashboard->filter('main section')->reduce(
             static fn (Crawler $s): bool => trim($s->filter('h2')->text()) === $heading,
         );
-        self::assertCount(1, $section, sprintf('Brak sekcji „%s” na pulpicie.', $heading));
+        self::assertCount(1, $section, sprintf('No section "%s" on the dashboard.', $heading));
 
         return $section->filter('[data-feed-entry]');
     }
@@ -38,11 +38,11 @@ trait DashboardSections
     }
 
     /**
-     * @return list<array{string, bool}> notatka, czy wyróżniony jako zaległy
+     * @return list<array{string, bool}> note, whether highlighted as overdue
      */
     private function upcomingPlans(Crawler $dashboard): array
     {
-        return $this->feedEntries($dashboard, 'Najbliższe plany')->each(static fn (Crawler $e): array => [
+        return $this->feedEntries($dashboard, 'Upcoming plans')->each(static fn (Crawler $e): array => [
             self::feedNote($e),
             null !== $e->attr('data-overdue'),
         ]);

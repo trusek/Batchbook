@@ -5,60 +5,60 @@ namespace App\Tests;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Status dodanego wpisu wynika z daty: dzisiejsza lub wcześniejsza to wpis zrobiony, późniejsza to Plan.
+ * The status of an added entry follows from its date: today's or earlier is a done entry, later is a Plan.
  */
 final class EntryStatusTest extends AppWebTestCase
 {
     public function testEntryInThreeDaysIsPlan(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('sprawdzić Blg', '2026-03-18');
+        $crawler = $this->addEntry('check Blg', '2026-03-18');
 
-        self::assertSame(['sprawdzić Blg' => true], $this->planFlags($crawler));
+        self::assertSame(['check Blg' => true], $this->planFlags($crawler));
     }
 
     public function testTodaysEntryIsDone(): void
     {
         $this->setNow('2026-03-15 00:05');
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('zlać z osadu', '2026-03-15');
+        $crawler = $this->addEntry('rack off the lees', '2026-03-15');
 
-        self::assertSame(['zlać z osadu' => false], $this->planFlags($crawler));
-        self::assertSame('', $this->sidebar($crawler)['Wino z aronii']['plan']);
+        self::assertSame(['rack off the lees' => false], $this->planFlags($crawler));
+        self::assertSame('', $this->sidebar($crawler)['Chokeberry wine']['plan']);
         $dashboard = $this->client->request('GET', '/');
-        self::assertSelectorTextContains('main', 'Nic nie zaplanowano.');
-        self::assertStringContainsString('zlać z osadu', $dashboard->filter('main')->text());
+        self::assertSelectorTextContains('main', 'Nothing planned.');
+        self::assertStringContainsString('rack off the lees', $dashboard->filter('main')->text());
     }
 
     public function testEarlierEntryIsDone(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('nastawione', '2026-03-01');
+        $crawler = $this->addEntry('started', '2026-03-01');
 
-        self::assertSame(['nastawione' => false], $this->planFlags($crawler));
-        self::assertSame('', $this->sidebar($crawler)['Wino z aronii']['plan']);
+        self::assertSame(['started' => false], $this->planFlags($crawler));
+        self::assertSame('', $this->sidebar($crawler)['Chokeberry wine']['plan']);
     }
 
     public function testTomorrowsEntryIsPlanFromJustBeforeMidnight(): void
     {
         $this->setNow('2026-03-15 23:59');
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('zlać z osadu', '2026-03-16');
+        $crawler = $this->addEntry('rack off the lees', '2026-03-16');
 
-        self::assertSame(['zlać z osadu' => true], $this->planFlags($crawler));
-        self::assertSame('plan jutro', $this->sidebar($crawler)['Wino z aronii']['plan']);
+        self::assertSame(['rack off the lees' => true], $this->planFlags($crawler));
+        self::assertSame('plan tomorrow', $this->sidebar($crawler)['Chokeberry wine']['plan']);
     }
 
     /**
-     * @return array<string, bool> notatka => czy wpis ma znacznik „plan”
+     * @return array<string, bool> note => whether the entry has the "plan" tag
      */
     private function planFlags(Crawler $crawler): array
     {

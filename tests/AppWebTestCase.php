@@ -14,21 +14,21 @@ use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Baza testów funkcjonalnych: wszystko przez HTTP, zegar zamrożony.
+ * The base of functional tests: everything over HTTP, the clock frozen.
  *
- * - Zegar (ClockInterface) jest zamrożony na DEFAULT_NOW; zmień go przez
- *   $this->setNow('2026-03-18 09:30'). Czas jest w strefie Europe/Warsaw. Ten sam zegar liczy
- *   okno limitu prób logowania i ważność ciasteczka remember-me (tests/frozen-clock.php).
- * - Baza testowa jest tworzona z migracji raz na przebieg (tests/bootstrap.php),
- *   a DAMA DoctrineTestBundle cofa zmiany po każdym teście, więc każdy test
- *   startuje na pustej bazie.
- * - Lista nastawów jest w pasku bocznym na każdej stronie ([data-batch] w nawigacji „Nastawy”).
- * - Zgłoszenia uwag trafiają do udawanego API GitHuba (Fake\GitHubApi), nigdy do prawdziwego.
- * - Przypomnienia trafiają do udawanego webhooka Discorda (Fake\DiscordWebhook), a po withDiscordBot() do udawanego
- *   API bota (Fake\DiscordBotApi).
- * - Bez backupRan() pliku stanu kopii nie ma, jak przed pierwszą kopią.
- * - Log Monologa trafia do var/log/test.log, nie do logu dev ani prod; logEntries() czyta wpisy z bieżącego testu.
- * - Każdy test zaczyna jako zalogowany Właściciel (logIn() w setUp()); logOut() przełącza na Gościa.
+ * - The clock (ClockInterface) is frozen at DEFAULT_NOW; change it with $this->setNow('2026-03-18 09:30'). Times are in
+ *   the Europe/Warsaw zone. The same clock counts the window of the login attempt limit and the validity of the
+ *   remember-me cookie (tests/frozen-clock.php).
+ * - The test database is created from migrations once per run (tests/bootstrap.php), and DAMA DoctrineTestBundle rolls
+ *   back changes after every test, so every test starts with an empty database.
+ * - The batch list is in the sidebar on every page ([data-batch] in the "Batches" navigation).
+ * - Feedback reports go to a fake GitHub API (Fake\GitHubApi), never to the real one.
+ * - Reminders go to a fake Discord webhook (Fake\DiscordWebhook), and after withDiscordBot() to a fake bot API
+ *   (Fake\DiscordBotApi).
+ * - Without backupRan() there is no backup status file, as before the first backup.
+ * - The Monolog log goes to var/log/test.log, not to the dev or prod log; logEntries() reads the records of the current test.
+ * - Every test starts as the logged-in Owner (logIn() in setUp()); logOut() switches to a Guest.
+ * - Pages are in English, the default language; chooseLanguage() switches it, as the sidebar button does.
  */
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -36,19 +36,19 @@ abstract class AppWebTestCase extends WebTestCase
 
     protected const DEFAULT_NOW = '2026-03-15 12:00:00';
 
-    /** Hasło, którego hash jest w .env.test (OWNER_PASSWORD_HASH). */
+    /** The password whose hash is in .env.test (OWNER_PASSWORD_HASH). */
     protected const OWNER_PASSWORD = 'haslo-wlasciciela';
 
     /** framework.rate_limiter.owner_login.limit */
     protected const LOGIN_LIMIT = 5;
 
-    protected const BOT_TOKEN = 'sekret-bota';
+    protected const BOT_TOKEN = 'bot-secret';
     protected const BOT_CHANNEL_ID = '200';
     protected const DISCORD_OWNER_ID = '400';
 
     protected KernelBrowser $client;
 
-    /** @var array<string, string> zmienne środowiskowe podmienione w teście => wartość sprzed podmiany */
+    /** @var array<string, string> environment variables replaced in the test => the value before that */
     private array $savedEnv = [];
 
     protected function setUp(): void
@@ -56,7 +56,8 @@ abstract class AppWebTestCase extends WebTestCase
         parent::setUp();
 
         $this->client = static::createClient();
-        // Liczniki limitu prób logowania są w cache, którego nie cofa transakcja bazy.
+        // The counters of the login attempt limit are in the cache, which the database transaction does not
+        // roll back.
         static::getContainer()->get('cache.rate_limiter')->clear();
         $this->setNow(self::DEFAULT_NOW);
         GitHubApi::reset();
@@ -68,25 +69,25 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Nie podąża za przekierowaniem (sukces: 303 na stronę powrotu, złe hasło: 422 z formularzem).
+     * Does not follow the redirect (success: 303 to the return page, wrong password: 422 with the form).
      */
-    protected function logIn(string $password = self::OWNER_PASSWORD, string $from = '/logowanie'): Crawler
+    protected function logIn(string $password = self::OWNER_PASSWORD, string $from = '/login'): Crawler
     {
         $this->client->request('GET', $from);
         if ($this->client->getResponse()->isRedirect()) {
             $this->client->followRedirect();
         }
 
-        return $this->client->submitForm('Zaloguj', ['login[password]' => $password]);
+        return $this->client->submitForm('Log in', ['login[password]' => $password]);
     }
 
     /**
-     * Przez przycisk „Wyloguj” w pasku bocznym; dalej test działa jako Gość.
+     * With the "Log out" button in the sidebar; from then on the test acts as a Guest.
      */
     protected function logOut(): Crawler
     {
         $this->client->request('GET', '/');
-        $this->client->submitForm('Wyloguj');
+        $this->client->submitForm('Log out');
         self::assertResponseRedirects('/', 303);
 
         return $this->client->followRedirect();
@@ -103,7 +104,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja widzi pusty GITHUB_TOKEN (zgłaszanie nie jest skonfigurowane). Działa od następnego żądania.
+     * The application sees an empty GITHUB_TOKEN (feedback is not configured). Takes effect from the next
+     * request.
      */
     protected function withoutGitHubToken(): void
     {
@@ -111,7 +113,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja widzi pusty DISCORD_WEBHOOK_URL (bez bota: przypomnienia wyłączone). Działa od następnego polecenia.
+     * The application sees an empty DISCORD_WEBHOOK_URL (without a bot: reminders disabled). Takes effect from
+     * the next command.
      */
     protected function withoutDiscordWebhook(): void
     {
@@ -119,7 +122,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja ma skonfigurowanego bota; pusta wartość = brak tej zmiennej. Działa od następnego polecenia.
+     * The application has a configured bot; an empty value = that variable is missing. Takes effect from the
+     * next command.
      */
     protected function withDiscordBot(string $token = self::BOT_TOKEN, string $channelId = self::BOT_CHANNEL_ID): void
     {
@@ -128,9 +132,10 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja ma skonfigurowany odbiór kliknięć; pusta wartość = brak tej zmiennej. Działa od następnego żądania.
+     * The application has click handling configured; an empty value = that variable is missing. Takes effect
+     * from the next request.
      *
-     * @param string|null $publicKey null = klucz pary, którą podpisuje discordKeyPair()
+     * @param string|null $publicKey null = the key of the pair discordKeyPair() signs with
      */
     protected function withDiscordClicks(?string $publicKey = null, string $ownerId = self::DISCORD_OWNER_ID): void
     {
@@ -139,7 +144,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Klucz tylko do testów, w miejsce klucza aplikacji Discorda.
+     * A key for tests only, in place of the key of the Discord application.
      *
      * @return non-empty-string
      */
@@ -149,7 +154,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja widzi pusty APP_URL (przypomnienia bez linków). Działa od następnego polecenia.
+     * The application sees an empty APP_URL (reminders without links). Takes effect from the next command.
      */
     protected function withoutAppUrl(): void
     {
@@ -157,7 +162,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja widzi podany OWNER_PASSWORD_HASH, pusty = logowanie nieskonfigurowane. Działa od następnego żądania.
+     * The application sees the given OWNER_PASSWORD_HASH, empty = login not configured. Takes effect from the
+     * next request.
      */
     protected function withOwnerPasswordHash(string $hash): void
     {
@@ -165,7 +171,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Ten sam hash co w .env.test, więc ciasteczko zalogowanego Właściciela znów jest ważne.
+     * The same hash as in .env.test, so the cookie of the logged-in Owner is valid again.
      */
     protected function restoreOwnerPasswordHash(): void
     {
@@ -176,7 +182,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Aplikacja działa jak z obrazu podanej Wersji. Działa od następnego żądania.
+     * The application runs as from an image of the given Version. Takes effect from the next request.
      */
     protected function withVersion(string $version): void
     {
@@ -189,11 +195,23 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Pusta wartość wyłącza logowanie Kluczem.
+     * An empty value disables Security Key login.
      */
     protected function withSecurityKey(string $configuration): void
     {
         $this->withEnv('OWNER_SECURITY_KEY', $configuration);
+    }
+
+    protected function withAppLocale(string $locale): void
+    {
+        $this->withEnv('APP_LOCALE', $locale);
+    }
+
+    protected function chooseLanguage(string $nativeName): Crawler
+    {
+        $this->client->submitForm($nativeName);
+
+        return $this->client->followRedirect();
     }
 
     private function withEnv(string $name, string $value): void
@@ -203,10 +221,10 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Uruchamia polecenie konsoli na świeżym kontenerze (jak klient przed każdym żądaniem),
-     * więc widzi dane dodane przez HTTP i bieżące zmienne środowiskowe.
+     * Runs a console command in a fresh container (like the client before every request), so it sees data
+     * added over HTTP and the current environment variables.
      *
-     * @param array<string, string|bool|list<string>> $input np. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
+     * @param array<string, string|bool|list<string>> $input e.g. ['command' => 'app:reminders:send', '--date' => '2026-03-15']
      *
      * @return array{exitCode: int, output: string, errorOutput: string}
      */
@@ -253,7 +271,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Bez żądań sprawdzających (inne niż POST).
+     * Without checking requests (other than POST).
      *
      * @param list<array{method: string, url: string, options: array<string, mixed>}> $requests
      *
@@ -278,10 +296,10 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Zapisuje plik stanu kopii zapasowych, tak jak skrypt kopii (bin/backup-db.sh) po przebiegu.
+     * Writes the backup status file the way the backup script (bin/backup-db.sh) does after a run.
      *
-     * @param string $at     czas przebiegu w formacie skryptu, np. '2026-03-15T03:00:00+0000'
-     * @param string $result 'ok' albo 'error'
+     * @param string $at     time of the run in the script's format, e.g. '2026-03-15T03:00:00+0000'
+     * @param string $result 'ok' or 'error'
      */
     protected function backupRan(string $at, string $result, string $message): void
     {
@@ -289,7 +307,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Zapisuje plik stanu kopii o dowolnej treści (np. uszkodzony).
+     * Writes a backup status file with any content (e.g. a damaged one).
      */
     protected function writeBackupStatus(string $content): void
     {
@@ -308,9 +326,9 @@ abstract class AppWebTestCase extends WebTestCase
         $entries = [];
         foreach (file($this->logFile(), \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
             $entry = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
-            self::assertIsArray($entry, 'Każda linia logu to obiekt JSON.');
+            self::assertIsArray($entry, 'Every log line is a JSON object.');
             foreach (['message', 'level_name', 'channel', 'datetime'] as $field) {
-                self::assertIsString($entry[$field] ?? null, sprintf('Wpis logu bez pola „%s”: %s', $field, $line));
+                self::assertIsString($entry[$field] ?? null, sprintf('Log record without the "%s" field: %s', $field, $line));
             }
             self::assertIsInt($entry['level'] ?? null);
             self::assertIsArray($entry['context'] ?? null);
@@ -336,7 +354,8 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Pliki stanu kopii, stanu usług i log leżą poza bazą, więc nie cofa ich transakcja testu.
+     * The backup status and service status files and the log are outside the database, so the test's
+     * transaction does not roll them back.
      */
     private function removeStatusFiles(): void
     {
@@ -358,7 +377,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Ścieżka z config/packages/monolog.yaml (when@test).
+     * The path from config/packages/monolog.yaml (when@test).
      */
     private function logFile(): string
     {
@@ -366,28 +385,28 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Zwraca odpowiedź (sukces 200, błąd walidacji 422, błąd GitHuba 502, brak konfiguracji 503;
-     * 503 tylko gdy token zniknie po otwarciu strony, bo bez niego dialog nie ma formularza).
+     * Returns the response (success 200, validation error 422, GitHub error 502, no configuration 503; 503
+     * only when the token disappears after the page was opened, because without it the dialog has no form).
      *
-     * @param array<string, string> $values dodatkowe pola, np. ['feedback[_token]' => 'zly-token']
+     * @param array<string, string> $values extra fields, e.g. ['feedback[_token]' => 'bad-token']
      */
     protected function reportFeedback(string $title, string $description = '', string $from = '/', array $values = []): Crawler
     {
         $this->client->request('GET', $from);
 
-        return $this->client->submitForm('Wyślij zgłoszenie', [
+        return $this->client->submitForm('Send report', [
             'feedback[title]' => $title,
             'feedback[description]' => $description,
         ] + $values);
     }
 
     /**
-     * Dialog „Zgłoś uwagę” (element <dialog>, wspólny dla wszystkich stron).
+     * The "Report feedback" dialog (the <dialog> element, shared by all pages).
      */
     protected function feedbackDialog(Crawler $page): Crawler
     {
         $dialog = $page->filter('dialog[data-feedback-dialog]');
-        self::assertCount(1, $dialog, 'Brak dialogu „Zgłoś uwagę”.');
+        self::assertCount(1, $dialog, 'No "Report feedback" dialog.');
 
         return $dialog;
     }
@@ -406,12 +425,12 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Nie podąża za przekierowaniem (sukces: 303 na pulpit, błąd walidacji: 422 z formularzem).
+     * Does not follow the redirect (success: 303 to the dashboard, validation error: 422 with the form).
      */
     protected function addBatch(string $name, string $type = 'wine', string $startDate = '', string $description = ''): void
     {
-        $this->client->request('GET', '/nastawy/nowy');
-        $this->client->submitForm('Zapisz', [
+        $this->client->request('GET', '/batches/new');
+        $this->client->submitForm('Save', [
             'batch[name]' => $name,
             'batch[type]' => $type,
             'batch[startDate]' => $startDate,
@@ -430,24 +449,24 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->openBatch($name);
 
-        return $this->client->clickLink('Edytuj nastaw');
+        return $this->client->clickLink('Edit batch');
     }
 
     /**
-     * Nie podąża za przekierowaniem.
+     * Does not follow the redirect.
      *
-     * @param array<string, string> $values np. ['_csrf_token' => 'zly'] do testów odrzucenia
+     * @param array<string, string> $values e.g. ['_csrf_token' => 'bad'] for testing rejection
      */
     protected function deleteBatch(string $name, array $values = []): void
     {
         $this->openBatchEdit($name);
-        $this->client->submitForm('Usuń nastaw', $values);
+        $this->client->submitForm('Delete batch', $values);
     }
 
     /**
-     * Wysyła formularz szybkiego wpisu na aktualnie otwartej stronie nastawu.
+     * Submits the quick entry form on the currently open batch page.
      *
-     * @param string $occurredAt format pola date, np. '2026-03-15'; null = zostaw domyślny
+     * @param string $occurredAt format of the date field, e.g. '2026-03-15'; null = leave the default
      */
     protected function addEntry(string $note, ?string $occurredAt = null): Crawler
     {
@@ -456,7 +475,7 @@ abstract class AppWebTestCase extends WebTestCase
             $values['entry[occurredAt]'] = $occurredAt;
         }
 
-        $crawler = $this->client->submitForm('Dodaj', $values);
+        $crawler = $this->client->submitForm('Add', $values);
 
         return $this->client->getResponse()->isRedirect() ? $this->client->followRedirect() : $crawler;
     }
@@ -466,7 +485,7 @@ abstract class AppWebTestCase extends WebTestCase
         $entry = $page->filter('[data-entry]')->reduce(
             static fn (Crawler $e): bool => trim($e->filter('[data-entry-note]')->text()) === $note,
         );
-        self::assertCount(1, $entry, sprintf('Brak wpisu „%s” w dzienniku.', $note));
+        self::assertCount(1, $entry, sprintf('No entry "%s" in the journal.', $note));
 
         return $entry;
     }
@@ -475,24 +494,24 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $entry = $this->entryWithNote($this->client->getCrawler(), $note);
 
-        return $this->client->click($entry->selectLink('Edytuj wpis')->link());
+        return $this->client->click($entry->selectLink('Edit entry')->link());
     }
 
     /**
-     * Nie podąża za przekierowaniem.
+     * Does not follow the redirect.
      *
-     * @param array<string, string> $values np. ['_csrf_token' => 'zly'] do testów odrzucenia
+     * @param array<string, string> $values e.g. ['_csrf_token' => 'bad'] for testing rejection
      */
     protected function deleteEntry(string $note, array $values = []): void
     {
         $this->openEntryEdit($note);
-        $this->client->submitForm('Usuń wpis', $values);
+        $this->client->submitForm('Delete entry', $values);
     }
 
     protected function assertBatchNotFoundPage(): void
     {
         self::assertResponseStatusCodeSame(404);
-        self::assertSelectorTextContains('main h1', 'Nie ma takiego nastawu');
+        self::assertSelectorTextContains('main h1', 'Batch not found');
         self::assertSelectorExists('head meta[name="turbo-visit-control"][content="reload"]');
     }
 
@@ -501,13 +520,13 @@ abstract class AppWebTestCase extends WebTestCase
         $item = $page->filter('[data-batch]')->reduce(
             static fn (Crawler $b): bool => trim($b->filter('[data-batch-name]')->text()) === $name,
         );
-        self::assertGreaterThan(0, $item->count(), sprintf('Brak nastawu „%s” w pasku bocznym.', $name));
+        self::assertGreaterThan(0, $item->count(), sprintf('No batch "%s" in the sidebar.', $name));
 
         return $item->first();
     }
 
     /**
-     * @return array<string, string> nazwa nastawu => data ostatniego wpisu (dd.mm.rrrr lub pusta)
+     * @return array<string, string> batch name => date of the last entry (dd.mm.yyyy or empty)
      */
     protected function lastEntryDates(Crawler $crawler): array
     {
@@ -520,7 +539,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return list<array{string, string, string}> nazwa, typ, data rozpoczęcia (dd.mm.rrrr z atrybutu title lub pusta)
+     * @return list<array{string, string, string}> name, type, start date (dd.mm.yyyy from the title attribute, or empty)
      */
     protected function batchRows(Crawler $crawler): array
     {
@@ -532,9 +551,9 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * Teksty paska bocznego, tak jak widzi je użytkownik (daty względne).
+     * The sidebar texts as the user sees them (relative dates).
      *
-     * @return array<string, array{type: string, start: string, last: string, plan: string}> nazwa nastawu => teksty
+     * @return array<string, array{type: string, start: string, last: string, plan: string}> batch name => texts
      */
     protected function sidebar(Crawler $crawler): array
     {
@@ -553,7 +572,7 @@ abstract class AppWebTestCase extends WebTestCase
     }
 
     /**
-     * @return list<array{string, string}> data wpisu (dd.mm.rrrr), notatka
+     * @return list<array{string, string}> entry date (dd.mm.yyyy), note
      */
     protected function journal(Crawler $crawler): array
     {

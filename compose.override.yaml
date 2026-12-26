@@ -1,20 +1,20 @@
-# Development: wczytywany automatycznie przez `docker compose`.
-# Kod jest podmontowany z hosta, środowisko (APP_ENV) bierze się z plików .env.
+# Development: loaded automatically by `docker compose`.
+# The code is mounted from the host, the environment (APP_ENV) comes from the .env files.
 services:
   app:
-    # Domyślna nazwa obrazu (<projekt>-app), żeby nie mieszać obrazu dev z prod.
+    # The default image name (<project>-app), so as not to mix the dev image with prod.
     image: !reset null
     build:
       target: dev
     restart: "no"
-    # Bez app.env z serwera: te zmienne biorą się z plików .env Symfony (.env.dev, .env.dev.local, w testach .env.test).
+    # Without app.env from the server: these variables come from Symfony's .env files (.env.dev, .env.dev.local, .env.test in tests).
     env_file: !reset []
-    # Bez wolumenu logów z compose.yaml: lokalnie log leży w var/log kopii roboczej, pod ręką.
+    # Without the log volume from compose.yaml: locally the log is in var/log of the working copy, close at hand.
     volumes: !override
       - ./:/app
       - db_data:/app/var/data
 
-  # Funnel tylko na serwerze: lokalnie nie ma klucza ani tailscale.env. Profil, którego nikt nie włącza, wyłącza usługę.
+  # Funnel only on the server: locally there is no key and no tailscale.env. A profile that nobody enables turns the service off.
   tailscale:
-    profiles: [wylaczone]
+    profiles: [disabled]
     env_file: !reset []

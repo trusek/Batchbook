@@ -6,37 +6,37 @@ final class DeleteBatchTest extends AppWebTestCase
 {
     public function testDeletedBatchDisappearsFromList(): void
     {
-        $this->addBatch('Pomyłka');
-        $this->addBatch('Miód z lipy');
+        $this->addBatch('Mistake');
+        $this->addBatch('Linden mead');
 
-        $this->deleteBatch('Pomyłka');
+        $this->deleteBatch('Mistake');
 
         self::assertResponseRedirects('/', 303);
         $list = $this->client->followRedirect();
-        self::assertSame(['Miód z lipy'], array_column($this->batchRows($list), 0));
+        self::assertSame(['Linden mead'], array_column($this->batchRows($list), 0));
     }
 
     public function testDeleteIsOfferedOnlyAtTheBottomOfEditPage(): void
     {
-        $this->addBatch('Pomyłka');
-        $page = $this->openBatch('Pomyłka');
+        $this->addBatch('Mistake');
+        $page = $this->openBatch('Mistake');
 
-        self::assertCount(0, $page->filter('main form[action$="/usun"]'), 'Strona nastawu nie ma przycisków usuwania.');
-        self::assertCount(0, $page->selectButton('Usuń nastaw'));
+        self::assertCount(0, $page->filter('main form[action$="/delete"]'), 'The batch page has no delete buttons.');
+        self::assertCount(0, $page->selectButton('Delete batch'));
 
-        $edit = $this->client->clickLink('Edytuj nastaw');
+        $edit = $this->client->clickLink('Edit batch');
 
-        self::assertCount(1, $edit->selectButton('Usuń nastaw'));
+        self::assertCount(1, $edit->selectButton('Delete batch'));
         $forms = $edit->filter('main form');
-        self::assertStringEndsWith('/usun', (string) $forms->last()->attr('action'), 'Usuwanie jest na końcu strony edycji.');
+        self::assertStringEndsWith('/delete', (string) $forms->last()->attr('action'), 'Deleting is at the end of the edit page.');
     }
 
     public function testDeleteButtonAsksForConfirmation(): void
     {
-        $this->addBatch('Pomyłka');
-        $crawler = $this->openBatchEdit('Pomyłka');
+        $this->addBatch('Mistake');
+        $crawler = $this->openBatchEdit('Mistake');
 
-        $form = $crawler->selectButton('Usuń nastaw')->form();
+        $form = $crawler->selectButton('Delete batch')->form();
 
         self::assertSame('post', strtolower($form->getMethod()));
         $formNode = $form->getFormNode();
@@ -46,21 +46,21 @@ final class DeleteBatchTest extends AppWebTestCase
 
     public function testDeletedBatchPageEditAndEntriesShowBatchNotFoundPage(): void
     {
-        $this->addBatch('Pomyłka');
-        $this->openBatch('Pomyłka');
-        $this->addEntry('Wpis przed usunięciem');
+        $this->addBatch('Mistake');
+        $this->openBatch('Mistake');
+        $this->addEntry('Entry before the deletion');
         $batchUrl = $this->client->getRequest()->getUri();
-        $deleteForm = $this->openBatchEdit('Pomyłka')->selectButton('Usuń nastaw')->form();
+        $deleteForm = $this->openBatchEdit('Mistake')->selectButton('Delete batch')->form();
 
         $this->client->submit($deleteForm);
 
         $this->client->request('GET', $batchUrl);
         $this->assertBatchNotFoundPage();
 
-        $this->client->request('GET', $batchUrl.'/edycja');
+        $this->client->request('GET', $batchUrl.'/edit');
         $this->assertBatchNotFoundPage();
 
-        $this->client->request('POST', $batchUrl.'/wpisy', ['entry' => ['note' => 'Po usunięciu']]);
+        $this->client->request('POST', $batchUrl.'/entries', ['entry' => ['note' => 'After the deletion']]);
         $this->assertBatchNotFoundPage();
 
         $this->client->submit($deleteForm);
@@ -69,25 +69,25 @@ final class DeleteBatchTest extends AppWebTestCase
 
     public function testDeleteWithoutValidCsrfTokenIsRejected(): void
     {
-        $this->addBatch('Miód z lipy');
+        $this->addBatch('Linden mead');
 
-        $this->deleteBatch('Miód z lipy', ['_csrf_token' => 'zly-token']);
+        $this->deleteBatch('Linden mead', ['_csrf_token' => 'bad-token']);
 
         self::assertResponseStatusCodeSame(403);
         $list = $this->client->request('GET', '/');
-        self::assertSame(['Miód z lipy'], array_column($this->batchRows($list), 0));
+        self::assertSame(['Linden mead'], array_column($this->batchRows($list), 0));
     }
 
     public function testDeleteRequestWithoutTokenIsRejected(): void
     {
-        $this->addBatch('Miód z lipy');
-        $this->openBatch('Miód z lipy');
+        $this->addBatch('Linden mead');
+        $this->openBatch('Linden mead');
         $batchUrl = $this->client->getRequest()->getUri();
 
-        $this->client->request('POST', $batchUrl.'/usun');
+        $this->client->request('POST', $batchUrl.'/delete');
 
         self::assertResponseStatusCodeSame(403);
         $list = $this->client->request('GET', '/');
-        self::assertSame(['Miód z lipy'], array_column($this->batchRows($list), 0));
+        self::assertSame(['Linden mead'], array_column($this->batchRows($list), 0));
     }
 }

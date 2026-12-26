@@ -3,8 +3,8 @@
 namespace App\Controller;
 
 /**
- * Token CSRF przycisków Zrobione i Anuluj (templates/entry/_plan_actions.html.twig).
- * ID musi być na liście bezstanowych tokenów w config/packages/csrf.yaml.
+ * The CSRF token of the Done and Cancel buttons (templates/entry/_plan_actions.html.twig).
+ * The ID must be on the list of stateless tokens in config/packages/csrf.yaml.
  */
 final class PlanToken
 {

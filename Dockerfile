@@ -17,11 +17,11 @@ COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/app-entrypoint
 ENTRYPOINT ["app-entrypoint"]
 CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
 
-# Development: kod podmontowany z hosta (compose.override.yaml),
-# środowisko wybierają pliki .env (domyślnie dev, w PHPUnit test).
+# Development: code mounted from the host (compose.override.yaml),
+# the environment is chosen by the .env files (dev by default, test in PHPUnit).
 FROM base AS dev
 
-# Obraz docelowy: kod i zależności wbudowane w obraz.
+# Target image: code and dependencies built into the image.
 FROM base AS prod
 ENV APP_ENV=prod
 COPY composer.json composer.lock symfony.lock ./
@@ -30,6 +30,6 @@ COPY . .
 RUN composer dump-autoload --classmap-authoritative --no-dev \
     && composer run-script --no-dev post-install-cmd \
     && php bin/console asset-map:compile
-# Na końcu, żeby nowa Wersja nie unieważniała cache warstw z zależnościami. Podaje ją bin/deploy.ps1.
+# At the end, so that a new Version does not invalidate the cache of the dependency layers. Set by bin/deploy.ps1.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION

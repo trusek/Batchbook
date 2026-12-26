@@ -9,10 +9,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Log Monologa (#59): jedna linia JSON na wpis. Zawsze są w nim błędy aplikacji, każda próba wysyłki
- * na Discorda i każde sprawdzenie Stanu usług, a nigdy URL webhooka i token bota Discorda ani token GitHuba.
+ * The Monolog log (#59): one line of JSON per record. It always has application errors, every attempt to send
+ * to Discord and every Service Health check, and never the Discord webhook URL and bot token or the GitHub token.
  *
- * Domyślna chwila testów: niedziela 15.03.2026 12:00 (Europe/Warsaw), więc „jutro” to 16.03.
+ * The default test time: Sunday 15.03.2026 12:00 (Europe/Warsaw), so "tomorrow" is 16.03.
  */
 final class LogTest extends AppWebTestCase
 {
@@ -27,7 +27,7 @@ final class LogTest extends AppWebTestCase
         self::assertSame('ERROR', $entry['level_name']);
         self::assertSame('reminder', $entry['context']['kind'] ?? null);
         self::assertSame('failed', $entry['context']['outcome'] ?? null);
-        self::assertSame('Discord odpowiedział HTTP 404: {"message": "Unknown Webhook"}', $entry['context']['reason'] ?? null);
+        self::assertSame('Discord responded with HTTP 404: {"message": "Unknown Webhook"}', $entry['context']['reason'] ?? null);
     }
 
     public function testDeliveryThroughBotLogsItsRoute(): void
@@ -54,7 +54,7 @@ final class LogTest extends AppWebTestCase
             'kind' => 'reminder',
             'outcome' => 'sent',
             'route' => 'webhook',
-            'fallback_reason' => 'Discord odpowiedział HTTP 403: {"message": "Missing Access"}',
+            'fallback_reason' => 'Discord responded with HTTP 403: {"message": "Missing Access"}',
         ], $this->onlyEntryOf('discord')['context']);
     }
 
@@ -63,9 +63,9 @@ final class LogTest extends AppWebTestCase
      */
     public static function incompleteBotConfigurations(): iterable
     {
-        yield 'brak ID kanału' => [self::BOT_TOKEN, '', 'Bot nieskonfigurowany (pusty DISCORD_CHANNEL_ID).'];
-        yield 'brak tokena' => ['', self::BOT_CHANNEL_ID, 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN).'];
-        yield 'brak obu' => ['', '', 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID).'];
+        yield 'no channel ID' => [self::BOT_TOKEN, '', 'Bot not configured (empty: DISCORD_CHANNEL_ID).'];
+        yield 'no token' => ['', self::BOT_CHANNEL_ID, 'Bot not configured (empty: DISCORD_BOT_TOKEN).'];
+        yield 'neither' => ['', '', 'Bot not configured (empty: DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID).'];
     }
 
     #[DataProvider('incompleteBotConfigurations')]
@@ -95,7 +95,7 @@ final class LogTest extends AppWebTestCase
         self::assertSame([
             'kind' => 'reminder',
             'outcome' => 'disabled',
-            'reason' => 'Bot nieskonfigurowany (pusty DISCORD_BOT_TOKEN i DISCORD_CHANNEL_ID). Pusty DISCORD_WEBHOOK_URL.',
+            'reason' => 'Bot not configured (empty: DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID). DISCORD_WEBHOOK_URL is empty.',
         ], $entry['context']);
     }
 
@@ -107,17 +107,17 @@ final class LogTest extends AppWebTestCase
         foreach ($this->entriesOf('health') as $entry) {
             $entries[(string) ($entry['context']['service'] ?? '')] = $entry;
         }
-        self::assertSame(['backups', 'feedback', 'discord', 'login'], array_keys($entries), 'Wpis dla każdej usługi.');
+        self::assertSame(['backups', 'feedback', 'discord', 'login'], array_keys($entries), 'A record for every service.');
         self::assertSame('WARNING', $entries['backups']['level_name']);
-        self::assertStringStartsWith('Brak informacji o kopiach', (string) ($entries['backups']['context']['detail'] ?? ''));
+        self::assertStringStartsWith('No information about backups', (string) ($entries['backups']['context']['detail'] ?? ''));
         self::assertSame('INFO', $entries['feedback']['level_name']);
-        self::assertSame('Token działa.', $entries['feedback']['context']['detail'] ?? null);
+        self::assertSame('The token works.', $entries['feedback']['context']['detail'] ?? null);
     }
 
     public function testCheckNowButtonLogsServiceCheck(): void
     {
-        $crawler = $this->client->request('GET', '/stan-uslug');
-        $this->client->submit($crawler->selectButton('Sprawdź teraz')->form());
+        $crawler = $this->client->request('GET', '/health');
+        $this->client->submit($crawler->selectButton('Check now')->form());
 
         self::assertCount(4, $this->entriesOf('health'));
     }
@@ -129,7 +129,7 @@ final class LogTest extends AppWebTestCase
         self::assertResponseStatusCodeSame(500);
         $errors = array_filter($this->logEntries(), static fn (array $entry): bool => $entry['level'] >= 400
             && str_contains($entry['message'], FailingController::MESSAGE));
-        self::assertNotEmpty($errors, 'Niezłapany wyjątek zostawia wpis na poziomie error albo wyższym.');
+        self::assertNotEmpty($errors, 'An uncaught exception leaves a record at the error level or higher.');
     }
 
     public function testEveryLogEntryHasVersion(): void
@@ -140,7 +140,7 @@ final class LogTest extends AppWebTestCase
         $this->client->request('GET', FailingController::PATH);
 
         self::assertNotEmpty($this->entriesOf('health'));
-        self::assertNotEmpty($this->entriesOf('request'), 'Niezłapany wyjątek.');
+        self::assertNotEmpty($this->entriesOf('request'), 'The uncaught exception.');
         foreach ($this->logEntries() as $entry) {
             self::assertSame('1.4', $entry['extra']['version'] ?? null, $entry['message']);
         }
@@ -148,15 +148,15 @@ final class LogTest extends AppWebTestCase
 
     public function testMissingPageIsNotLoggedAsError(): void
     {
-        $this->client->request('GET', '/nie-ma-takiej-strony');
+        $this->client->request('GET', '/no-such-page');
 
         self::assertResponseStatusCodeSame(404);
         self::assertSame([], array_filter($this->logEntries(), static fn (array $entry): bool => $entry['level'] >= 400));
     }
 
     /**
-     * Wysyłka, nieudana wysyłka z URL-em w błędzie klienta HTTP, sprawdzenie usług (GET na webhook, token GitHuba)
-     * i zgłoszenie uwagi: wszystko, co dotyka sekretów.
+     * Sending, failed sending with the URL in the HTTP client's error, a service check (GET to the webhook, the GitHub
+     * token) and reporting feedback: everything that touches secrets.
      */
     public function testWebhookUrlAndGitHubTokenNeverReachLog(): void
     {
@@ -165,17 +165,17 @@ final class LogTest extends AppWebTestCase
         DiscordWebhook::respondWith(new MockResponse('', ['error' => 'Idle timeout reached for "https://discord.com/api/webhooks/1/test-token".']));
         $this->console(['command' => 'app:reminders:send']);
         $this->console(['command' => 'app:health:check']);
-        $this->reportFeedback('Literówka');
+        $this->reportFeedback('Typo');
 
         $log = $this->logContents();
-        self::assertGreaterThanOrEqual(5, \count($this->logEntries()), 'Log ma wpisy z tych operacji.');
+        self::assertGreaterThanOrEqual(5, \count($this->logEntries()), 'The log has records of these operations.');
         self::assertStringNotContainsString('discord.com/api/webhooks', $log);
-        self::assertStringNotContainsString('test-token', $log, 'Token GitHuba i URL webhooka (oba z .env.test) zawierają test-token.');
+        self::assertStringNotContainsString('test-token', $log, 'The GitHub token and the webhook URL (both from .env.test) contain test-token.');
     }
 
     /**
-     * Token idzie w nagłówku żądania, a treść wyjątków klienta HTTP nie zależy od nas: dziś Symfony podaje w nich
-     * tylko nazwę błędnego nagłówka, ale test ma przejść także wtedy, gdy zacznie cytować wartość.
+     * The token goes in a request header, and the text of the HTTP client's exceptions is not up to us: today Symfony
+     * gives only the name of the invalid header in them, but the test must also pass if it starts quoting the value.
      */
     public function testBotTokenNeverReachesLogOrMessages(): void
     {
@@ -194,7 +194,7 @@ final class LogTest extends AppWebTestCase
         $this->withoutDiscordWebhook();
         $result = $this->console(['command' => 'app:reminders:send']);
 
-        self::assertCount(7, $this->botMessages(), 'Każda wysyłka próbowała bota.');
+        self::assertCount(7, $this->botMessages(), 'Every sending tried the bot.');
         self::assertNotSame(0, $result['exitCode']);
         self::assertStringNotContainsString(self::BOT_TOKEN, $output.implode('', $result));
         self::assertStringNotContainsString(self::BOT_TOKEN, $this->logContents());
@@ -203,9 +203,9 @@ final class LogTest extends AppWebTestCase
 
     private function addTomorrowEntry(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać', '2026-03-16');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack', '2026-03-16');
     }
 
     /**
@@ -214,7 +214,7 @@ final class LogTest extends AppWebTestCase
     private function onlyEntryOf(string $channel): array
     {
         $entries = $this->entriesOf($channel);
-        self::assertCount(1, $entries, sprintf('Oczekiwano jednego wpisu w kanale „%s”.', $channel));
+        self::assertCount(1, $entries, sprintf('Expected one record in the "%s" channel.', $channel));
 
         return $entries[0];
     }

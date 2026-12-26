@@ -1,49 +1,49 @@
-# Serwer domowy: wdrożona instancja
+# Home server: the deployed instance
 
-Jak wdrożyć: [Wdrożenie na serwer domowy](../wdrozenie.md). Tu jest to, czego nie widać w skrypcie.
+How to deploy: [Deploying to the home server](../deployment.md). Here is what you cannot see in the script.
 
-## Dostęp
+## Access
 
-- `ssh serwer` działa nieinteraktywnie (`ssh -o BatchMode=yes serwer "<polecenie>"`), `docker` bez sudo.
-- `sudo` wymaga hasła właściciela. Wszystko, co wymaga roota (pakiety, `ufw`, systemd), to zadanie `ready-for-human`: przygotuj polecenia, właściciel je uruchamia.
+- `ssh serwer` works non-interactively (`ssh -o BatchMode=yes serwer "<command>"`), `docker` without sudo.
+- `sudo` requires the owner's password. Anything that needs root (packages, `ufw`, systemd) is a `ready-for-human` task: prepare the commands, the owner runs them.
 
-## Wdrożenie z agenta
+## Deploying from an agent
 
-Nowa **Wersja** albo powrót do poprzedniej: idź krokami z [`docs/wydania.md`](../wydania.md). Tu są tylko szczegóły samego skryptu.
+A new **Version** or a return to the previous one: follow the steps in [`docs/releases.md`](../releases.md). Here are only the details of the script itself.
 
-Numer **Wersji** wybiera właściciel: nie zakładaj ani nie zmieniaj tagu bez jego zgody, także po to, żeby przejść [blokadę skryptu](../wdrozenie.md).
+The owner chooses the **Version** number: do not create or change a tag without their approval, not even to get past [the script's refusal](../deployment.md).
 
-`bin/deploy.ps1` wypisuje pełny log builda (kilkadziesiąt KB). Przekieruj go do pliku i czytaj koniec:
+`bin/deploy.ps1` prints the full build log (tens of KB). Redirect it to a file and read the end:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File bin\deploy.ps1 *> $env:TEMP\deploy.log; "exit: $LASTEXITCODE"; Get-Content $env:TEMP\deploy.log -Tail 10
 ```
 
-## Podgląd instancji
+## Inspecting the instance
 
-Obrazy to `batchbook:X.Y` ([które zostają](../wdrozenie.md#dziennik-wdrożeń)) i `batchbook:prod`, wskaźnik bieżącej Wersji, który uruchamia Compose. Co i kiedy wdrożono, z jakimi migracjami i kopią bazy, mówi dziennik wdrożeń ([Dziennik wdrożeń](../wdrozenie.md#dziennik-wdrożeń)); plik `deployments.pending` obok niego istnieje tylko po nieudanym starcie. Obu nie edytuj: wynika z nich kolejność usuwania obrazów i poprzednia Wersja. Wyjątek: po odtworzeniu bazy usuwa się `deployments.pending` ([workflow powrotu](../wydania.md#powrót-do-poprzedniej-wersji)). Co działa i z którego commita:
+The images are `batchbook:X.Y` ([which ones stay](../deployment.md#deployment-log)) and `batchbook:prod`, the pointer to the current Version, which Compose runs. What was deployed and when, with which migrations and database backup, is in the deployment log ([Deployment log](../deployment.md#deployment-log)); the `deployments.pending` file next to it exists only after a failed start. Do not edit either: the order of removing images and the previous Version follow from them. Exception: after restoring the database `deployments.pending` is removed ([return workflow](../releases.md#returning-to-the-previous-version)). What is running and from which commit:
 
 ```sh
 ssh serwer "tail -n 10 batchbook/deployments.log"
-ssh serwer "grep 'Wersja 1.2 ' batchbook/deployments.log"
+ssh serwer "grep -E '(Version|Wersja) 1[.]2 ' batchbook/deployments.log"
 ssh serwer "docker image ls batchbook"
 ssh serwer "docker inspect --format '{{json .Config.Labels}}' batchbook-app-1"
 ```
 
-Może tam jeszcze być `dziennik-nastawow:prod`, obraz sprzed Wersji: usuwa go właściciel ([Dziennik wdrożeń](../wdrozenie.md#dziennik-wdrożeń)).
+`dziennik-nastawow:prod`, the image from before Versions, may still be there: the owner removes it ([Deployment log](../deployment.md#deployment-log)).
 
-Projekt Compose to `batchbook` w `~/batchbook`, kontenery `batchbook-app-1` i `batchbook-tailscale-1`, dane na wolumenie `batchbook_db_data`, logi na `batchbook_log_data`. Zmienne aplikacji są w `~/batchbook/app.env`, Tailscale w `~/batchbook/tailscale.env` (oba 600); `~/batchbook/.env` czyta tylko Compose.
+The Compose project is `batchbook` in `~/batchbook`, the containers `batchbook-app-1` and `batchbook-tailscale-1`, the data on the `batchbook_db_data` volume, the logs on `batchbook_log_data`. The application's variables are in `~/batchbook/app.env`, Tailscale's in `~/batchbook/tailscale.env` (both 600); `~/batchbook/.env` is read only by Compose.
 
 ```sh
 ssh serwer "cd batchbook && docker compose ps && docker compose logs --tail 50"
 ssh serwer 'docker exec batchbook-app-1 php bin/console dbal:run-sql "SELECT COUNT(*) FROM batch"'
 ```
 
-To dane produkcyjne właściciela: tylko odczyt, zapis wyłącznie na jego prośbę.
+This is the owner's production data: read only, write solely at their request.
 
-## Przypomnienia (cron)
+## Reminders (cron)
 
-Crontab użytkownika `wojtek` (bez sudo) ma linijkę z przypomnieniami ([Przypomnienia](../przypomnienia.md)). Instaluje ją `bin/deploy.ps1`: usuwa linijkę ze znacznikiem `# batchbook-reminders` i dopisuje aktualną. Ręcznie jej nie edytuj, zmień skrypt.
+The crontab of the user `wojtek` (without sudo) has a line with the reminders ([Reminders](../reminders.md)). It is installed by `bin/deploy.ps1`: it removes the line with the `# batchbook-reminders` marker and adds the current one. Do not edit it by hand, change the script.
 
 ```sh
 ssh serwer "crontab -l"
@@ -51,25 +51,25 @@ ssh serwer "tail -n 50 batchbook/reminders.log"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
 ```
 
-`~/batchbook/reminders.log` zbiera wyjście każdego uruchomienia (komunikaty zaczynają się od dnia): wysłane, brak wpisów, wyłączone (bez bota i webhooka) albo powód nieudanej wysyłki. Plik rośnie o jedną linijkę dziennie i nie jest rotowany. To samo, w formacie dla programów, jest w [logu aplikacji](#logi) (kanał `discord`). Do sprawdzenia działania na produkcji używaj tylko `--dry-run`: bez niego polecenie wyśle prawdziwą wiadomość na kanał właściciela.
+`~/batchbook/reminders.log` collects the output of every run (messages start with the day): sent, no entries, disabled (no bot and no webhook) or the reason sending failed. The file grows by one line a day and is not rotated. The same, in a format for programs, is in the [application log](#logs) (channel `discord`). To check that it works in production use only `--dry-run`: without it the command sends a real message to the owner's channel.
 
-## Kopie zapasowe bazy (cron)
+## Database backups (cron)
 
-Jak działają, odtwarzanie i polecenia podglądu: [Kopie zapasowe bazy](../kopie-zapasowe.md). Linijkę crona ze znacznikiem `# batchbook-backup` i `~/batchbook/backup-db.sh` instaluje `bin/deploy.ps1`; ręcznie ich nie edytuj.
+How they work, restoring and the commands for inspecting them: [Database backups](../backups.md). The crontab line with the `# batchbook-backup` marker and `~/batchbook/backup-db.sh` are installed by `bin/deploy.ps1`; do not edit them by hand.
 
-- Ręczny przebieg (`ssh serwer "sh batchbook/backup-db.sh"`) tylko czyta bazę, ale zapisuje plik na pendrivie, gdy baza się zmieniła od ostatniej kopii.
-- Na serwerze nie ma `sqlite3`. Kopię sprawdzisz przez PHP w kontenerze:
+- A manual run (`ssh serwer "sh batchbook/backup-db.sh"`) only reads the database, but it saves a file on the USB drive when the database has changed since the last backup.
+- There is no `sqlite3` on the server. Check a backup with PHP in the container:
 
   ```sh
-  docker cp /mnt/backup/batchbook/app-RRRRMMDD-GGMMSS.db batchbook-app-1:/tmp/check.db
+  docker cp /mnt/backup/batchbook/app-YYYYMMDD-HHMMSS.db batchbook-app-1:/tmp/check.db
   docker exec batchbook-app-1 php -r 'echo (new PDO("sqlite:/tmp/check.db"))->query("PRAGMA integrity_check")->fetchColumn(), "\n";'
   ```
 
-- Nieudana kopia przed migracjami przerywa `bin/deploy.ps1` po załadowaniu obrazu: tag `batchbook:prod` wskazuje już nowy obraz, ale stary kontener działa dalej. Napraw przyczynę (zwykle pendrive) i wdroż ponownie; nie uruchamiaj w tym czasie `docker compose up` ręcznie, bo podmieni kontener bez kopii. Gdy wdrożenia nie da się szybko powtórzyć, przestaw `:prod` z powrotem poleceniem `docker tag`, które skrypt wypisał na końcu.
+- A failed backup before migrations aborts `bin/deploy.ps1` after the image has been loaded: the `batchbook:prod` tag already points to the new image, but the old container keeps running. Fix the cause (usually the USB drive) and deploy again; do not run `docker compose up` by hand in the meantime, because it would replace the container without a backup. When the deployment cannot be repeated soon, point `:prod` back with the `docker tag` command the script printed at the end.
 
-## Logi
+## Logs
 
-Co jest w logu i w jakim formacie: [Logi](../logi.md). Pliki `prod-RRRR-MM-DD.log` leżą w kontenerze w `/app/var/log`, na wolumenie `batchbook_log_data` (osobnym od bazy, przetrwa wdrożenie). Rotują się codziennie, Monolog sam usuwa pliki starsze niż 30 ostatnich. Na serwerze nie ma `jq`, więc filtruj `grep` po polach JSON:
+What is in the log and in what format: [Logs](../logs.md). The `prod-YYYY-MM-DD.log` files are in the container in `/app/var/log`, on the `batchbook_log_data` volume (separate from the database, survives a deployment). They rotate daily, and Monolog itself removes files older than the last 30. There is no `jq` on the server, so filter with `grep` on the JSON fields:
 
 ```sh
 ssh serwer "docker exec batchbook-app-1 ls -l var/log"
@@ -78,11 +78,11 @@ ssh serwer "docker exec batchbook-app-1 sh -c 'cat var/log/prod-*.log' | grep -E
 ssh serwer "docker exec batchbook-app-1 sh -c 'cat var/log/prod-*.log' | grep 'channel.:.discord'"
 ```
 
-Wzorce `grep` mają `.` w miejscu cudzysłowów JSON, żeby nie walczyć z cytowaniem w `ssh`. Daty w nazwach plików i w polu `datetime` są w czasie polskim (`Europe/Warsaw`, `docker/php.ini`). `reminders.log` i `health.log` w `~/batchbook` to tylko wyjście poleceń z crona; źródłem dla programów jest log Monologa.
+The `grep` patterns have `.` in place of the JSON quotes, to avoid fighting with quoting in `ssh`. The dates in file names and in the `datetime` field are in Polish time (`Europe/Warsaw`, `docker/php.ini`). `reminders.log` and `health.log` in `~/batchbook` are only the output of the cron commands; the source for programs is the Monolog log.
 
-## Stan usług (cron)
+## Service Health (cron)
 
-Jak działa: [Stan usług](../stan-uslug.md). Linijkę crona ze znacznikiem `# batchbook-health` instaluje `bin/deploy.ps1`; ręcznie jej nie edytuj.
+How it works: [Service Health](../service-health.md). The crontab line with the `# batchbook-health` marker is installed by `bin/deploy.ps1`; do not edit it by hand.
 
 ```sh
 ssh serwer "tail -n 20 batchbook/health.log"
@@ -92,19 +92,19 @@ ssh serwer "docker exec batchbook-app-1 cat var/data/service-status.json"
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:health:check --dry-run"
 ```
 
-Bez `--dry-run` polecenie wyśle prawdziwą wiadomość na kanał właściciela, jeśli coś nie działa. `--dry-run` też zapisuje wynik do `var/data/service-status.json` (kropka na stronie się odświeży), to jest nieszkodliwe: plik leży poza bazą, więc nie zmienia jej i nie wywołuje nowej kopii.
+Without `--dry-run` the command sends a real message to the owner's channel if something does not work. `--dry-run` also saves the result to `var/data/service-status.json` (the dot on the page will refresh), which is harmless: the file is outside the database, so it does not change it and does not cause a new backup.
 
 ## Tailscale Funnel
 
-Jak działa i co ustawia właściciel w panelu Tailscale: [Dostęp z internetu](../dostep-z-internetu.md). Panel (klucz, HTTPS, ACL, wygasanie klucza węzła) to zadanie `ready-for-human`.
+How it works and what the owner sets in the Tailscale admin console: [Internet access](../internet-access.md). The console (key, HTTPS, ACL, node key expiry) is a `ready-for-human` task.
 
-Aplikacja ma dwa wejścia: Funnel z internetu i port 8080 w sieci domowej ([Dostęp z internetu](../dostep-z-internetu.md)). `APP_URL` w `app.env` to adres `ts.net` z `tailscale funnel status` (linki w przypomnieniach i w stanie usług); zmienia go właściciel, skrypt wdrożenia nie rusza `app.env`.
+The application has two entrances: Funnel from the internet and port 8080 on the home network ([Internet access](../internet-access.md)). `APP_URL` in `app.env` is the `ts.net` address from `tailscale funnel status` (links in reminders and in Service Health); the owner changes it, the deployment script does not touch `app.env`.
 
 ```sh
 ssh serwer "cd batchbook && docker compose exec -T app php bin/console app:reminders:send --dry-run"
 ```
 
-Kontener `tailscale` używa sieci kontenera `app` (`network_mode: service:app`). Compose odtwarza go razem z `app`, więc zwykłe `docker compose up -d` wystarcza. Bez klucza i bez zapisanego stanu kontener czeka na logowanie (link `login.tailscale.com` w logu), a aplikacja działa dalej.
+The `tailscale` container uses the network of the `app` container (`network_mode: service:app`). Compose recreates it together with `app`, so a plain `docker compose up -d` is enough. Without a key and without saved state the container waits for login (a `login.tailscale.com` link in the log), and the application keeps running.
 
 ```sh
 ssh serwer "cd batchbook && docker compose logs --tail 50 tailscale"
@@ -112,13 +112,13 @@ ssh serwer "cd batchbook && docker compose exec tailscale tailscale status"
 ssh serwer "cd batchbook && docker compose exec tailscale tailscale funnel status"
 ```
 
-Nagłówki, które dochodzą do aplikacji przez Funnel (np. z IP klienta), widać w logu dostępu Caddy. Domyślnie jest wyłączony; włącza go zmienna obrazu FrankenPHP, bez przebudowy:
+The headers that reach the application through Funnel (e.g. with the client IP) can be seen in the Caddy access log. It is disabled by default; a variable of the FrankenPHP image enables it, without a rebuild:
 
 ```sh
 ssh serwer "cd batchbook && echo CADDY_SERVER_EXTRA_DIRECTIVES=log >> app.env && docker compose up -d"
-# otwórz stronę przez adres ts.net, potem:
+# open the page through the ts.net address, then:
 ssh serwer "cd batchbook && docker compose logs --since 10m app" | grep '"request"'
 ssh serwer "cd batchbook && sed -i '/^CADDY_SERVER_EXTRA_DIRECTIVES=/d' app.env && docker compose up -d"
 ```
 
-Log ma pola `request.remote_ip` (adres, z którego połączenie przyszło do Caddy) i `request.headers`. Caddy domyślnie ukrywa w nim `Cookie` i `Authorization`. Przez Funnel `remote_ip` to `127.0.0.1`, a adres klienta jest w `X-Forwarded-For`. Nieudane logowania w [logu](#logi) (kanał `login`) mają to IP w polu `ip`.
+The log has the fields `request.remote_ip` (the address the connection to Caddy came from) and `request.headers`. By default Caddy hides `Cookie` and `Authorization` in it. Through Funnel `remote_ip` is `127.0.0.1`, and the client address is in `X-Forwarded-For`. Failed logins in the [log](#logs) (channel `login`) have this IP in the `ip` field.

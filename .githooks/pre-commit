@@ -1,28 +1,28 @@
 #!/bin/sh
-# Blokuje commit na main (praca idzie przez gałąź i PR) oraz commit, gdy `composer check`
-# (lintery, PHPStan, PHPUnit) nie przechodzi.
-# Instalacja (raz na kopię roboczą): git config core.hooksPath .githooks
-# Pominięcie w wyjątkowej sytuacji: git commit --no-verify
+# Blocks a commit to main (work goes through a branch and a PR) and a commit when `composer check`
+# (linters, PHPStan, PHPUnit) fails.
+# Installation (once per working copy): git config core.hooksPath .githooks
+# Skipping in an exceptional situation: git commit --no-verify
 #
-# Sprawdzane są pliki z kopii roboczej, nie tylko te dodane do indeksu.
-# -T: bez TTY. Hook nie ma terminala, a z TTY docker zawiesza się w Git Bashu.
+# It checks the files of the working copy, not only those added to the index.
+# -T: no TTY. The hook has no terminal, and with a TTY docker hangs in Git Bash.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
 
-# Agent commitował ticket prosto na main, bo skill kazał „commit to the current branch” (retro #56).
+# An agent committed a ticket straight to main, because the skill said "commit to the current branch" (retro #56).
 if [ "$(git branch --show-current)" = "main" ] && [ -z "$ALLOW_MAIN" ]; then
-    echo "pre-commit: commit na main. Utwórz gałąź <kind>/<n>-<slug> od origin/main (docs/agents/issue-tracker.md)."
-    echo "pre-commit: praca bez PR (świadomie): ALLOW_MAIN=1 git commit ..."
+    echo "pre-commit: commit to main. Create a branch <kind>/<n>-<slug> from origin/main (docs/agents/issue-tracker.md)."
+    echo "pre-commit: work without a PR (on purpose): ALLOW_MAIN=1 git commit ..."
     exit 1
 fi
 
-# Sam Markdown nie zmienia wyniku żadnego sprawdzenia, a pełne `composer check` trwa ok. 40 s (retro #91).
-# Całość i tak sprawdza CI po wypchnięciu.
+# Markdown alone does not change the result of any check, and a full `composer check` takes about 40 s (retro #91).
+# CI checks everything after the push anyway.
 if [ -z "$(git diff --cached --name-only | grep -v '\.md$')" ]; then
-    echo "pre-commit: w commicie tylko pliki .md, pomijam composer check"
+    echo "pre-commit: only .md files in the commit, skipping composer check"
     exit 0
 fi
 
-echo "pre-commit: composer check w kontenerze (pominięcie: git commit --no-verify)"
+echo "pre-commit: composer check in the container (to skip: git commit --no-verify)"
 exec docker compose run --rm -T app composer check

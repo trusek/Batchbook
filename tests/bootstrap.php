@@ -11,8 +11,8 @@ if ($_SERVER['APP_DEBUG']) {
     umask(0000);
 }
 
-// Świeża baza testowa z migracji na każdy przebieg PHPUnit.
-// Izolację między testami zapewnia DAMA DoctrineTestBundle (rollback transakcji).
+// A fresh test database from migrations for every PHPUnit run.
+// DAMA DoctrineTestBundle isolates the tests from each other (transaction rollback).
 $console = escapeshellarg(dirname(__DIR__).'/bin/console');
 foreach ([
     'doctrine:schema:drop --full-database --force',
@@ -20,6 +20,6 @@ foreach ([
 ] as $command) {
     passthru(sprintf('php %s %s --env=test --quiet', $console, $command), $exitCode);
     if (0 !== $exitCode) {
-        throw new RuntimeException(sprintf('Nie udało się przygotować bazy testowej: "%s".', $command));
+        throw new RuntimeException(sprintf('Could not prepare the test database: "%s".', $command));
     }
 }

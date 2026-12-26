@@ -2,28 +2,30 @@
 
 namespace App\Reminder;
 
+use Symfony\Component\Translation\TranslatableMessage;
+
 /**
- * Akcja przycisku w Przypomnieniu. Wartości są w przyciskach wysłanych już wiadomości, które mają działać bezterminowo,
- * więc nie wolno ich zmieniać.
+ * The action of a button in a Reminder. The values are in the buttons of messages already sent, which are meant to
+ * work indefinitely, so they must not change.
  */
 enum PlanAction: string
 {
     case Done = 'done';
     case Cancel = 'cancel';
 
-    public function label(): string
+    public function label(): TranslatableMessage
     {
         return match ($this) {
-            self::Done => 'Zrobione',
-            self::Cancel => 'Anuluj',
+            self::Done => new TranslatableMessage('Done'),
+            self::Cancel => new TranslatableMessage('Cancel'),
         };
     }
 
-    public function question(): string
+    public function question(): TranslatableMessage
     {
         return match ($this) {
-            self::Done => 'Oznaczyć jako zrobione?',
-            self::Cancel => 'Anulować plan?',
+            self::Done => new TranslatableMessage('Mark as done?'),
+            self::Cancel => new TranslatableMessage('Cancel the plan?'),
         };
     }
 }

@@ -1,19 +1,22 @@
-# Logi aplikacji (README: „Logi”): jedna linia JSON na wpis (czas, poziom, kanał, komunikat, kontekst),
-# żeby programy czytały log bez parsowania tekstu. Pliki rotują się codziennie; trzymamy 30 ostatnich (cron pisze codziennie, więc to ok. 30 dni).
+# Application logs (README: "Logs"): one JSON line per record (time, level, channel, message, context), so programs
+# can read the log without parsing text. Files rotate daily; we keep the last 30 (cron writes every day, so that is
+# about 30 days).
 monolog:
     channels:
-        # Każda próba wysyłki na Discorda (App\Discord\DiscordChannel) i kliknięcia z Discorda (App\Controller\DiscordController).
+        # Every attempt to send to Discord (App\Discord\DiscordChannel) and clicks from Discord
+        # (App\Controller\DiscordController).
         - discord
-        # Każde sprawdzenie Stanu usług, wpis dla każdej usługi (App\Health\ServiceHealth).
+        # Every Service Health check, one record per service (App\Health\ServiceHealth).
         - health
-        # Nieudane i blokowane próby logowania (App\Owner\LoginFailureLog).
+        # Failed and blocked login attempts (App\Owner\LoginFailureLog).
         - login
 
 when@prod: &handlers
     monolog:
         handlers:
-            # Błędy z całej aplikacji (niezłapane wyjątki, błędy PHP). Bez kanału http_client: jego wpisy
-            # zawierają URL żądania, a URL webhooka Discorda to sekret. Kanały discord, health i login zbiera handler app.
+            # Errors from the whole application (uncaught exceptions, PHP errors). Without the http_client
+            # channel: its records contain the request URL, and the Discord webhook URL is a secret. The
+            # app handler collects the discord, health and login channels.
             errors:
                 type: rotating_file
                 path: '%kernel.logs_dir%/%kernel.environment%.log'
@@ -31,8 +34,8 @@ when@prod: &handlers
 
 when@dev: *handlers
 
-# Ten sam podział i format, ale w jednym pliku bez daty w nazwie (var/log/test.log), który testy czytają
-# i czyszczą przed każdym testem (AppWebTestCase::logEntries()).
+# The same split and format, but in one file without a date in its name (var/log/test.log), which tests read and clear
+# before every test (AppWebTestCase::logEntries()).
 when@test:
     monolog:
         handlers:

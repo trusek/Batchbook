@@ -5,16 +5,17 @@ namespace App\Owner;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Strona, na którą Właściciel wraca po zalogowaniu (parametr adresu strony logowania).
+ * The page to return to after logging in or changing the language (a query parameter of the address that handles
+ * it).
  */
 final class LoginTarget
 {
-    public const PARAMETER = 'powrot';
+    public const PARAMETER = 'return_to';
 
     /**
-     * Tylko ścieżka w tej aplikacji: pełny adres albo „//host” w parametrze dałby otwarte przekierowanie
-     * na cudzą stronę z linku podesłanego Właścicielowi. Bez znaków sterujących i odstępów, bo przeglądarka
-     * usuwa np. tabulator i z „/\t/host” robi „//host”.
+     * Only a path in this application: a full address or "//host" in the parameter would be an open redirect
+     * to someone else's site from a link sent to the Owner. No control characters or whitespace, because
+     * browsers remove e.g. a tab and turn "/\t/host" into "//host".
      */
     public static function from(Request $request): string
     {

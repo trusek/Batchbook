@@ -3,8 +3,8 @@
 namespace App\Tests;
 
 /**
- * Dane demo: polecenie app:seed-demo wypełnia pustą bazę nastawami z wpisami zrobionymi i Planami
- * względem zegara, żeby aplikację dało się obejrzeć bez ręcznego wpisywania (README: „Dane demo”).
+ * Demo data: the app:seed-demo command fills an empty database with batches that have done entries and Plans
+ * relative to the clock, so that the application can be viewed without typing data in by hand (README: "Demo data").
  */
 final class SeedDemoTest extends AppWebTestCase
 {
@@ -17,8 +17,8 @@ final class SeedDemoTest extends AppWebTestCase
         self::assertSame(0, $result['exitCode'], $result['errorOutput']);
         $dashboard = $this->client->request('GET', '/');
         self::assertResponseIsSuccessful();
-        self::assertNotEmpty($this->feedNotes($dashboard, 'Najbliższe plany'));
-        self::assertNotEmpty($this->feedNotes($dashboard, 'Ostatnia aktywność'));
+        self::assertNotEmpty($this->feedNotes($dashboard, 'Upcoming plans'));
+        self::assertNotEmpty($this->feedNotes($dashboard, 'Recent activity'));
     }
 
     public function testSeedsThirtyBatchesOneWithLongJournalAndHidesDeletedOnes(): void
@@ -27,28 +27,28 @@ final class SeedDemoTest extends AppWebTestCase
 
         $dashboard = $this->client->request('GET', '/');
         self::assertCount(30, $this->sidebar($dashboard));
-        self::assertStringNotContainsString('USUNIĘTY', $dashboard->html());
-        self::assertGreaterThanOrEqual(50, \count($this->journal($this->openBatch('Miód pitny z czarną porzeczką'))));
-        self::assertStringNotContainsString('USUNIĘTY', $this->openBatch('Nastaw z usuniętymi wpisami')->html());
+        self::assertStringNotContainsString('DELETED', $dashboard->html());
+        self::assertGreaterThanOrEqual(50, \count($this->journal($this->openBatch('Blackcurrant mead'))));
+        self::assertStringNotContainsString('DELETED', $this->openBatch('Batch with deleted entries')->html());
     }
 
     public function testRefusesWhenDatabaseIsNotEmptyAndLeavesItUntouched(): void
     {
-        $this->addBatch('Mój nastaw');
-        $this->openBatch('Mój nastaw');
-        $this->addEntry('mój wpis', '2026-03-10');
+        $this->addBatch('My batch');
+        $this->openBatch('My batch');
+        $this->addEntry('my entry', '2026-03-10');
 
         $result = $this->console(['command' => 'app:seed-demo']);
 
         self::assertSame(1, $result['exitCode']);
-        self::assertStringContainsString('Baza nie jest pusta', $result['errorOutput']);
-        self::assertSame(['Mój nastaw'], array_keys($this->sidebar($this->client->request('GET', '/'))));
+        self::assertStringContainsString('The database is not empty', $result['errorOutput']);
+        self::assertSame(['My batch'], array_keys($this->sidebar($this->client->request('GET', '/'))));
     }
 
     public function testRefusesEvenWhenTheOnlyBatchIsDeleted(): void
     {
-        $this->addBatch('Usunięty');
-        $this->deleteBatch('Usunięty');
+        $this->addBatch('Deleted');
+        $this->deleteBatch('Deleted');
 
         $result = $this->console(['command' => 'app:seed-demo']);
 
@@ -57,13 +57,13 @@ final class SeedDemoTest extends AppWebTestCase
 
     public function testForceReplacesExistingData(): void
     {
-        $this->addBatch('Mój nastaw');
+        $this->addBatch('My batch');
 
         $result = $this->console(['command' => 'app:seed-demo', '--force' => true]);
 
         self::assertSame(0, $result['exitCode'], $result['errorOutput']);
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
-        self::assertArrayNotHasKey('Mój nastaw', $sidebar);
-        self::assertArrayHasKey('Wino truskawkowe', $sidebar);
+        self::assertArrayNotHasKey('My batch', $sidebar);
+        self::assertArrayHasKey('Strawberry wine', $sidebar);
     }
 }

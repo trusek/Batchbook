@@ -8,7 +8,7 @@ use App\Repository\EntryRepository;
 use App\Time\Calendar;
 
 /**
- * Dane paska bocznego. Trzy zapytania niezależnie od liczby nastawów (daty liczone zbiorczo, bez N+1).
+ * Data for the sidebar. Three queries whatever the number of batches (dates are computed in bulk, no N+1).
  */
 final class Sidebar
 {

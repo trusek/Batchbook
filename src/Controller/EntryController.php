@@ -18,14 +18,14 @@ final class EntryController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/nastawy/{batchId}/wpisy', name: 'entry_new', requirements: ['batchId' => '\d+'], methods: ['POST'])]
+    #[Route('/batches/{batchId}/entries', name: 'entry_new', requirements: ['batchId' => '\d+'], methods: ['POST'])]
     public function new(int $batchId, Request $request): Response
     {
         return $this->page->addEntry($batchId, $request);
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/wpisy/{id}/edycja', name: 'entry_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route('/entries/{id}/edit', name: 'entry_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         return $this->page->editEntry($id, $request);
@@ -33,7 +33,7 @@ final class EntryController extends AbstractController
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
-    #[Route('/wpisy/{id}/usun', name: 'entry_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/entries/{id}/delete', name: 'entry_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id): Response
     {
         return $this->page->deleteEntry($id);
@@ -41,7 +41,7 @@ final class EntryController extends AbstractController
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(PlanToken::ID, tokenKey: PlanToken::FIELD)]
-    #[Route('/wpisy/{id}/zrobione', name: 'entry_done', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/entries/{id}/done', name: 'entry_done', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function done(int $id, Request $request): Response
     {
         return $this->page->markPlanDone($id, $request);
@@ -49,7 +49,7 @@ final class EntryController extends AbstractController
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(PlanToken::ID, tokenKey: PlanToken::FIELD)]
-    #[Route('/wpisy/{id}/anuluj', name: 'entry_cancel', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/entries/{id}/cancel', name: 'entry_cancel', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function cancel(int $id, Request $request): Response
     {
         return $this->page->cancelPlan($id, $request);

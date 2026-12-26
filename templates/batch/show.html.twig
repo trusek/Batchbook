@@ -4,48 +4,48 @@
 
 {% block body %}
     <header class="batch-head">
-        {# Rzadkie akcje schowane: tu tylko ołówek, „Usuń nastaw” jest na dole strony edycji. #}
-        <h1>{{ batch.name }}{% if is_granted('ROLE_OWNER') %} <a class="icon-link" href="{{ path('batch_edit', {id: batch.id}) }}" title="Edytuj nastaw">{{ include('_pencil.html.twig') }}<span class="sr-only">Edytuj nastaw</span></a>{% endif %}</h1>
+        {# Rare actions are tucked away: only a pencil here, "Delete batch" is at the bottom of the edit page. #}
+        <h1>{{ batch.name }}{% if is_granted('ROLE_OWNER') %} <a class="icon-link" href="{{ path('batch_edit', {id: batch.id}) }}" title="{{ 'Edit batch'|trans }}">{{ include('_pencil.html.twig') }}<span class="sr-only">{{ 'Edit batch'|trans }}</span></a>{% endif %}</h1>
         <p class="batch-meta">
-            <span class="batch-type type-{{ batch.type.value }}" data-batch-type>{{ batch.type.label }}</span>
+            <span class="batch-type type-{{ batch.type.value }}" data-batch-type>{{ batch.type.label|trans }}</span>
             {% if batch.startDate %}
-                · start <time data-batch-start-date datetime="{{ batch.startDate|date('Y-m-d') }}">{{ batch.startDate|date('d.m.Y') }}</time> ({{ batch.startDate|batch_day }})
+                · {{ 'start'|trans }} <time data-batch-start-date datetime="{{ batch.startDate|date('Y-m-d') }}">{{ batch.startDate|date('d.m.Y') }}</time> ({{ batch.startDate|batch_day }})
             {% else %}
-                · bez daty startu
+                · {{ 'no start date'|trans }}
             {% endif %}
-            {% set count = entries|length %}
-            · {{ count }} {{ count == 1 ? 'wpis' : (count % 10 in 2..4 and count % 100 not in 12..14 ? 'wpisy' : 'wpisów') }}
+            · {{ '%count% entry|%count% entries'|trans({'%count%': entries|length}) }}
         </p>
     </header>
 
     {% if batch.description %}
         <details class="batch-description" open>
-            <summary>Opis / przepis</summary>
+            <summary>{{ 'Description / recipe'|trans }}</summary>
             <p data-batch-description>{{ batch.description|nl2br }}</p>
         </details>
     {% endif %}
 
     {#
-        Bez role="table": nagłówki kolumn są tylko wizualne, czytniki dostają etykiety pól i nagłówki sekcji.
+        No role="table": the column headings are visual only, screen readers get the field labels and section
+        headings.
     #}
     <div class="log">
         <div class="log-row log-head" aria-hidden="true">
-            <span>Kiedy</span><span>Notatka</span>
+            <span>{{ 'When'|trans }}</span><span>{{ 'Note'|trans }}</span>
         </div>
 
         {% if is_granted('ROLE_OWNER') %}
-            <h2 class="sr-only">Nowy wpis</h2>
+            <h2 class="sr-only">{{ 'New entry'|trans }}</h2>
             {{ form_start(entry_form, {attr: {class: 'log-row log-new'}}) }}
-                <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Data wpisu'}) }}</div>
+                <div>{{ include('form/_compact_field.html.twig', {field: entry_form.occurredAt, label: 'Entry date'|trans}) }}</div>
                 <div class="new-note">
-                    <div class="grow">{{ include('form/_compact_field.html.twig', {field: entry_form.note, label: 'Notatka', attr: {placeholder: 'Co się wydarzyło?'}}) }}</div>
-                    <button type="submit">Dodaj</button>
+                    <div class="grow">{{ include('form/_compact_field.html.twig', {field: entry_form.note, label: 'Note'|trans, attr: {placeholder: 'What happened?'|trans}}) }}</div>
+                    <button type="submit">{{ 'Add'|trans }}</button>
                 </div>
             {{ form_end(entry_form) }}
         {% endif %}
 
-        <h2 class="sr-only">Dziennik</h2>
-        {# Ramka "journal": cel zapisu edycji i usunięcia wpisu, żeby dziennik odświeżał się w całości. #}
+        <h2 class="sr-only">{{ 'Journal'|trans }}</h2>
+        {# The "journal" frame: the target when an entry is edited or deleted, so the whole Journal refreshes. #}
         <turbo-frame id="journal">
             {% for entry in entries %}
                 {% if edit_form is defined and entry is same as(edited_entry) %}
@@ -54,7 +54,7 @@
                     {{ include('entry/_entry.html.twig', {entry: entry}) }}
                 {% endif %}
             {% else %}
-                <p class="muted log-empty">Brak wpisów.</p>
+                <p class="muted log-empty">{{ 'No entries.'|trans }}</p>
             {% endfor %}
         </turbo-frame>
     </div>

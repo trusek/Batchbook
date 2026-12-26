@@ -1,11 +1,11 @@
 {#
-    Pole formularza bez widocznej etykiety, ale dostępne (WCAG 1.3.1, 3.3.2, 4.1.2): etykieta ukryta
-    wizualnie (czytniki ją odczytają), aria-invalid przy błędzie i błędy powiązane przez aria-describedby
-    (identyfikatory błędów jak w form_errors Symfony: <id>_error1, <id>_error2...).
-    Używane w wierszach dziennika (szybki wpis, edycja wpisu), gdzie nagłówek kolumny zastępuje etykietę.
+    A form field without a visible label, yet accessible (WCAG 1.3.1, 3.3.2, 4.1.2): a visually hidden label (screen
+    readers will read it), aria-invalid on an error, and errors linked through aria-describedby (error identifiers
+    as in Symfony's form_errors: <id>_error1, <id>_error2...). Used in the rows of the Journal (quick entry, entry
+    editing), where the column heading replaces the label.
 
-    Parametry: field, label (opcjonalnie, domyślnie etykieta z typu formularza),
-    attr (opcjonalnie, dokładane do atrybutów pola).
+    Parameters: field, label (optional, by default the label from the form type; the form theme translates it), attr
+    (optional, added to the field's attributes).
 #}
 {% set errors = field.vars.errors %}
 {% set aria = {} %}

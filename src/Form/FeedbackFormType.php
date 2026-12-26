@@ -7,6 +7,7 @@ use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -21,26 +22,27 @@ final class FeedbackFormType extends AbstractType
     {
         $builder
             ->add('title', TextType::class, [
-                'label' => 'Tytuł',
+                'label' => new TranslatableMessage('Title'),
                 'attr' => ['maxlength' => self::TITLE_MAX_LENGTH],
                 'constraints' => [
-                    new Assert\NotBlank(message: 'Wpisz tytuł zgłoszenia.', normalizer: 'trim'),
-                    new Assert\Length(max: self::TITLE_MAX_LENGTH, maxMessage: 'Tytuł może mieć najwyżej {{ limit }} znaków.'),
+                    new Assert\NotBlank(message: 'Enter the report title.', normalizer: 'trim'),
+                    new Assert\Length(max: self::TITLE_MAX_LENGTH, maxMessage: 'The title can have at most {{ limit }} characters.'),
                 ],
             ])
             ->add('description', TextareaType::class, [
-                'label' => 'Opis (opcjonalnie)',
+                'label' => new TranslatableMessage('Description (optional)'),
                 'required' => false,
                 'attr' => ['rows' => 5],
                 'constraints' => [
-                    new Assert\Length(max: self::DESCRIPTION_MAX_LENGTH, maxMessage: 'Opis może mieć najwyżej {{ limit }} znaków.'),
+                    new Assert\Length(max: self::DESCRIPTION_MAX_LENGTH, maxMessage: 'The description can have at most {{ limit }} characters.'),
                 ],
             ])
             ->add('path', HiddenType::class, [
                 'constraints' => [
-                    new Assert\NotBlank(message: 'Brak ścieżki strony.'),
-                    // Ścieżka w aplikacji (bez zapytania, bez innej domeny): trafia do stopki issue.
-                    new Assert\Regex(pattern: '#^/(?!/)[^\s?\#`]*$#', message: 'Nieprawidłowa ścieżka strony.'),
+                    new Assert\NotBlank(message: 'The page path is missing.'),
+                    // A path within the application (no query, no other domain): it goes into
+                    // the issue footer.
+                    new Assert\Regex(pattern: '#^/(?!/)[^\s?\#`]*$#', message: 'Invalid page path.'),
                 ],
             ]);
     }

@@ -3,8 +3,8 @@
 namespace App\Controller;
 
 /**
- * Strona, na którą wraca akcja na Planie (templates/entry/_plan_actions.html.twig).
- * Stała wartość zamiast adresu powrotu z żądania: przekierowanie nie może prowadzić poza aplikację.
+ * The page an action on a Plan returns to (templates/entry/_plan_actions.html.twig).
+ * A fixed value instead of a return address from the request: the redirect must not lead outside the application.
  */
 final class ReturnTo
 {

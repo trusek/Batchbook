@@ -27,7 +27,7 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Powód jak w BatchRepository::discardChanges().
+     * For the same reason as BatchRepository::discardChanges().
      */
     public function discardChanges(Entry $entry): void
     {
@@ -35,8 +35,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Wpis widoczny w aplikacji: nieusunięty i należący do nieusuniętego nastawu (warunek dodaje SoftDeleteFilter).
-     * Nie find(): ten zwraca wpis z mapy tożsamości z pominięciem filtra.
+     * An entry visible in the application: not deleted and belonging to a batch that is not deleted
+     * (SoftDeleteFilter adds the condition). Not find(): it returns an entry from the identity map, bypassing
+     * the filter.
      */
     public function findVisible(int $id): ?Entry
     {
@@ -44,11 +45,12 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Także wpisy usunięte i wpisy usuniętych nastawów: wysłana wiadomość ma pokazać, że wpis usunięto.
+     * Including deleted entries and entries of deleted batches: a sent message should show that the entry was
+     * deleted.
      *
      * @param list<int> $ids
      *
-     * @return array<int, Entry> id wpisu => wpis z załadowanym nastawem
+     * @return array<int, Entry> entry id => entry with its batch loaded
      */
     public function findWithDeleted(array $ids): array
     {
@@ -74,9 +76,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Plan zaległy ani anulowany wpis nie udaje ostatniej czynności nastawu.
+     * An overdue Plan or a cancelled entry does not pass for the last activity of a batch.
      *
-     * @return array<int, \DateTimeImmutable> id nastawu => data ostatniego zrobionego wpisu
+     * @return array<int, \DateTimeImmutable> batch id => date of the last done entry
      */
     public function findLastEntryDates(): array
     {
@@ -84,9 +86,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Najwcześniejszy Plan, także zaległy.
+     * The earliest Plan, including an overdue one.
      *
-     * @return array<int, \DateTimeImmutable> id nastawu => data najbliższego planu
+     * @return array<int, \DateTimeImmutable> batch id => date of the next plan
      */
     public function findNextPlanDates(): array
     {
@@ -94,9 +96,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Rosnąco po dacie, więc plany zaległe są na początku.
+     * Ascending by date, so overdue plans come first.
      *
-     * @return list<Entry> plany z załadowanym nastawem
+     * @return list<Entry> plans with their batch loaded
      */
     public function findUpcoming(int $limit): array
     {
@@ -107,7 +109,7 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<Entry> zrobione wpisy z załadowanym nastawem
+     * @return list<Entry> done entries with their batch loaded
      */
     public function findRecent(int $limit): array
     {
@@ -118,9 +120,9 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Bez dolnej granicy, bo Plan zaległy wisi, dopóki ktoś nie zmieni jego statusu.
+     * No lower bound, because an overdue Plan hangs around until someone changes its status.
      *
-     * @return list<Entry> plany z załadowanym nastawem, rosnąco po dacie
+     * @return list<Entry> plans with their batch loaded, ascending by date
      */
     public function findPlansBefore(\DateTimeImmutable $to): array
     {
@@ -146,8 +148,8 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Przy równym czasie wpisu decyduje kolejność dodania, a przy równym czasie dodania id,
-     * żeby kolejność była stała.
+     * With equal entry dates the order of adding decides, and with equal creation times the id, so that the
+     * order is stable.
      *
      * @param 'ASC'|'DESC' $direction
      */
@@ -162,7 +164,7 @@ class EntryRepository extends ServiceEntityRepository
     /**
      * @param 'MIN'|'MAX' $aggregate
      *
-     * @return array<int, \DateTimeImmutable> id nastawu => data
+     * @return array<int, \DateTimeImmutable> batch id => date
      */
     private function findDatePerBatch(string $aggregate, QueryBuilder $entries): array
     {
@@ -181,8 +183,8 @@ class EntryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Dziennik nastawu: nieusunięte wpisy od najpóźniejszego czasu wpisu;
-     * przy równym czasie wyżej wpis dodany później.
+     * The Journal of a batch: entries that are not deleted, latest entry date first; with equal dates, the
+     * entry added later comes first.
      *
      * @return list<Entry>
      */

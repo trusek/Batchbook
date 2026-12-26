@@ -6,8 +6,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Dziennik jest publiczny (ADR 0003), ale nie ma trafiać do wyszukiwarek. Strony mówią to samo metą robots
- * (templates/base.html.twig), bo nie każdy robot czyta robots.txt.
+ * The Journal is public (ADR 0003) but should not reach search engines. The pages say the same with a robots meta
+ * tag (templates/base.html.twig), because not every robot reads robots.txt.
  */
 final class RobotsController
 {

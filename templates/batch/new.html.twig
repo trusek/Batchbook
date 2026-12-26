@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Nowy nastaw{% endblock %}
+{% block title %}{{ 'New batch'|trans }}{% endblock %}
 
 {% block body %}
-    {{ include('batch/_form.html.twig', {form: form, heading: 'Nowy nastaw', cancel: path('dashboard')}, with_context = false) }}
+    {{ include('batch/_form.html.twig', {form: form, heading: 'New batch'|trans, cancel: path('dashboard')}, with_context = false) }}
 {% endblock %}

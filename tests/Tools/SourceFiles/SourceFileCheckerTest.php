@@ -31,9 +31,9 @@ final class SourceFileCheckerTest extends TestCase
         $this->givenFile('vendor/lib/WithBom.php', self::BOM."<?php\n");
 
         self::assertSame([
-            'config/with_bom.yaml: BOM na początku pliku.',
-            'src/WithBom.php: BOM na początku pliku.',
-            'templates/with_bom.html.twig: BOM na początku pliku.',
+            'config/with_bom.yaml: BOM at the start of the file.',
+            'src/WithBom.php: BOM at the start of the file.',
+            'templates/with_bom.html.twig: BOM at the start of the file.',
         ], (new SourceFileChecker())->check($this->root));
     }
 
@@ -48,8 +48,8 @@ final class SourceFileCheckerTest extends TestCase
             TWIG);
 
         self::assertSame([
-            'templates/entry.html.twig:2: w formacie date() pojedynczy backslash znika; pisz \\\\T zamiast \\T.',
-            'templates/entry.html.twig:3: w formacie date() pojedynczy backslash znika; pisz \\\\T zamiast \\T.',
+            'templates/entry.html.twig:2: a single backslash in a date() format disappears; write \\\\T instead of \\T.',
+            'templates/entry.html.twig:3: a single backslash in a date() format disappears; write \\\\T instead of \\T.',
         ], (new SourceFileChecker())->check($this->root));
     }
 

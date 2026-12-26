@@ -7,7 +7,8 @@ use Monolog\LogRecord;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Wersja w każdym wpisie zamiast jednej linii przy starcie, bo FrankenPHP nie ma wyraźnego startu aplikacji.
+ * The Version in every record instead of one line at startup, because FrankenPHP has no distinct application
+ * start.
  */
 #[AsMonologProcessor]
 final readonly class VersionProcessor

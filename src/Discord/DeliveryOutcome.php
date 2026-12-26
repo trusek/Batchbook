@@ -3,7 +3,7 @@
 namespace App\Discord;
 
 /**
- * Wartość trafia do kontekstu wpisu w logu.
+ * The value goes into the context of the log record.
  */
 enum DeliveryOutcome: string
 {

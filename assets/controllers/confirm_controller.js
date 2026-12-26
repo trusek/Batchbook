@@ -1,10 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
 
 /*
- * <form data-controller="confirm" data-confirm-message-value="Usunąć?" data-action="submit->confirm#ask">
+ * <form data-controller="confirm" data-confirm-message-value="Delete?" data-action="submit->confirm#ask">
  */
 export default class extends Controller {
-    static values = { message: { type: String, default: 'Na pewno?' } };
+    static values = { message: String };
 
     ask(event) {
         if (!window.confirm(this.messageValue)) {

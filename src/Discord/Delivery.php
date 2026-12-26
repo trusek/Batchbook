@@ -3,13 +3,13 @@
 namespace App\Discord;
 
 /**
- * Powody nadają się do logu i komunikatów: są bez URL-a webhooka i tokena bota.
+ * The reasons are fit for the log and for messages: they contain neither the webhook URL nor the bot token.
  */
 final readonly class Delivery
 {
     /**
-     * @param string|null $reason         dlaczego wiadomość nie wyszła
-     * @param string|null $fallbackReason dlaczego użyto webhooka zamiast bota
+     * @param string|null $reason         why the message was not sent
+     * @param string|null $fallbackReason why the webhook was used instead of the bot
      */
     private function __construct(
         public DeliveryOutcome $outcome,

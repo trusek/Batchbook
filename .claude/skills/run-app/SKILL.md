@@ -3,39 +3,39 @@ name: run-app
 description: Start Batchbook locally with demo data on a free port, open it in the browser, and clean up afterwards. Use when asked to run, start, view or screenshot the app, or to check a change in a real browser.
 ---
 
-# Uruchamianie aplikacji z danymi demo
+# Running the application with demo data
 
-Demo działa w osobnym projekcie Compose `<katalog>-demo` (w głównej kopii `wino2-demo`, w worktree osobny) z własnym wolumenem bazy. Baza dev zostaje nietknięta. Kod jest podmontowany z hosta, więc zmiany w PHP i Twigu widać po odświeżeniu strony.
+The demo runs in a separate Compose project `<directory>-demo` (`wino2-demo` in the main copy, a separate one in a worktree) with its own database volume. The dev database stays untouched. The code is mounted from the host, so changes in PHP and Twig show after refreshing the page.
 
 ## Start
 
-Z PowerShella, nie z Git Basha (ten zawiesza `docker compose`), przy uruchomionym Docker Desktop:
+From PowerShell, not from Git Bash (which hangs `docker compose`), with Docker Desktop running:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File bin\demo.ps1
 ```
 
-Skrypt wybiera wolny port, czeka, aż aplikacja odpowie, i wypełnia bazę od nowa (`app:seed-demo --force`). Na końcu wypisuje adres, np. `Demo ready: http://localhost:63077`. Stały port: `-Port 8090`.
+The script picks a free port, waits until the application responds and fills the database from scratch (`app:seed-demo --force`). At the end it prints the address, e.g. `Demo ready: http://localhost:63077`. Fixed port: `-Port 8090`.
 
-Ponowne uruchomienie odtwarza dane demo. Daty są liczone od bieżącej chwili.
+Running it again recreates the demo data. Dates are counted from the current moment.
 
-## Oglądanie
+## Viewing
 
-Otwórz wypisany adres w przeglądarce Brave z rozszerzeniem Claude (narzędzia `mcp__claude-in-chrome__*`).
+Open the printed address in the Brave browser with the Claude extension (the `mcp__claude-in-chrome__*` tools).
 
-Bez logowania widać dziennik tak jak Gość: bez przycisków zmiany i stanu usług. Żeby zobaczyć wszystko, kliknij „Zaloguj” na dole paska bocznego i wpisz hasło `test` (jawny hash w `.env.dev`).
+Without logging in you see the journal as a Guest does: without the edit buttons and Service Health. To see everything, click "Log in" at the bottom of the sidebar and enter the password `test` (public hash in `.env.dev`).
 
-Co jest w danych demo (`src/Command/SeedDemoCommand.php`):
+What is in the demo data (`src/Command/SeedDemoCommand.php`):
 
-- 30 widocznych nastawów. „Miód pitny z czarną porzeczką” ma ponad 50 wpisów.
-- Przypadki brzegowe: nastaw bez daty, nastaw bez wpisów, same plany, wpis z chwili wgrania i plan za godzinę, wpisy o 00:00 i 23:59, długa nazwa, długa notatka bez spacji, HTML i emoji w tekstach, wpisy o równym czasie, plan za ponad rok.
-- Plany na jutro i za 3 dni, więc `docker compose -p wino2-demo exec -T app php bin/console app:reminders:send --dry-run` pokazuje przypomnienie.
-- Usunięty nastaw i usunięte wpisy, z tekstem „USUNIĘTY”, którego nie powinno być nigdzie widać.
+- 30 visible batches. The blackcurrant mead has more than 50 entries.
+- Edge cases: a batch without a date, a batch without entries, plans only, an entry from the moment of seeding and a plan in an hour, entries at 00:00 and 23:59, a long name, a long note without spaces, HTML and emoji in texts, entries with the same time, a plan more than a year ahead.
+- Plans for tomorrow and in 3 days, so `docker compose -p wino2-demo exec -T app php bin/console app:reminders:send --dry-run` shows a reminder.
+- A deleted batch and deleted entries, with the text "DELETED", which should not be visible anywhere.
 
-## Sprzątanie
+## Cleaning up
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File bin\demo.ps1 -Down
 ```
 
-Zatrzymuje kontener i usuwa wolumen demo.
+Stops the container and removes the demo volume.

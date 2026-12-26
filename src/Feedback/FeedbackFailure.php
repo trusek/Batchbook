@@ -2,6 +2,8 @@
 
 namespace App\Feedback;
 
+use Symfony\Component\Translation\TranslatableMessage;
+
 enum FeedbackFailure
 {
     case NotConfigured;
@@ -9,13 +11,13 @@ enum FeedbackFailure
     case NoPermission;
     case GitHubUnavailable;
 
-    public function message(): string
+    public function message(): TranslatableMessage
     {
         return match ($this) {
-            self::NotConfigured => 'Zgłaszanie nie jest skonfigurowane: brak GITHUB_TOKEN w .env, patrz README.',
-            self::InvalidToken => 'GitHub odrzucił token: jest nieprawidłowy albo wygasł. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env (instrukcja w README).',
-            self::NoPermission => sprintf('Token nie ma uprawnień do zakładania issue w %s. Wygeneruj token z uprawnieniem „Issues: read and write” do tego repozytorium (instrukcja w README).', Feedback::REPOSITORY),
-            self::GitHubUnavailable => 'GitHub nie odpowiada, spróbuj później.',
+            self::NotConfigured => new TranslatableMessage('Feedback is not configured: GITHUB_TOKEN is missing in .env, see README.'),
+            self::InvalidToken => new TranslatableMessage('GitHub rejected the token: it is invalid or has expired. Generate a new token and replace GITHUB_TOKEN in .env (instructions in README).'),
+            self::NoPermission => new TranslatableMessage('The token has no permission to create issues in %repository%. Generate a token with the "Issues: read and write" permission for that repository (instructions in README).', ['%repository%' => Feedback::REPOSITORY]),
+            self::GitHubUnavailable => new TranslatableMessage('GitHub is not responding, try again later.'),
         };
     }
 }

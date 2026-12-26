@@ -1,26 +1,26 @@
-# Wdrożenie na serwer domowy (#29): buduje obraz prod z Wersji, na której tagu
-# (vX.Y) stoi HEAD, przesyła go przez SSH i uruchamia. Odmawia, gdy w drzewie są
-# niezacommitowane lub nieśledzone zmiany albo HEAD nie ma tagu Wersji z adnotacją
-# (#104), żeby każdą Wersję z serwera dało się odtworzyć z gita. Obejścia nie ma.
+# Deployment to the home server (#29): builds the prod image from the Version whose tag
+# (vX.Y) HEAD is at, sends it over SSH and starts it. Refuses when the working tree has
+# uncommitted or untracked changes, or HEAD has no annotated Version tag
+# (#104), so that every Version on the server can be rebuilt from git. There is no bypass.
 #
-# Użycie (PowerShell albo cmd, z katalogu projektu lub dowolnego):
+# Usage (PowerShell or cmd, from the project directory or any other):
 #   powershell -ExecutionPolicy Bypass -File bin\deploy.ps1
 #
-# Serwer to alias SSH "serwer" z ~/.ssh/config. Na serwerze w ~/batchbook
-# leżą compose.yaml (nadpisywany przy każdym wdrożeniu), app.env z APP_SECRET
-# i tailscale.env z pustym TS_AUTHKEY (tworzone raz, potem nieruszane). Dane
-# są na wolumenie batchbook_db_data, log aplikacji na batchbook_log_data,
-# tożsamość węzła Tailscale na batchbook_tailscale_state; przetrwają wdrożenie.
-# Skrypt instaluje też w crontabie użytkownika linijki z przypomnieniami
-# (README: "Przypomnienia"), kopią bazy (README: "Kopie zapasowe bazy") i stanem
-# usług (README: "Stan usług"): usuwa
-# poprzednie z tymi samymi znacznikami i dopisuje aktualne, więc kolejne
-# wdrożenia ich nie dublują. Sprawdzenie działającej Wersji, kopia bazy przed
-# migracjami, dziennik wdrożeń, usuwanie starych obrazów i kroki powrotu są
-# w bin/deployments.sh (#105).
+# The server is the SSH alias "serwer" from ~/.ssh/config. On the server, ~/batchbook
+# holds compose.yaml (overwritten by every deployment), app.env with APP_SECRET
+# and tailscale.env with an empty TS_AUTHKEY (created once, then left alone). The data
+# is on the batchbook_db_data volume, the app log on batchbook_log_data, the
+# Tailscale node identity on batchbook_tailscale_state; they survive a deployment.
+# The script also installs lines in the user's crontab for reminders
+# (README: "Reminders"), the database backup (README: "Database backups") and service
+# health (README: "Service Health"): it removes the
+# previous ones with the same markers and appends the current ones, so further
+# deployments do not duplicate them. Checking the running Version, the database backup before
+# migrations, the deployment log, removing old images and the return steps are
+# in bin/deployments.sh (#105).
 #
-# Uwaga: komunikaty są bez polskich znaków, bo PowerShell 5.1 czyta plik
-# bez BOM jako ANSI.
+# Note: this file is ASCII only, because PowerShell 5.1 reads a file
+# without a BOM as ANSI.
 
 $ErrorActionPreference = 'Stop'
 
@@ -36,12 +36,12 @@ $Compose = Join-Path $Source 'compose.yaml'
 $BackupScript = Join-Path $Source 'bin\backup-db.sh'
 $DeploymentsScript = Join-Path $Source 'bin\deployments.sh'
 
-# Przypomnienia codziennie o 7:00 czasu hosta (UTC), wyjscie dopisywane do logu.
-# Kopia bazy codziennie o 3:00 czasu hosta. Skrypt sam pisze linie do backup.log;
-# wyjscie dopisywane tam tez, zeby bylo widac bledy, ktorych skrypt nie zaloguje
-# (brak skryptu, brak docker w PATH). Skrypt wtedy nie dubluje swoich linii.
-# Stan uslug codziennie o 7:05 czasu hosta (po kopii i przypomnieniach), wyjscie do health.log.
-# Znacznik na koncu linijki (komentarz powloki) pozwala ja podmienic przy wdrozeniu.
+# Reminders daily at 7:00 host time (UTC), output appended to the log.
+# Database backup daily at 3:00 host time. The script writes its lines to backup.log itself;
+# the output is appended there too, to show errors that the script cannot log
+# (script missing, docker not in PATH). The script then does not duplicate its lines.
+# Service health daily at 7:05 host time (after the backup and reminders), output to health.log.
+# The marker at the end of a line (a shell comment) lets a deployment replace it.
 $CronMarker = 'batchbook-reminders'
 $BackupCronMarker = 'batchbook-backup'
 $HealthCronMarker = 'batchbook-health'
@@ -53,7 +53,7 @@ $CronLines = @(
 $CronFileName = 'batchbook.cron'
 $CronFile = Join-Path $env:TEMP $CronFileName
 
-# PowerShell 5.1 nie przerywa skryptu, gdy program zewnętrzny zwróci błąd.
+# PowerShell 5.1 does not stop the script when an external program returns an error.
 function Invoke-Native {
     param([string]$Exe, [string[]]$Arguments)
     & $Exe @Arguments
@@ -70,13 +70,13 @@ function Stop-Deploy {
 }
 
 function Get-TaggedVersion {
-    # --untracked-files jawnie, bo status.showUntrackedFiles=no ukryloby nowe pliki.
+    # --untracked-files explicitly, because status.showUntrackedFiles=no would hide new files.
     $changes = @(Invoke-Native git @('-C', $Root, 'status', '--porcelain', '--untracked-files=all'))
     if ($changes.Count -gt 0) {
         Stop-Deploy (@('The working tree has uncommitted or untracked files:') + $changes + 'Commit them (or remove them), tag the commit with a version and deploy again.')
     }
 
-    # Najwyzszy numer jest pierwszy, gdy commit ma kilka tagow. Typ "tag" to tag z adnotacja, lekki ma typ "commit".
+    # The highest number comes first when a commit has several tags. Type "tag" is an annotated tag, a lightweight one has type "commit".
     $tags = @(Invoke-Native git @('-C', $Root, 'for-each-ref', '--points-at', 'HEAD', '--sort=-version:refname', '--format=%(objecttype)/%(refname:strip=2)', 'refs/tags'))
     $annotated = @($tags -cmatch '^tag/v[0-9]+\.[0-9]+$')
     if ($annotated.Count -gt 0) { return $annotated[0].Substring('tag/v'.Length) }
@@ -102,40 +102,40 @@ $VersionImage = "batchbook:$Version"
 $Revision = Invoke-Native git @('-C', $Root, 'rev-parse', 'HEAD')
 $Created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
 
-# Polecenia po stronie serwera; bez cudzysłowów, bo PowerShell 5.1 gubi je
-# w argumentach programów zewnętrznych.
+# Commands on the server side; without double quotes, because PowerShell 5.1 loses them
+# in arguments of external programs.
 $RemoteScript = @(
     'set -e'
     "cd $RemoteDir"
-    # Najpierw pliki dotenv: bez nich kazde polecenie docker compose konczy sie bledem.
+    # Dotenv files first: without them every docker compose command ends with an error.
     'test -f app.env || (umask 077 && echo APP_SECRET=$(openssl rand -hex 32) > app.env)'
-    # Bez klucza kontener Tailscale czeka na logowanie, a aplikacja dziala; klucz wpisuje wlasciciel (README: "Dostep z internetu").
+    # Without a key the Tailscale container waits for login and the app works; the owner enters the key (README: "Internet access").
     'test -f tailscale.env || (umask 077 && echo TS_AUTHKEY= > tailscale.env)'
-    # Przed docker load i podmiana, bo potem nie wiadomo, co dzialalo. Odmowa konczy skrypt (set -e).
+    # Before docker load and the replacement, because later it is not known what worked. A refusal ends the script (set -e).
     "PREVIOUS=`$(sh deployments.sh check-running $Version)"
-    # Od docker load :prod wskazuje nowa Wersje, wiec kroki powrotu sa potrzebne takze po bledzie.
+    # From docker load on, :prod points to the new Version, so the return steps are needed also after an error.
     "trap 'sh deployments.sh return-steps `$PREVIOUS' EXIT"
     'docker load -i batchbook.tar'
     'rm batchbook.tar'
-    # Nieudana kopia bazy konczy skrypt przed podmiana kontenera.
+    # A failed database backup ends the script before the container is replaced.
     "sh deployments.sh prepare $Version `$PREVIOUS"
-    # Compose nie zauważa nowego obrazu pod tym samym tagiem, więc wymuszamy.
+    # Compose does not notice a new image under the same tag, so we force it.
     'docker compose up -d --no-build --force-recreate'
-    # Czeka na odpowiedz aplikacji: nieudany start konczy skrypt bez linii w dzienniku wdrozen.
+    # Waits for the app to respond: a failed start ends the script without a line in the deployment log.
     'sh deployments.sh record'
-    # Tylko obrazy bez tagu: wczesniejsze Wersje maja tagi batchbook:X.Y, usuwa je deployments.sh.
+    # Only untagged images: earlier Versions have batchbook:X.Y tags and are removed by deployments.sh.
     'docker image prune -f > /dev/null'
-    # crontab -l bez crontaba i grep bez wynikow koncza sie kodem 1, stad || true.
+    # crontab -l without a crontab and grep without results end with code 1, hence || true.
     "(crontab -l 2>/dev/null | grep -v -F -e $CronMarker -e $BackupCronMarker -e $HealthCronMarker || true; cat $CronFileName) | crontab -"
     "rm $CronFileName"
     'docker compose ps'
-    # Adres z Funnela, nie ze skryptu: nazwa tailnetu nie trafia do repozytorium. Bez zalogowanego Tailscale tylko ostrzezenie.
-    'docker compose exec -T tailscale tailscale funnel status || echo WARNING: Tailscale Funnel not running, see README: Dostep z internetu'
+    # The address comes from Funnel, not from the script: the tailnet name does not go into the repository. Without a logged-in Tailscale only a warning.
+    'docker compose exec -T tailscale tailscale funnel status || echo WARNING: Tailscale Funnel not running, see README: Internet access'
 ) -join '; '
 
 try {
-    # Obraz powstaje z plikow commita, nie z katalogu roboczego: pliki ignorowane przez gita
-    # (np. .env.local.php) nie sa bledem blokady, ale zmienilyby obraz.
+    # The image is built from the commit's files, not the working directory: files ignored by git
+    # (e.g. .env.local.php) do not trigger the refusal, but would change the image.
     if (Test-Path $Source) { Remove-Item -Recurse -Force $Source }
     Invoke-Native git @('-C', $Root, 'archive', '--format=zip', '-o', $SourceZip, $Revision)
     $ProgressPreference = 'SilentlyContinue'
@@ -155,7 +155,7 @@ try {
     Write-Host '==> Save image to' $Tar
     Invoke-Native docker @('save', '-o', $Tar, $VersionImage, $CurrentImage)
 
-    # Koniec linii LF i bez BOM, bo plik czyta crontab na Linuksie.
+    # LF line endings and no BOM, because the file is read by crontab on Linux.
     [System.IO.File]::WriteAllText($CronFile, (($CronLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
 
     Write-Host '==> Upload to' "${Server}:~/$RemoteDir"
@@ -163,7 +163,7 @@ try {
     Invoke-Native scp @('-q', $Tar, $Compose, $CronFile, $BackupScript, $DeploymentsScript, "${Server}:$RemoteDir/")
 
     Write-Host '==> Load and start on server'
-    # Bez Invoke-Native: jego blad cytuje cale polecenie i zaslonilby kroki powrotu.
+    # Without Invoke-Native: its error quotes the whole command and would obscure the return steps.
     & ssh $Server $RemoteScript
     if ($LASTEXITCODE -ne 0) { throw "Deployment of $Version failed on the server ($LASTEXITCODE), see the messages above." }
 }

@@ -8,34 +8,35 @@ use App\Discord\Message;
 use App\Entity\Entry;
 use App\Repository\EntryRepository;
 use App\Time\Calendar;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Przypomnienie (GLOSSARY): treść porannej wiadomości z Planami zaległymi i Planami, do których dnia zostało
- * tyle dni kalendarzowych, ile daysAhead którejś z SECTIONS. Liczona od nowa przy każdym wywołaniu, bez zapisu, co już wysłano.
+ * Reminder (GLOSSARY): the text of the morning message with overdue Plans and Plans whose day is as many calendar
+ * days away as the daysAhead of one of the SECTIONS. Computed anew on every call, without recording what was
+ * already sent.
  */
 final class Reminder
 {
     /**
-     * Sekcje w kolejności w wiadomości. daysAhead: wyprzedzenie w dniach kalendarzowych, null dla Planów zaległych.
+     * Sections in message order. daysAhead: the lead time in calendar days, null for overdue Plans.
      */
     private const SECTIONS = [
-        'overdue' => ['heading' => 'Zaległe', 'daysAhead' => null],
-        'inThreeDays' => ['heading' => 'Za 3 dni', 'daysAhead' => 3],
-        'tomorrow' => ['heading' => 'Jutro', 'daysAhead' => 1],
+        'overdue' => ['daysAhead' => null],
+        'inThreeDays' => ['daysAhead' => 3],
+        'tomorrow' => ['daysAhead' => 1],
     ];
-
-    private const WEEKDAYS = [1 => 'pn', 2 => 'wt', 3 => 'śr', 4 => 'cz', 5 => 'pt', 6 => 'sb', 7 => 'nd'];
 
     public function __construct(
         private readonly EntryRepository $entries,
         private readonly EntryLine $line,
         private readonly ReminderLayout $layout,
         private readonly Clicks $clicks,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
     /**
-     * @param \DateTimeImmutable $today dzień w Polsce (z Calendar)
+     * @param \DateTimeImmutable $today a day in Poland (from Calendar)
      */
     public function compose(\DateTimeImmutable $today): ?Message
     {
@@ -47,7 +48,7 @@ final class Reminder
 
         return new Message(
             $this->text($this->fittingRows($titles, $sections, fn (array $rows): bool => mb_strlen($this->text($rows)) <= DiscordChannel::MAX_LENGTH)),
-            // Przyciski, których kliknięcia nie da się odebrać, tylko by myliły.
+            // Buttons whose clicks cannot be received would only mislead.
             $this->clicks->areConfigured()
                 ? $this->layout->compose($this->fittingRows($titles, $sections, $this->layout->fits(...)))
                 : null,
@@ -55,7 +56,7 @@ final class Reminder
     }
 
     /**
-     * @return array<string, list<Entry>> klucz sekcji => jej Plany
+     * @return array<string, list<Entry>> section key => its Plans
      */
     private function sections(\DateTimeImmutable $today): array
     {
@@ -93,38 +94,62 @@ final class Reminder
     }
 
     /**
-     * @return array<string, string> klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
+     * @return array<string, string> section key => heading row, in message order
      */
     private function titles(\DateTimeImmutable $today): array
     {
         $titles = [];
-        foreach (self::SECTIONS as $key => ['heading' => $heading, 'daysAhead' => $daysAhead]) {
+        foreach (self::SECTIONS as $key => ['daysAhead' => $daysAhead]) {
+            $heading = $this->heading($key);
             if (null === $daysAhead) {
                 $titles[$key] = sprintf('**%s**', $heading);
                 continue;
             }
             $day = $today->modify(sprintf('+%d days', $daysAhead));
-            $titles[$key] = sprintf('**%s** (%s %s)', $heading, self::WEEKDAYS[(int) $day->format('N')], $day->format('d.m'));
+            $titles[$key] = sprintf('**%s** (%s %s)', $heading, $this->weekday($day), $day->format('d.m'));
         }
 
         return $titles;
     }
 
+    private function heading(string $section): string
+    {
+        return match ($section) {
+            'overdue' => $this->translator->trans('Overdue'),
+            'inThreeDays' => $this->translator->trans('In 3 days'),
+            'tomorrow' => $this->translator->trans('Tomorrow'),
+            default => throw new \LogicException(sprintf('Section "%s" has no heading.', $section)),
+        };
+    }
+
+    private function weekday(\DateTimeImmutable $day): string
+    {
+        return match ($day->format('N')) {
+            '1' => $this->translator->trans('Mon'),
+            '2' => $this->translator->trans('Tue'),
+            '3' => $this->translator->trans('Wed'),
+            '4' => $this->translator->trans('Thu'),
+            '5' => $this->translator->trans('Fri'),
+            '6' => $this->translator->trans('Sat'),
+            default => $this->translator->trans('Sun'),
+        };
+    }
+
     /**
-     * Gdy wiadomość przekracza limit Discorda, ucina pozycje od końca sekcji, zaczynając od najdalszego wyprzedzenia:
-     * pominięta pozycja „Za 3 dni” wróci jako „Jutro”, pominięta „Jutro” jako „Zaległe”, a „Zaległe” wracają
-     * codziennie aż do zmiany statusu. Sekcja z pominiętymi pozycjami kończy się „…i N innych”, a nagłówek zostaje,
-     * nawet gdy nie zmieści się żadna.
+     * When the message exceeds Discord's limit, cuts items from the end of sections, starting with the longest
+     * lead time: an item omitted from "In 3 days" comes back under "Tomorrow", one omitted from "Tomorrow"
+     * under "Overdue", and "Overdue" items come back every day until their status changes. A section with
+     * omitted items ends with "…and N more", and the heading stays even when none of its items fit.
      *
-     * @param array<string, string>              $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
-     * @param array<string, list<Entry>>         $sections klucz sekcji => jej Plany
+     * @param array<string, string>              $titles   section key => heading row, in message order
+     * @param array<string, list<Entry>>         $sections section key => its Plans
      * @param callable(list<string|Entry>): bool $fits
      *
-     * @return list<string|Entry> jak rows()
+     * @return list<string|Entry> like rows()
      */
     private function fittingRows(array $titles, array $sections, callable $fits): array
     {
-        /** @var array<string, int> $kept klucz sekcji => ile pierwszych pozycji zostawić */
+        /** @var array<string, int> $kept section key => how many leading items to keep */
         $kept = array_map(count(...), $sections);
 
         $rows = $this->rows($titles, $sections, $kept);
@@ -139,7 +164,7 @@ final class Reminder
     }
 
     /**
-     * @return list<string> klucze sekcji
+     * @return list<string> section keys
      */
     private function dropOrder(): array
     {
@@ -161,11 +186,11 @@ final class Reminder
     }
 
     /**
-     * @param array<string, string>      $titles   klucz sekcji => wiersz nagłówka, w kolejności w wiadomości
-     * @param array<string, list<Entry>> $sections klucz sekcji => jej Plany
-     * @param array<string, int>         $kept     klucz sekcji => ile pierwszych pozycji zostawić
+     * @param array<string, string>      $titles   section key => heading row, in message order
+     * @param array<string, list<Entry>> $sections section key => its Plans
+     * @param array<string, int>         $kept     section key => how many leading items to keep
      *
-     * @return list<string|Entry> nagłówki i dopiski „…i N innych” oraz Plany, w kolejności w wiadomości
+     * @return list<string|Entry> headings, "…and N more" rows and Plans, in message order
      */
     private function rows(array $titles, array $sections, array $kept): array
     {
@@ -179,7 +204,7 @@ final class Reminder
             array_push($rows, ...\array_slice($plans, 0, $kept[$section]));
             $omitted = \count($plans) - $kept[$section];
             if ($omitted > 0) {
-                $rows[] = sprintf('…i %d innych', $omitted);
+                $rows[] = $this->translator->trans('…and %count% more', ['%count%' => $omitted]);
             }
         }
 

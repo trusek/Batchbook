@@ -1,50 +1,53 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Pulpit{% endblock %}
+{% block title %}{{ 'Dashboard'|trans }}{% endblock %}
 
 {% block body %}
-    {# Komunikat o stanie usług dla Właściciela, gdy coś nie działa albo stan jest nieznany; przy wszystkich działających go nie ma. #}
+    {#
+        A Service Health notice for the Owner when something does not work or the state is unknown; none when
+        everything works.
+    #}
     {% set health = is_granted('ROLE_OWNER') ? service_health() : null %}
     {% if health and health.needsNotice %}
         <p class="health-notice health-{{ health.level.value }}" data-health-notice>
             <span class="health-dot health-{{ health.level.value }}" aria-hidden="true"></span>
             {% if health.knownFailing is not empty %}
-                <span data-health-notice-text>Nie działa: {{ health.knownFailing|map(s => s.service.label)|join(', ') }}.</span>
-                <a href="{{ path('health') }}">Zobacz, co poprawić</a>
+                <span data-health-notice-text>{{ 'Not working: %services%.'|trans({'%services%': health.knownFailing|map(s => s.service.label|trans)|join(', ')}) }}</span>
+                <a href="{{ path('health') }}">{{ 'See what to fix'|trans }}</a>
             {% else %}
-                <span data-health-notice-text>Stan usług: {{ health.level.label }}.</span>
-                <a href="{{ path('health') }}">Sprawdź stan usług</a>
+                <span data-health-notice-text>{{ 'Service health: %state%'|trans({'%state%': health.level.label}) }}.</span>
+                <a href="{{ path('health') }}">{{ 'Check service health'|trans }}</a>
             {% endif %}
         </p>
     {% endif %}
     {% if not has_batches %}
         <div class="blank">
-            <h1>Zacznij dziennik</h1>
-            <p>Nie ma jeszcze żadnych nastawów.</p>
+            <h1>{{ 'Start your journal'|trans }}</h1>
+            <p>{{ 'There are no batches yet.'|trans }}</p>
             {% if is_granted('ROLE_OWNER') %}
-                <a href="{{ path('batch_new') }}" role="button">Dodaj nastaw</a>
+                <a href="{{ path('batch_new') }}" role="button">{{ 'Add a batch'|trans }}</a>
             {% endif %}
         </div>
     {% else %}
-        <h1>Pulpit</h1>
+        <h1>{{ 'Dashboard'|trans }}</h1>
         <div class="columns">
             <section>
-                <h2>Najbliższe plany</h2>
+                <h2>{{ 'Upcoming plans'|trans }}</h2>
                 <ul class="feed">
                     {% for entry in upcoming %}
                         {{ include('dashboard/_feed_entry.html.twig', {entry: entry}) }}
                     {% else %}
-                        <li class="muted">Nic nie zaplanowano.</li>
+                        <li class="muted">{{ 'Nothing planned.'|trans }}</li>
                     {% endfor %}
                 </ul>
             </section>
             <section>
-                <h2>Ostatnia aktywność</h2>
+                <h2>{{ 'Recent activity'|trans }}</h2>
                 <ul class="feed">
                     {% for entry in recent %}
                         {{ include('dashboard/_feed_entry.html.twig', {entry: entry}) }}
                     {% else %}
-                        <li class="muted">Jeszcze nic się nie wydarzyło.</li>
+                        <li class="muted">{{ 'Nothing has happened yet.'|trans }}</li>
                     {% endfor %}
                 </ul>
             </section>

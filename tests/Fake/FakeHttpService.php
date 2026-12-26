@@ -6,14 +6,14 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Stan jest statyczny, bo klient testowy przebudowuje kontener przed każdym żądaniem. Każda klasa z tym
- * traitem ma własny stan; AppWebTestCase czyści go przed każdym testem.
+ * The state is static, because the test client rebuilds the container before every request. Every class with this
+ * trait has its own state; AppWebTestCase clears it before every test.
  */
 trait FakeHttpService
 {
     private static ?MockResponse $nextResponse = null;
 
-    /** @var array<string, MockResponse> "metoda URL" => odpowiedź */
+    /** @var array<string, MockResponse> "method URL" => response */
     private static array $responsesTo = [];
 
     /** @var list<array{method: string, url: string, options: array<string, mixed>}> */
@@ -32,7 +32,7 @@ trait FakeHttpService
     }
 
     /**
-     * Ma pierwszeństwo przed respondWith(), które dotyczy wszystkich żądań.
+     * Takes precedence over respondWith(), which applies to all requests.
      */
     public static function respondTo(string $method, string $url, MockResponse $response): void
     {

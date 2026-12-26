@@ -24,7 +24,7 @@ final class BatchController extends AbstractController
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/nastawy/nowy', name: 'batch_new', methods: ['GET', 'POST'])]
+    #[Route('/batches/new', name: 'batch_new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
         $batch = new Batch($this->clock->now());
@@ -37,20 +37,20 @@ final class BatchController extends AbstractController
             return $this->redirectToRoute('dashboard', status: Response::HTTP_SEE_OTHER);
         }
 
-        // render() ustawia 422 dla nieprawidłowego formularza (wymóg Turbo).
+        // render() sets 422 for an invalid form (Turbo requires it).
         return $this->render('batch/new.html.twig', [
             'form' => $form,
         ]);
     }
 
-    #[Route('/nastawy/{id}', name: 'batch_show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route('/batches/{id}', name: 'batch_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id): Response
     {
         return $this->page->show($id);
     }
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/nastawy/{id}/edycja', name: 'batch_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    #[Route('/batches/{id}/edit', name: 'batch_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
         $batch = $this->batches->findVisible($id);
@@ -78,7 +78,7 @@ final class BatchController extends AbstractController
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(DeleteToken::ID, tokenKey: DeleteToken::FIELD)]
-    #[Route('/nastawy/{id}/usun', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/batches/{id}/delete', name: 'batch_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id): Response
     {
         $batch = $this->batches->findVisible($id);

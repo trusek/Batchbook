@@ -7,7 +7,7 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 
 /**
- * Zrobione i Anuluj przy Planie: Właściciel zamyka plan z dziennika albo z pulpitu.
+ * Done and Cancel next to a Plan: the Owner closes the plan from the journal or from the dashboard.
  */
 final class PlanActionsTest extends AppWebTestCase
 {
@@ -15,157 +15,157 @@ final class PlanActionsTest extends AppWebTestCase
 
     public function testDoneBeforePlanDateMovesEntryToTodayAndOutOfPlans(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
 
-        $this->client->submit($this->entryWithNote($this->client->getCrawler(), 'zlać z osadu')->selectButton('Zrobione')->form());
+        $this->client->submit($this->entryWithNote($this->client->getCrawler(), 'rack off the lees')->selectButton('Done')->form());
 
         self::assertResponseRedirects(null, 303);
         $journal = $this->client->followRedirect();
-        self::assertSame([['15.03.2026', 'zlać z osadu']], $this->journal($journal));
-        self::assertNull($this->entryWithNote($journal, 'zlać z osadu')->attr('data-entry-plan'));
+        self::assertSame([['15.03.2026', 'rack off the lees']], $this->journal($journal));
+        self::assertNull($this->entryWithNote($journal, 'rack off the lees')->attr('data-entry-plan'));
         $dashboard = $this->client->request('GET', '/');
-        self::assertSame([], $this->feedNotes($dashboard, 'Najbliższe plany'));
-        self::assertSame(['zlać z osadu'], $this->feedNotes($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([], $this->feedNotes($dashboard, 'Upcoming plans'));
+        self::assertSame(['rack off the lees'], $this->feedNotes($dashboard, 'Recent activity'));
     }
 
     public function testDoneOnOverduePlanMovesEntryToToday(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('sprawdzić Blg', '2026-03-16');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('check Blg', '2026-03-16');
 
         $this->setNow('2026-03-19 09:00');
-        $journal = $this->clickInJournal('sprawdzić Blg', 'Zrobione');
+        $journal = $this->clickInJournal('check Blg', 'Done');
 
-        self::assertSame([['19.03.2026', 'sprawdzić Blg']], $this->journal($journal));
+        self::assertSame([['19.03.2026', 'check Blg']], $this->journal($journal));
     }
 
     public function testCancelledPlanStaysInJournalStruckThroughAndLeavesPlans(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
 
-        $journal = $this->clickInJournal('zlać z osadu', 'Anuluj');
+        $journal = $this->clickInJournal('rack off the lees', 'Cancel');
 
-        self::assertSame([['18.03.2026', 'zlać z osadu']], $this->journal($journal));
-        $entry = $this->entryWithNote($journal, 'zlać z osadu');
-        self::assertCount(1, $entry->filter('s [data-entry-note], [data-entry-note] s'), 'Notatka anulowanego wpisu jest przekreślona.');
-        self::assertSame('anulowany', trim($entry->filter('[data-entry-cancelled]')->text()));
+        self::assertSame([['18.03.2026', 'rack off the lees']], $this->journal($journal));
+        $entry = $this->entryWithNote($journal, 'rack off the lees');
+        self::assertCount(1, $entry->filter('s [data-entry-note], [data-entry-note] s'), 'The note of a cancelled entry is struck through.');
+        self::assertSame('cancelled', trim($entry->filter('[data-entry-cancelled]')->text()));
         self::assertNull($entry->attr('data-entry-plan'));
         $dashboard = $this->client->request('GET', '/');
-        self::assertSame([], $this->feedNotes($dashboard, 'Najbliższe plany'));
-        self::assertSame([], $this->feedNotes($dashboard, 'Ostatnia aktywność'));
-        self::assertSame('', $this->sidebar($dashboard)['Wino z aronii']['plan']);
+        self::assertSame([], $this->feedNotes($dashboard, 'Upcoming plans'));
+        self::assertSame([], $this->feedNotes($dashboard, 'Recent activity'));
+        self::assertSame('', $this->sidebar($dashboard)['Chokeberry wine']['plan']);
     }
 
     public function testActionsOnDashboardReturnToDashboard(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
-        $this->addEntry('sprawdzić Blg', '2026-03-20');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
+        $this->addEntry('check Blg', '2026-03-20');
 
-        $this->clickInUpcomingPlans('zlać z osadu', 'Zrobione');
+        $this->clickInUpcomingPlans('rack off the lees', 'Done');
         self::assertResponseRedirects('/', 303);
         $dashboard = $this->client->followRedirect();
-        self::assertSame(['zlać z osadu'], $this->feedNotes($dashboard, 'Ostatnia aktywność'));
+        self::assertSame(['rack off the lees'], $this->feedNotes($dashboard, 'Recent activity'));
 
-        $this->clickInUpcomingPlans('sprawdzić Blg', 'Anuluj');
+        $this->clickInUpcomingPlans('check Blg', 'Cancel');
         self::assertResponseRedirects('/', 303);
         $dashboard = $this->client->followRedirect();
-        self::assertSame([], $this->feedNotes($dashboard, 'Najbliższe plany'));
+        self::assertSame([], $this->feedNotes($dashboard, 'Upcoming plans'));
         self::assertSame([
-            ['20.03.2026', 'sprawdzić Blg'],
-            ['15.03.2026', 'zlać z osadu'],
-        ], $this->journal($this->openBatch('Wino z aronii')));
+            ['20.03.2026', 'check Blg'],
+            ['15.03.2026', 'rack off the lees'],
+        ], $this->journal($this->openBatch('Chokeberry wine')));
     }
 
     public function testGuestSeesNoButtonsAndCannotClosePlan(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
-        $this->addEntry('sprawdzić Blg', '2026-03-20');
-        $done = $this->journalButton('zlać z osadu', 'Zrobione');
-        $cancel = $this->journalButton('zlać z osadu', 'Anuluj');
-        $this->clickInJournal('sprawdzić Blg', 'Anuluj');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
+        $this->addEntry('check Blg', '2026-03-20');
+        $done = $this->journalButton('rack off the lees', 'Done');
+        $cancel = $this->journalButton('rack off the lees', 'Cancel');
+        $this->clickInJournal('check Blg', 'Cancel');
 
         $dashboard = $this->logOut();
-        $journal = $this->openBatch('Wino z aronii');
+        $journal = $this->openBatch('Chokeberry wine');
 
-        self::assertCount(0, $dashboard->filter('main section')->selectButton('Zrobione'));
-        self::assertCount(0, $dashboard->filter('main section')->selectButton('Anuluj'));
-        self::assertCount(0, $journal->selectButton('Zrobione'));
-        self::assertCount(0, $journal->selectButton('Anuluj'));
-        $cancelled = $this->entryWithNote($journal, 'sprawdzić Blg');
+        self::assertCount(0, $dashboard->filter('main section')->selectButton('Done'));
+        self::assertCount(0, $dashboard->filter('main section')->selectButton('Cancel'));
+        self::assertCount(0, $journal->selectButton('Done'));
+        self::assertCount(0, $journal->selectButton('Cancel'));
+        $cancelled = $this->entryWithNote($journal, 'check Blg');
         self::assertCount(1, $cancelled->filter('[data-entry-cancelled]'));
-        self::assertCount(1, $cancelled->filter('s [data-entry-note], [data-entry-note] s'), 'Gość też widzi anulowany wpis przekreślony.');
+        self::assertCount(1, $cancelled->filter('s [data-entry-note], [data-entry-note] s'), 'The Guest also sees the cancelled entry struck through.');
 
         foreach ([$done, $cancel] as $form) {
             $this->client->submit($form);
             self::assertResponseRedirects();
-            $journal = $this->openBatch('Wino z aronii');
-            $plan = $this->entryWithNote($journal, 'zlać z osadu');
+            $journal = $this->openBatch('Chokeberry wine');
+            $plan = $this->entryWithNote($journal, 'rack off the lees');
             self::assertNotNull($plan->attr('data-entry-plan'));
             self::assertCount(0, $plan->filter('[data-entry-cancelled]'));
-            self::assertSame(['18.03.2026', 'zlać z osadu'], $this->journal($journal)[1]);
+            self::assertSame(['18.03.2026', 'rack off the lees'], $this->journal($journal)[1]);
         }
     }
 
     public function testActionsWithoutValidCsrfTokenAreRejected(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
 
-        foreach (['Zrobione', 'Anuluj'] as $button) {
-            $this->client->submit($this->journalButton('zlać z osadu', $button), [PlanToken::FIELD => 'zly-token']);
+        foreach (['Done', 'Cancel'] as $button) {
+            $this->client->submit($this->journalButton('rack off the lees', $button), [PlanToken::FIELD => 'bad-token']);
             self::assertResponseStatusCodeSame(403);
-            $this->client->request('POST', $this->journalButton('zlać z osadu', $button)->getUri());
+            $this->client->request('POST', $this->journalButton('rack off the lees', $button)->getUri());
             self::assertResponseStatusCodeSame(403);
         }
 
-        $journal = $this->openBatch('Wino z aronii');
-        self::assertNotNull($this->entryWithNote($journal, 'zlać z osadu')->attr('data-entry-plan'));
-        self::assertSame([['18.03.2026', 'zlać z osadu']], $this->journal($journal));
+        $journal = $this->openBatch('Chokeberry wine');
+        self::assertNotNull($this->entryWithNote($journal, 'rack off the lees')->attr('data-entry-plan'));
+        self::assertSame([['18.03.2026', 'rack off the lees']], $this->journal($journal));
     }
 
     public function testActionsOnEntryThatIsNoLongerPlanChangeNothing(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlać z osadu', '2026-03-18');
-        $this->addEntry('sprawdzić Blg', '2026-03-20');
-        $staleCancel = $this->journalButton('zlać z osadu', 'Anuluj');
-        $staleDone = $this->journalButton('sprawdzić Blg', 'Zrobione');
-        $this->clickInJournal('zlać z osadu', 'Zrobione');
-        $this->clickInJournal('sprawdzić Blg', 'Anuluj');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('rack off the lees', '2026-03-18');
+        $this->addEntry('check Blg', '2026-03-20');
+        $staleCancel = $this->journalButton('rack off the lees', 'Cancel');
+        $staleDone = $this->journalButton('check Blg', 'Done');
+        $this->clickInJournal('rack off the lees', 'Done');
+        $this->clickInJournal('check Blg', 'Cancel');
 
         $this->setNow('2026-03-17 09:00');
         $this->client->submit($staleCancel);
         $this->client->submit($staleDone);
 
-        $journal = $this->openBatch('Wino z aronii');
+        $journal = $this->openBatch('Chokeberry wine');
         self::assertSame([
-            ['20.03.2026', 'sprawdzić Blg'],
-            ['15.03.2026', 'zlać z osadu'],
+            ['20.03.2026', 'check Blg'],
+            ['15.03.2026', 'rack off the lees'],
         ], $this->journal($journal));
-        self::assertCount(0, $this->entryWithNote($journal, 'zlać z osadu')->filter('[data-entry-cancelled]'));
-        self::assertCount(1, $this->entryWithNote($journal, 'sprawdzić Blg')->filter('[data-entry-cancelled]'));
+        self::assertCount(0, $this->entryWithNote($journal, 'rack off the lees')->filter('[data-entry-cancelled]'));
+        self::assertCount(1, $this->entryWithNote($journal, 'check Blg')->filter('[data-entry-cancelled]'));
     }
 
     public function testActionsOnDeletedEntryShowBatchNotFoundPage(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('pomyłka', '2026-03-18');
-        $done = $this->journalButton('pomyłka', 'Zrobione');
-        $cancel = $this->journalButton('pomyłka', 'Anuluj');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('mistake', '2026-03-18');
+        $done = $this->journalButton('mistake', 'Done');
+        $cancel = $this->journalButton('mistake', 'Cancel');
 
-        $this->deleteEntry('pomyłka');
+        $this->deleteEntry('mistake');
 
         foreach ([$done, $cancel] as $form) {
             $this->client->submit($form);
@@ -175,28 +175,28 @@ final class PlanActionsTest extends AppWebTestCase
 
     public function testButtonsAreOfferedOnlyNextToPlans(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawione', '2026-03-10');
-        $this->addEntry('zlać z osadu', '2026-03-18');
-        $this->addEntry('sprawdzić Blg', '2026-03-20');
-        $this->addEntry('dodać pożywkę', '2026-03-22');
-        $this->clickInJournal('zlać z osadu', 'Zrobione');
-        $journal = $this->clickInJournal('sprawdzić Blg', 'Anuluj');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-10');
+        $this->addEntry('rack off the lees', '2026-03-18');
+        $this->addEntry('check Blg', '2026-03-20');
+        $this->addEntry('add nutrient', '2026-03-22');
+        $this->clickInJournal('rack off the lees', 'Done');
+        $journal = $this->clickInJournal('check Blg', 'Cancel');
 
-        foreach (['nastawione' => 0, 'zlać z osadu' => 0, 'sprawdzić Blg' => 0, 'dodać pożywkę' => 1] as $note => $expected) {
+        foreach (['started' => 0, 'rack off the lees' => 0, 'check Blg' => 0, 'add nutrient' => 1] as $note => $expected) {
             $entry = $this->entryWithNote($journal, $note);
-            self::assertCount($expected, $entry->selectButton('Zrobione'), $note);
-            self::assertCount($expected, $entry->selectButton('Anuluj'), $note);
+            self::assertCount($expected, $entry->selectButton('Done'), $note);
+            self::assertCount($expected, $entry->selectButton('Cancel'), $note);
         }
         $feeds = $this->client->request('GET', '/')->filter('main section');
-        self::assertCount(1, $feeds->selectButton('Zrobione'));
-        self::assertCount(1, $feeds->selectButton('Anuluj'));
+        self::assertCount(1, $feeds->selectButton('Done'));
+        self::assertCount(1, $feeds->selectButton('Cancel'));
     }
 
     private function journalButton(string $note, string $button): Form
     {
-        return $this->entryWithNote($this->openBatch('Wino z aronii'), $note)->selectButton($button)->form();
+        return $this->entryWithNote($this->openBatch('Chokeberry wine'), $note)->selectButton($button)->form();
     }
 
     private function clickInJournal(string $note, string $button): Crawler
@@ -210,9 +210,9 @@ final class PlanActionsTest extends AppWebTestCase
     private function clickInUpcomingPlans(string $note, string $button): void
     {
         $dashboard = $this->client->request('GET', '/');
-        $plan = $this->feedEntries($dashboard, 'Najbliższe plany')
+        $plan = $this->feedEntries($dashboard, 'Upcoming plans')
             ->reduce(static fn (Crawler $e): bool => self::feedNote($e) === $note);
-        self::assertCount(1, $plan, sprintf('Brak planu „%s” na pulpicie.', $note));
+        self::assertCount(1, $plan, sprintf('No plan "%s" on the dashboard.', $note));
 
         $this->client->submit($plan->selectButton($button)->form());
     }

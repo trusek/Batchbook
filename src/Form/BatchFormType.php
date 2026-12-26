@@ -11,6 +11,7 @@ use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /**
  * @extends AbstractType<Batch>
@@ -21,22 +22,22 @@ final class BatchFormType extends AbstractType
     {
         $builder
             ->add('name', TextType::class, [
-                'label' => 'Nazwa',
+                'label' => new TranslatableMessage('Name'),
             ])
             ->add('type', EnumType::class, [
-                'label' => 'Typ',
+                'label' => new TranslatableMessage('Type'),
                 'class' => BatchType::class,
-                'choice_label' => static fn (BatchType $type): string => $type->label(),
+                'choice_label' => static fn (BatchType $type): TranslatableMessage => $type->label(),
                 'placeholder' => false,
             ])
             ->add('startDate', DateType::class, [
-                'label' => 'Data rozpoczęcia',
+                'label' => new TranslatableMessage('Start date'),
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
                 'required' => false,
             ])
             ->add('description', TextareaType::class, [
-                'label' => 'Opis',
+                'label' => new TranslatableMessage('Description'),
                 'required' => false,
                 'attr' => ['rows' => 4],
             ]);

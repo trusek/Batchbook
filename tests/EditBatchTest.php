@@ -6,92 +6,92 @@ final class EditBatchTest extends AppWebTestCase
 {
     public function testEditingBatchChangesItsDataOnPageAndList(): void
     {
-        $this->addBatch('Miód z lipy', 'wine', '2026-03-10', 'Stary opis');
-        $this->openBatch('Miód z lipy');
+        $this->addBatch('Linden mead', 'wine', '2026-03-10', 'Old description');
+        $this->openBatch('Linden mead');
 
-        $this->client->clickLink('Edytuj nastaw');
-        $this->client->submitForm('Zapisz', [
-            'batch[name]' => 'Miód lipowy',
+        $this->client->clickLink('Edit batch');
+        $this->client->submitForm('Save', [
+            'batch[name]' => 'Linden blossom mead',
             'batch[type]' => 'beer',
             'batch[startDate]' => '2026-03-12',
-            'batch[description]' => 'Nowy opis',
+            'batch[description]' => 'New description',
         ]);
 
         self::assertResponseStatusCodeSame(303);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('h1', 'Miód lipowy');
-        self::assertSelectorTextContains('main [data-batch-type]', 'Piwo');
+        self::assertSelectorTextContains('h1', 'Linden blossom mead');
+        self::assertSelectorTextContains('main [data-batch-type]', 'Beer');
         self::assertSelectorTextContains('main [data-batch-start-date]', '12.03.2026');
-        self::assertSelectorTextContains('main [data-batch-description]', 'Nowy opis');
+        self::assertSelectorTextContains('main [data-batch-description]', 'New description');
 
         $list = $this->client->request('GET', '/');
-        self::assertSame([['Miód lipowy', 'Piwo', '12.03.2026']], $this->batchRows($list));
+        self::assertSame([['Linden blossom mead', 'Beer', '12.03.2026']], $this->batchRows($list));
     }
 
     public function testEditFormIsPrefilledWithCurrentData(): void
     {
-        $this->addBatch('Miód z lipy', 'beer', '2026-03-10', 'Opis');
-        $this->openBatch('Miód z lipy');
+        $this->addBatch('Linden mead', 'beer', '2026-03-10', 'A description');
+        $this->openBatch('Linden mead');
 
-        $crawler = $this->client->clickLink('Edytuj nastaw');
+        $crawler = $this->client->clickLink('Edit batch');
 
-        $values = $crawler->selectButton('Zapisz')->form()->getValues();
-        self::assertSame('Miód z lipy', $values['batch[name]']);
+        $values = $crawler->selectButton('Save')->form()->getValues();
+        self::assertSame('Linden mead', $values['batch[name]']);
         self::assertSame('beer', $values['batch[type]']);
         self::assertSame('2026-03-10', $values['batch[startDate]']);
-        self::assertSame('Opis', $values['batch[description]']);
+        self::assertSame('A description', $values['batch[description]']);
     }
 
     public function testEditRejectsBlankNameAndKeepsOldData(): void
     {
-        $this->addBatch('Miód z lipy');
-        $this->openBatch('Miód z lipy');
+        $this->addBatch('Linden mead');
+        $this->openBatch('Linden mead');
 
-        $this->client->clickLink('Edytuj nastaw');
-        $this->client->submitForm('Zapisz', ['batch[name]' => '   ']);
+        $this->client->clickLink('Edit batch');
+        $this->client->submitForm('Save', ['batch[name]' => '   ']);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('main form', 'Podaj nazwę nastawu.');
+        self::assertSelectorTextContains('main form', 'Enter the batch name.');
 
         $list = $this->client->request('GET', '/');
-        self::assertSame('Miód z lipy', $this->batchRows($list)[0][0]);
+        self::assertSame('Linden mead', $this->batchRows($list)[0][0]);
     }
 
     public function testRejectedEditShowsTypedValuesOnlyInFormFields(): void
     {
-        $this->addBatch('Miód z lipy', 'wine', '2026-03-10', 'Stary opis');
-        $this->openBatchEdit('Miód z lipy');
+        $this->addBatch('Linden mead', 'wine', '2026-03-10', 'Old description');
+        $this->openBatchEdit('Linden mead');
 
-        $page = $this->client->submitForm('Zapisz', [
+        $page = $this->client->submitForm('Save', [
             'batch[name]' => '',
             'batch[type]' => 'beer',
             'batch[startDate]' => '2026-03-12',
-            'batch[description]' => 'Nowy opis',
+            'batch[description]' => 'New description',
         ]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('Edycja: Miód z lipy', $page->filter('title')->text());
-        self::assertSame([['Miód z lipy', 'Wino', '10.03.2026']], $this->batchRows($page));
-        self::assertCount(1, $page->filter('[data-confirm-message-value="Usunąć nastaw „Miód z lipy” razem z wpisami?"]'));
+        self::assertStringContainsString('Edit: Linden mead', $page->filter('title')->text());
+        self::assertSame([['Linden mead', 'Wine', '10.03.2026']], $this->batchRows($page));
+        self::assertCount(1, $page->filter('[data-confirm-message-value=\'Delete the batch "Linden mead" together with its entries?\']'));
 
-        $values = $page->selectButton('Zapisz')->form()->getValues();
+        $values = $page->selectButton('Save')->form()->getValues();
         self::assertSame('', $values['batch[name]']);
         self::assertSame('beer', $values['batch[type]']);
         self::assertSame('2026-03-12', $values['batch[startDate]']);
-        self::assertSame('Nowy opis', $values['batch[description]']);
+        self::assertSame('New description', $values['batch[description]']);
     }
 
     public function testEditingDeletedBatchShowsBatchNotFoundPage(): void
     {
-        $this->addBatch('Pomyłka');
-        $this->openBatchEdit('Pomyłka');
+        $this->addBatch('Mistake');
+        $this->openBatchEdit('Mistake');
         $editUrl = $this->client->getRequest()->getUri();
 
-        $this->deleteBatch('Pomyłka');
+        $this->deleteBatch('Mistake');
 
         $this->client->request('GET', $editUrl);
         $this->assertBatchNotFoundPage();
-        $this->client->request('POST', $editUrl, ['batch' => ['name' => 'Po usunięciu']]);
+        $this->client->request('POST', $editUrl, ['batch' => ['name' => 'After the deletion']]);
         $this->assertBatchNotFoundPage();
     }
 }

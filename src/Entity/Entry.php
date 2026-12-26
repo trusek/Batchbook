@@ -9,7 +9,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Wpis ma samą datę (dzień w Polsce), zapisaną jako północ tego dnia. Czy wpis jest Planem, rozstrzyga jego status.
+ * An entry has only a date (a day in Poland), stored as midnight of that day. Its status decides whether it is a
+ * Plan.
  */
 #[ORM\Entity(repositoryClass: EntryRepository::class)]
 class Entry
@@ -24,11 +25,11 @@ class Entry
     private Batch $batch;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
-    #[Assert\NotNull(message: 'Podaj datę wpisu.')]
+    #[Assert\NotNull(message: 'Enter the entry date.')]
     private ?\DateTimeImmutable $occurredAt = null;
 
     #[ORM\Column(type: Types::TEXT)]
-    #[Assert\NotBlank(message: 'Wpisz notatkę.', normalizer: 'trim')]
+    #[Assert\NotBlank(message: 'Enter a note.', normalizer: 'trim')]
     private ?string $note = null;
 
     #[ORM\Column(enumType: EntryStatus::class)]
@@ -67,7 +68,8 @@ class Entry
     }
 
     /**
-     * Data rozstrzyga o statusie tylko przy dodaniu; potem Plan zostaje Planem, aż ktoś zmieni status.
+     * The date decides the status only when the entry is added; after that a Plan stays a Plan until someone
+     * changes the status.
      */
     public function takeStatusFromDate(Calendar $calendar): void
     {
@@ -82,7 +84,7 @@ class Entry
     }
 
     /**
-     * Edycja może ustawić każdy status, także cofnąć zatwierdzenie; data zostaje taka, jaką poda Właściciel.
+     * An edit can set any status, including undoing a confirmation; the date stays as the Owner entered it.
      */
     public function setStatus(EntryStatus $status): void
     {
@@ -90,8 +92,8 @@ class Entry
     }
 
     /**
-     * Zrobione może być tylko to, co już się wydarzyło. Taki stan odrzuca walidacja, a nie przełączenie statusu:
-     * Właściciel sam decyduje, czy poprawić datę, czy zostawić plan.
+     * Only something that has already happened can be done. Validation rejects such a state instead of
+     * switching the status: the Owner decides whether to correct the date or keep the plan.
      */
     public function isDoneInFuture(Calendar $calendar): bool
     {
@@ -109,7 +111,7 @@ class Entry
     }
 
     /**
-     * Usunięcie nie zmienia statusu, więc usunięty Plan nadal ma status zaplanowany.
+     * Deleting does not change the status, so a deleted Plan still has the planned status.
      */
     public function isOpenPlan(): bool
     {
@@ -117,8 +119,8 @@ class Entry
     }
 
     /**
-     * Data zrobionego wpisu to dzień wykonania, nie dzień planu. Na wpisie, który nie jest Planem, nic nie zmienia,
-     * bo klik może przyjść z nieaktualnej karty.
+     * The date of a done entry is the day it was done, not the planned day. Changes nothing on an entry that
+     * is not a Plan, because the click may come from a stale tab.
      */
     public function markDone(Calendar $calendar): void
     {
@@ -168,7 +170,7 @@ class Entry
     }
 
     /**
-     * Wpis usuniętego nastawu nie ma własnego znacznika.
+     * An entry of a deleted batch has no marker of its own.
      */
     public function isDeleted(): bool
     {

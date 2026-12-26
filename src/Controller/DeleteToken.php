@@ -3,8 +3,8 @@
 namespace App\Controller;
 
 /**
- * Token CSRF formularza templates/_delete_form.html.twig.
- * ID musi być na liście bezstanowych tokenów w config/packages/csrf.yaml.
+ * The CSRF token of the templates/_delete_form.html.twig form.
+ * The ID must be on the list of stateless tokens in config/packages/csrf.yaml.
  */
 final class DeleteToken
 {

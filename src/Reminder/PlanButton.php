@@ -3,8 +3,8 @@
 namespace App\Reminder;
 
 /**
- * Akcja na konkretnym wpisie, zapisana w custom_id przycisku i okienka. Discord odsyła ją przy kliknięciu, także
- * w starych wiadomościach, więc format musi zostać czytelny bezterminowo.
+ * An action on a particular entry, stored in the custom_id of a button and of a dialog. Discord sends it back on a
+ * click, also in old messages, so the format must stay readable indefinitely.
  */
 final readonly class PlanButton
 {

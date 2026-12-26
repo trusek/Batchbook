@@ -3,12 +3,12 @@
 namespace App\Discord;
 
 /**
- * Rodzaj wiadomości na Discorda; wartość trafia do kontekstu wpisu w logu.
+ * The kind of a Discord message; the value goes into the context of the log record.
  */
 enum MessageKind: string
 {
-    /** Przypomnienie (GLOSSARY). */
+    /** Reminder (GLOSSARY). */
     case Reminder = 'reminder';
-    /** Stan usług (GLOSSARY): wiadomość o niedziałających usługach. */
+    /** Service Health (GLOSSARY): a message about services that do not work. */
     case ServiceStatus = 'service_status';
 }

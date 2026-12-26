@@ -6,12 +6,13 @@ use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\Clock\Clock;
 
 /**
- * Ciasteczka klienta testowego (usługa test.client.cookiejar) z czasem zamrożonego zegara aplikacji.
+ * The test client's cookies (the test.client.cookiejar service) on the time of the application's frozen clock.
  *
- * Aplikacja liczy ważność ciasteczka od zegara testu (np. 15.03.2026 + 90 dni), ale Symfony wpisuje do Max-Age
- * różnicę względem prawdziwego time(), a BrowserKit liczy ją znów od prawdziwego time(). Ciasteczko Właściciela
- * byłoby więc przeterminowane, zanim trafi do przeglądarki. Tu Max-Age liczymy z daty `expires` względem zegara testu.
- * Przeglądarka nie wyrzuca ciasteczka, gdy test przesunie zegar: wygaśnięcie sprawdza aplikacja.
+ * The application counts a cookie's validity from the test clock (e.g. 15.03.2026 + 90 days), but Symfony puts into
+ * Max-Age the difference from the real time(), and BrowserKit counts it from the real time() again. The Owner's cookie
+ * would therefore expire before it reached the browser. Here Max-Age is computed from the `expires` date relative to
+ * the test clock.
+ * The browser does not discard the cookie when a test moves the clock: the application checks the expiry.
  */
 final class MockedClockCookieJar extends CookieJar
 {

@@ -14,12 +14,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 final class HealthController extends AbstractController
 {
-    /** Jest na liście bezstanowych tokenów w config/packages/csrf.yaml. */
+    /** It is on the list of stateless tokens in config/packages/csrf.yaml. */
     public const TOKEN_ID = 'health-check';
     public const TOKEN_FIELD = '_csrf_token';
 
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/stan-uslug', name: 'health', methods: ['GET'])]
+    #[Route('/health', name: 'health', methods: ['GET'])]
     public function show(
         ServiceHealth $health,
         ClockInterface $clock,
@@ -33,12 +33,12 @@ final class HealthController extends AbstractController
     }
 
     /**
-     * Bez wiadomości na Discorda: tę wysyła tylko cron.
-     * Może potrwać do kilkudziesięciu sekund, gdy GitHub albo Discord nie odpowiada.
+     * No Discord message: only cron sends one.
+     * May take up to several dozen seconds when GitHub or Discord does not respond.
      */
     #[IsGranted(OwnerAuthenticator::ROLE)]
     #[IsCsrfTokenValid(self::TOKEN_ID, tokenKey: self::TOKEN_FIELD)]
-    #[Route('/stan-uslug', name: 'health_check', methods: ['POST'])]
+    #[Route('/health', name: 'health_check', methods: ['POST'])]
     public function check(ServiceHealth $health, ClockInterface $clock): Response
     {
         $health->check($clock->now());

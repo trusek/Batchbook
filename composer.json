@@ -26,6 +26,7 @@
         "symfony/security-bundle": "7.4.*",
         "symfony/security-csrf": "7.4.*",
         "symfony/stimulus-bundle": "^3.9",
+        "symfony/translation": "7.4.*",
         "symfony/twig-bundle": "7.4.*",
         "symfony/ux-turbo": "^3.9.1",
         "symfony/validator": "7.4.*",
@@ -97,14 +98,14 @@
             "@php bin/check-source-files",
             "@php vendor/bin/php-cs-fixer check --diff --show-progress=none",
             "@php bin/console lint:twig templates",
-            "@php bin/console lint:yaml config --parse-tags",
+            "@php bin/console lint:yaml config translations --parse-tags",
             "@php bin/console lint:container",
             "@php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
             "@php bin/phpunit"
         ]
     },
     "scripts-descriptions": {
-        "check": "Sprawdzenia plików (BOM, date() w Twigu), zbędne docblocki (PHP CS Fixer), lintery (Twig, YAML, kontener), PHPStan z regułami projektu i PHPUnit. Uruchamiany przez hook pre-commit."
+        "check": "File checks (BOM, date() in Twig), superfluous docblocks (PHP CS Fixer), linters (Twig, YAML, container), PHPStan with project rules, and PHPUnit. Run by the pre-commit hook."
     },
     "conflict": {
         "symfony/symfony": "*"

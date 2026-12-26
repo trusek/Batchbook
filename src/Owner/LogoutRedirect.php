@@ -7,13 +7,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 
 /**
- * Wylogowanie to POST, a zapora przekierowuje na security.firewalls.main.logout.target ze statusem 302. Turbo wymaga
- * po wysłanym formularzu 303, tak jak każde inne przekierowanie po POST w aplikacji.
+ * Logging out is a POST, and the firewall redirects to security.firewalls.main.logout.target with status 302.
+ * After a submitted form Turbo requires 303, like every other redirect after a POST in the application.
  */
 final class LogoutRedirect
 {
     /**
-     * Po DefaultLogoutListener (priorytet 64), który dopiero tworzy przekierowanie.
+     * After DefaultLogoutListener (priority 64), which creates the redirect.
      */
     #[AsEventListener(dispatcher: 'security.event_dispatcher.main')]
     public function __invoke(LogoutEvent $event): void

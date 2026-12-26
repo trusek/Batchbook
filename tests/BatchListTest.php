@@ -9,15 +9,15 @@ final class BatchListTest extends AppWebTestCase
         $crawler = $this->client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('main', 'Nie ma jeszcze żadnych nastawów');
-        self::assertCount(1, $crawler->selectLink('Dodaj nastaw'));
+        self::assertSelectorTextContains('main', 'There are no batches yet');
+        self::assertCount(1, $crawler->selectLink('Add a batch'));
     }
 
-    public function testLayoutIsPolishAndMobileFriendly(): void
+    public function testLayoutIsEnglishAndMobileFriendly(): void
     {
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('pl', $crawler->filter('html')->attr('lang'));
+        self::assertSame('en', $crawler->filter('html')->attr('lang'));
         self::assertSelectorExists('meta[name="viewport"][content*="width=device-width"]');
     }
 }

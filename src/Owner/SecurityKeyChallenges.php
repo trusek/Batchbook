@@ -8,15 +8,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Lock\LockFactory;
 
 /**
- * Jednorazowe wyzwania do podpisania Kluczem. Wyzwanie samo niesie termin ważności i podpis aplikacji, więc wydanie go
- * Gościowi niczego nie zapisuje: ani sesji, ani pliku, którymi obcy mógłby zapełnić dysk. Zapisujemy dopiero zużyte
- * do udanego logowania.
+ * One-time challenges to be signed with the Security Key. A challenge itself carries its expiry time and the
+ * application's signature, so issuing one to a Guest stores nothing: neither a session nor a file, with which a
+ * stranger could fill the disk. We store only those used for a successful login.
  */
 final class SecurityKeyChallenges
 {
-    /** Dłużej niż okienko przeglądarki (SecurityKeyController::TIMEOUT_MS). */
+    /** Longer than the browser dialog (SecurityKeyController::TIMEOUT_MS). */
     private const LIFETIME_SECONDS = 120;
-    /** Dłużej niż ważność wyzwania, żeby zapis o zużyciu nie zniknął przed nim. */
+    /** Longer than the challenge is valid, so the record of its use does not disappear before it does. */
     private const USED_MARKER_SECONDS = 2 * self::LIFETIME_SECONDS;
     private const RANDOM_BYTES = 32;
     private const EXPIRY_BYTES = 8;
@@ -50,12 +50,12 @@ final class SecurityKeyChallenges
     }
 
     /**
-     * @return bool false, gdy wyzwanie było już zużyte albo nie udało się tego zapisać
+     * @return bool false when the challenge was already used or recording its use failed
      */
     public function markUsed(string $challenge): bool
     {
         $key = 'security_key_challenge.'.hash('sha256', $challenge);
-        // Bez blokady dwa równoczesne żądania z tą samą odpowiedzią przeszłyby oba.
+        // Without a lock, two simultaneous requests with the same answer would both pass.
         $lock = $this->locks->createLock($key);
         $lock->acquire(true);
         try {

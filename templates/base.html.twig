@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="{{ app.locale }}">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
-        {# Dziennik jest publiczny (ADR 0003), ale nie ma trafiać do wyszukiwarek; robots.txt mówi to samo. #}
+        {# The Journal is public (ADR 0003) but should not reach search engines; robots.txt says the same. #}
         <meta name="robots" content="noindex, nofollow">
         {% block head %}{% endblock %}
-        <title>{% block title %}Dziennik nastawów{% endblock %} · Dziennik nastawów</title>
+        <title>{% block title %}{{ 'Batch journal'|trans }}{% endblock %} · {{ 'Batch journal'|trans }}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>🍷</text></svg>">
         {% block stylesheets %}
         {% endblock %}
@@ -17,13 +17,16 @@
         {% endblock %}
     </head>
     <body>
-        {# Link pomijający pasek jest pierwszym elementem strony (WCAG 2.4.1). #}
-        <a class="skip-link" href="#tresc">Przejdź do treści</a>
+        {# The link that skips the sidebar is the first element of the page (WCAG 2.4.1). #}
+        <a class="skip-link" href="#content">{{ 'Skip to content'|trans }}</a>
         <div class="shell">
-            {# Strony nastawu (podgląd, edycja) przekazują `batch`: ten nastaw jest zaznaczony w pasku.
-               Odpowiedź na zgłoszenie uwagi przekazuje `feedback`: stan dialogu „Zgłoś uwagę”. #}
+            {#
+                Batch pages (view, edit) pass `batch`: that batch is highlighted in the sidebar. The
+                response to a feedback report passes `feedback`: the state of the "Report feedback"
+                dialog.
+            #}
             {{ include('_sidebar.html.twig', {current: batch ?? null, feedback: feedback ?? null}) }}
-            <main class="content" id="tresc" tabindex="-1">
+            <main class="content" id="content" tabindex="-1">
                 {% block body %}{% endblock %}
             </main>
         </div>

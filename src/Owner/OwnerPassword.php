@@ -5,7 +5,8 @@ namespace App\Owner;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Hash hasła Właściciela (ADR 0003): na serwerze jest tylko on. Hasło sprawdza Security (security.providers.owner).
+ * The hash of the Owner's password (ADR 0003): the server has nothing but the hash. Security checks the password
+ * (security.providers.owner).
  */
 final class OwnerPassword
 {

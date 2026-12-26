@@ -10,7 +10,7 @@ class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * Cała aplikacja działa na lokalnym czasie ściennym, niezależnie od php.ini.
+     * The whole application works in local wall-clock time, whatever php.ini says.
      */
     public const TIMEZONE = 'Europe/Warsaw';
 
