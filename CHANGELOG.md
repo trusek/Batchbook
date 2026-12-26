@@ -11,16 +11,19 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [1.2] - 2026-12-26
+
 ### Added
 
-- The interface is in English, with a language switch (English/Polish) in the sidebar. The browser remembers the choice for a year.
-- `APP_LOCALE` in `app.env` sets the default language of the interface and the language of Discord messages. Empty means English (`en`); set `pl` to keep Polish.
+- The interface is in English, with a language switch (English/Polish) in the sidebar. The browser remembers the choice for a year ([#133](https://github.com/trusek/Batchbook/pull/133)).
+- `APP_LOCALE` in `app.env` sets the default language of the interface and the language of Discord messages. Empty means English (`en`); set `pl` to keep Polish ([#133](https://github.com/trusek/Batchbook/pull/133)).
 
 ### Changed
 
-- Page addresses are in English, and the old ones redirect to them. The Discord click address is now `/discord/clicks`; the old `/discord/klikniecia` keeps working, so the Discord developer portal needs no change.
-- Logs, command output and new issues created from Report feedback are in English.
-- Deploying this change logs out all devices once, because the login cookie was renamed.
+- Page addresses are in English, and the old ones redirect to them. The Discord click address is now `/discord/clicks`; the old `/discord/klikniecia` keeps working, so the Discord developer portal needs no change ([#133](https://github.com/trusek/Batchbook/pull/133)).
+- Logs, command output and new issues created from Report feedback are in English ([#133](https://github.com/trusek/Batchbook/pull/133)).
+- Deploying this change logs out all devices once, because the login cookie was renamed ([#133](https://github.com/trusek/Batchbook/pull/133)).
+- After deploying this change Service Health shows "Not checked yet" until the next daily check or "Check now", because its results are saved in a new format ([#133](https://github.com/trusek/Batchbook/pull/133)).
 
 ### Fixed
 
@@ -51,6 +54,7 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 Initial release
 
-[Unreleased]: https://github.com/trusek/Batchbook/compare/v1.1...HEAD
+[Unreleased]: https://github.com/trusek/Batchbook/compare/v1.2...HEAD
+[1.2]: https://github.com/trusek/Batchbook/compare/v1.1...v1.2
 [1.1]: https://github.com/trusek/Batchbook/compare/v1.0...v1.1
 [1.0]: https://github.com/trusek/Batchbook/releases/tag/v1.0
