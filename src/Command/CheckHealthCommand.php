@@ -14,14 +14,15 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Stan usług (GLOSSARY). Uruchamia je raz dziennie cron na serwerze (README: „Stan usług”), z wyjściem
- * dopisywanym do ~/batchbook/health.log, dlatego każdy komunikat zaczyna się od dnia.
+ * Service Health (GLOSSARY). Cron on the server runs it once a day (README: "Service Health") with the output
+ * appended to ~/batchbook/health.log, so every message starts with the day.
  */
 #[AsCommand(
     name: 'app:health:check',
-    description: 'Sprawdza kopie zapasowe, token GitHuba, Discorda (bot, odbiór kliknięć, webhook) i logowanie; o problemach pisze na Discorda.',
+    description: 'Checks the backups, the GitHub token, Discord (bot, click handling, webhook) and login; reports problems on Discord.',
 )]
 final class CheckHealthCommand extends Command
 {
@@ -29,13 +30,14 @@ final class CheckHealthCommand extends Command
         private readonly ServiceHealth $health,
         private readonly DiscordChannel $discord,
         private readonly ClockInterface $clock,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct();
     }
 
     protected function configure(): void
     {
-        $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Wypisz treść wiadomości zamiast ją wysyłać (wynik i tak jest zapisany).');
+        $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Print the message instead of sending it (the result is saved anyway).');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -45,16 +47,16 @@ final class CheckHealthCommand extends Command
         $day = $now->format('Y-m-d');
 
         $summary = $this->health->check($now);
-        $text = $summary->message($this->discord->link('health'));
+        $text = $summary->message($this->discord->link('health'), $this->translator);
         $delivery = $this->discord->deliver(MessageKind::ServiceStatus, null === $text ? null : new Message($text), (bool) $input->getOption('dry-run'));
         $failing = $summary->failingLabels();
 
         match ($delivery->outcome) {
-            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: wszystkie usługi działają.', $day)),
+            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: all services work.', $day)),
             DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: nie działa: %s. Wiadomość wyłączona. %s', $day, $failing, $delivery->reason)),
-            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie działa: %s. Nie wysłano wiadomości. %s', $day, $failing, $delivery->reason), OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: nie działa: %s. Wysłano wiadomość.', $day, $failing)),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: not working: %s. Message disabled. %s', $day, $failing, $delivery->reason)),
+            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: not working: %s. Message not sent. %s', $day, $failing, $delivery->reason), OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: not working: %s. Message sent.', $day, $failing)),
         };
 
         return DeliveryOutcome::Failed === $delivery->outcome ? Command::FAILURE : Command::SUCCESS;

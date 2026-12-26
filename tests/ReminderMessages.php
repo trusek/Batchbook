@@ -5,7 +5,7 @@ namespace App\Tests;
 use App\Tests\Fake\DiscordBotApi;
 
 /**
- * Przypomnienie od bota z przyciskami: wysłanie i odczyt wiadomości Components V2.
+ * The bot's Reminder with buttons: sending and reading a Components V2 message.
  *
  * @phpstan-require-extends AppWebTestCase
  */
@@ -16,7 +16,7 @@ trait ReminderMessages
     private const TEXT_DISPLAY = 10;
 
     /**
-     * @return array<string, mixed> wiadomość wysłana przez bota, tak jak Discord odsyła ją potem w kliknięciu
+     * @return array<string, mixed> the message sent by the bot, the way Discord later sends it back in a click
      */
     private function sendReminder(): array
     {
@@ -34,7 +34,7 @@ trait ReminderMessages
     private function lastBotMessage(): array
     {
         $requests = DiscordBotApi::requests();
-        self::assertNotEmpty($requests, 'Bot niczego nie wysłał.');
+        self::assertNotEmpty($requests, 'The bot sent nothing.');
         $body = $requests[array_key_last($requests)]['options']['body'] ?? '';
         self::assertIsString($body);
         $message = json_decode($body, true, flags: \JSON_THROW_ON_ERROR);
@@ -44,7 +44,7 @@ trait ReminderMessages
     }
 
     /**
-     * Discord nadaje kolejne wolne id komponentom, które wysłano bez niego (dokumentacja: Component Reference).
+     * Discord assigns the next free ids to components sent without one (documentation: Component Reference).
      *
      * @param array<string, mixed> $message
      *
@@ -58,7 +58,7 @@ trait ReminderMessages
                 $used[] = $value;
             }
         });
-        self::assertSame($used, array_unique($used), 'Id komponentów są unikalne w wiadomości.');
+        self::assertSame($used, array_unique($used), 'Component ids are unique within a message.');
         $next = 0;
         $assign = static function (array $components) use (&$assign, &$next, $used): array {
             foreach ($components as &$component) {
@@ -85,14 +85,14 @@ trait ReminderMessages
     /**
      * @param array<string, mixed> $message
      *
-     * @return list<string> teksty i wiersze przycisków („[Zrobione] [Anuluj]”) po kolei
+     * @return list<string> texts and button rows ("[Done] [Cancel]") in order
      */
     private function lines(array $message): array
     {
         return array_map(static fn (array $component): string => match ($component['type']) {
             self::TEXT_DISPLAY => $component['content'],
             self::ACTION_ROW => implode(' ', array_map(static fn (array $button): string => sprintf('[%s]', $button['label']), $component['components'])),
-            default => self::fail(sprintf('Nieznany komponent %s.', json_encode($component))),
+            default => self::fail(sprintf('Unknown component %s.', json_encode($component))),
         }, array_values($message['components'] ?? []));
     }
 

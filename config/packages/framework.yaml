@@ -5,12 +5,14 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
-    # Funnel łączy się z aplikacją z 127.0.0.1 w sieci kontenera (compose.yaml: network_mode service:app) i podaje
-    # adres klienta w X-Forwarded-For, nadpisując ten od klienta. Limit prób logowania (ADR 0003) liczy więc po
-    # prawdziwym IP. Funnel kończy też HTTPS i przekazuje żądanie po HTTP, a protokół klienta podaje w X-Forwarded-Proto,
-    # też nadpisując ten od klienta. Bez niego adresy bezwzględne miałyby http:// i przeglądarka blokowałaby przekierowanie
-    # po wylogowaniu jako mixed content (#131).
-    # Połączenie z LAN przez port na hoście przychodzi z innego adresu, więc jego nagłówki są ignorowane.
+    # Funnel connects to the application from 127.0.0.1 in the container's network (compose.yaml: network_mode
+    # service:app) and passes the client's address in X-Forwarded-For, overwriting any the client sent. So the
+    # login attempt limit (ADR 0003) counts by the real IP. Funnel also terminates HTTPS and forwards the request
+    # over HTTP, with the client's protocol in X-Forwarded-Proto, again overwriting any the client sent. Without
+    # it absolute addresses would have http:// and the browser would block the redirect after logout as mixed
+    # content (#131).
+    # A connection from the LAN through the port on the host comes from another address, so its headers are
+    # ignored.
     trusted_proxies: '127.0.0.1'
     trusted_headers: ['x-forwarded-for', 'x-forwarded-proto']
 
@@ -19,33 +21,36 @@ framework:
 
     http_client:
         scoped_clients:
-            # Token dokłada App\Feedback\Feedback.
+            # App\Feedback\Feedback adds the token.
             github.client:
                 base_uri: 'https://api.github.com'
                 headers:
                     Accept: 'application/vnd.github+json'
                     X-GitHub-Api-Version: '2022-11-28'
                     User-Agent: 'Batchbook'
-                # Dialog nie czeka dłużej niż ok. 10 s, gdy GitHub nie odpowiada.
+                # The dialog waits no longer than about 10 s when GitHub does not respond.
                 timeout: 10
                 max_duration: 10
-            # Pełny URL webhooka albo API bota (z tokenem w nagłówku) podaje App\Discord\DiscordChannel.
+            # App\Discord\DiscordChannel supplies the full URL of the webhook or of the bot API (with the
+            # token in a header).
             discord.client:
                 scope: 'https://(?:[a-z]+\.)?discord(?:app)?\.com/'
-                # Limit na żądanie: gdy Discord nie odpowiada, polecenie czeka ok. 10 s na bota i 10 s na webhook.
+                # A limit per request: when Discord does not respond, the command waits about 10 s for
+                # the bot and 10 s for the webhook.
                 timeout: 10
                 max_duration: 10
 
     rate_limiter:
-        # Limit prób logowania Właściciela (App\Owner\OwnerLoginRateLimiter, ADR 0003). Stałe okno, bo blokada trwa do końca
-        # okna i komunikat podaje, po której godzinie spróbować. Liczniki są w cache.app (var/cache), więc wdrożenie je zeruje.
+        # The limit of the Owner's login attempts (App\Owner\OwnerLoginRateLimiter, ADR 0003). A fixed window,
+        # because the block lasts until its end and the message says after what time to try again. The
+        # counters are in cache.app (var/cache), so a deployment resets them.
         owner_login:
             policy: fixed_window
             limit: 5
             interval: '15 minutes'
 
-    # Błędy klienta (strona nie istnieje, boty, zły token CSRF, zła metoda) to nie błędy aplikacji. Symfony loguje
-    # je domyślnie na poziomie error, więc w logu (README: „Logi”) zasłaniałyby prawdziwe błędy.
+    # Client errors (page not found, bots, a bad CSRF token, a wrong method) are not application errors. Symfony
+    # logs them at the error level by default, so they would obscure real errors in the log (README: "Logs").
     exceptions:
         Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
             log_level: debug
@@ -59,7 +64,7 @@ framework:
 when@test:
     framework:
         test: true
-        # Testy nigdy nie wysyłają żądań do prawdziwych usług (GitHub, Discord).
+        # Tests never send requests to real services (GitHub, Discord).
         http_client:
             mock_response_factory: App\Tests\Fake\ExternalHttp
         session:

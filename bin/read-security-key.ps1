@@ -1,15 +1,15 @@
-# Odczytanie Klucza (GLOSSARY.md, #119): prosi o dotkniecie Klucza w okienku Windows i wypisuje linijke
-# OWNER_SECURITY_KEY='...' do pliku ze zmiennymi srodowiskowymi. Niczego nie zapisuje w konfiguracji i nie
-# wysyla odczytanych danych. Dziala na hoscie, a nie w kontenerze, bo Docker nie widzi USB.
+# Reads the Security Key (GLOSSARY.md, #119): asks for a touch of the Security Key in a Windows dialog and prints the line
+# OWNER_SECURITY_KEY='...' for the environment variables file. It saves nothing in the configuration and does not
+# send the data it reads. It runs on the host, not in the container, because Docker cannot see USB.
 #
-# Uzycie (PowerShell, bez uprawnien administratora), z adresem, pod ktorym otwierasz aplikacje:
+# Usage (PowerShell, without administrator rights), with the address at which you open the app:
 #   powershell -ExecutionPolicy Bypass -File bin\read-security-key.ps1 http://localhost:8080
 #
-# Wymaga Pythona 3.10 lub nowszego. Biblioteke Yubico fido2 instaluje przy pierwszym uruchomieniu (z PyPI)
-# we wlasnym srodowisku: %LOCALAPPDATA%\Batchbook\security-key-venv.
+# Requires Python 3.10 or newer. Installs the Yubico fido2 library on the first run (from PyPI)
+# in its own environment: %LOCALAPPDATA%\Batchbook\security-key-venv.
 #
-# Uwaga: komunikaty sa bez polskich znakow, bo PowerShell 5.1 czyta plik
-# bez BOM jako ANSI.
+# Note: this file is ASCII only, because PowerShell 5.1 reads a file
+# without a BOM as ANSI.
 
 param(
     [Parameter(Position = 0)]
@@ -38,25 +38,25 @@ function Test-Fido2 {
 }
 
 if ($Url -eq '') {
-    Exit-WithError 'Podaj adres aplikacji, np.: bin\read-security-key.ps1 http://localhost:8080'
+    Exit-WithError 'Give the address of the app, e.g.: bin\read-security-key.ps1 http://localhost:8080'
 }
 
 if (-not (Test-Fido2)) {
     if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-        Exit-WithError 'Brak Pythona. Zainstaluj Pythona 3.10 lub nowszego (https://www.python.org/downloads/) i sprobuj ponownie.'
+        Exit-WithError 'Python not found. Install Python 3.10 or newer (https://www.python.org/downloads/) and try again.'
     }
     & python -I -c "import sys; sys.exit(sys.version_info < (3, 10))"
     if ($LASTEXITCODE -ne 0) {
-        Exit-WithError 'Potrzebny jest Python 3.10 lub nowszy (https://www.python.org/downloads/).'
+        Exit-WithError 'Python 3.10 or newer is required (https://www.python.org/downloads/).'
     }
-    [Console]::Error.WriteLine("Pierwsze uruchomienie: instaluje biblioteke fido2 w $Venv ...")
+    [Console]::Error.WriteLine("First run: installing the fido2 library in $Venv ...")
     & python -I -m venv $Venv
     if ($LASTEXITCODE -ne 0) {
-        Exit-WithError "Nie udalo sie utworzyc srodowiska Pythona w $Venv."
+        Exit-WithError "Could not create the Python environment in $Venv."
     }
     & $VenvPython -I -m pip install --quiet --disable-pip-version-check "fido2==$Fido2Version"
     if ($LASTEXITCODE -ne 0) {
-        Exit-WithError 'Nie udalo sie zainstalowac biblioteki fido2. Sprawdz polaczenie z internetem i sprobuj ponownie.'
+        Exit-WithError 'Could not install the fido2 library. Check the internet connection and try again.'
     }
 }
 

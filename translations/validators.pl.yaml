@@ -1,0 +1,13 @@
+# Form and validation errors; the key is the English text, as in messages.pl.yaml.
+'Enter the batch name.': 'Podaj nazwę nastawu.'
+'The name can have at most {{ limit }} characters.': 'Nazwa może mieć najwyżej {{ limit }} znaków.'
+'Choose the batch type.': 'Wybierz typ nastawu.'
+'Enter the entry date.': 'Podaj datę wpisu.'
+'Enter a valid date.': 'Podaj poprawną datę.'
+'Enter a note.': 'Wpisz notatkę.'
+'A done entry cannot be dated later than today. If it is a plan, change the status to planned.': 'Wpis zrobiony nie może mieć daty późniejszej niż dziś. Jeśli to plan, zmień status na zaplanowany.'
+'Enter the report title.': 'Wpisz tytuł zgłoszenia.'
+'The title can have at most {{ limit }} characters.': 'Tytuł może mieć najwyżej {{ limit }} znaków.'
+'The description can have at most {{ limit }} characters.': 'Opis może mieć najwyżej {{ limit }} znaków.'
+'The page path is missing.': 'Brak ścieżki strony.'
+'Invalid page path.': 'Nieprawidłowa ścieżka strony.'

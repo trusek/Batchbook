@@ -8,12 +8,13 @@ use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Key\Ec2Key;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Translation\TranslatableMessage;
 use Webauthn\StringStream;
 
 /**
- * Klucz Właściciela (GLOSSARY) z OWNER_SECURITY_KEY: `domena:identyfikator:klucz publiczny COSE`, dwa ostatnie
- * w base64url. Wartość wypisuje bin/read-security-key.ps1.
- * Klucz jest związany z domeną z APP_URL, a nie z nagłówka Host, bo nagłówek podaje klient.
+ * The Owner's Security Key (GLOSSARY) from OWNER_SECURITY_KEY: `domain:identifier:COSE public key`, the last two
+ * in base64url. bin/read-security-key.ps1 prints the value.
+ * The key is bound to the domain from APP_URL, not from the Host header, because the client supplies the header.
  */
 final class SecurityKey
 {
@@ -23,11 +24,11 @@ final class SecurityKey
     public readonly string $credentialId;
     /** COSE */
     public readonly string $publicKey;
-    /** @var string|null co poprawić; null, gdy Klucz działa albo go nie ustawiono */
-    public readonly ?string $problem;
+    /** null when the Security Key works or is not set */
+    public readonly ?TranslatableMessage $problem;
 
     private readonly bool $present;
-    /** @var string|null adres pochodzenia z APP_URL; null przy pustym APP_URL */
+    /** @var string|null origin from APP_URL; null when APP_URL is empty */
     private readonly ?string $appOrigin;
 
     public function __construct(
@@ -49,14 +50,11 @@ final class SecurityKey
 
         $this->problem = match (true) {
             !$this->present => null,
-            3 !== \count($parts) || '' === $this->domain || '' === $this->credentialId || !self::isPublicKey($this->publicKey) => 'OWNER_SECURITY_KEY w .env jest uszkodzony. Odczytaj Klucz ponownie (bin/read-security-key.ps1) i wklej całą linijkę.',
-            '' !== $appUrl && !self::browserAllowsKey($scheme, $appDomain) => sprintf('Klucz nie działa z APP_URL %s: potrzebny jest adres https:// z domeną.', $appUrl),
-            $this->domain !== $appDomain => sprintf(
-                'Klucz odczytano dla domeny %s, a %s. Odczytaj Klucz ponownie dla właściwego adresu (bin/read-security-key.ps1).',
-                $this->domain,
-                '' === $appUrl ? 'przy pustym APP_URL działa tylko '.self::LOCAL_DOMAIN : 'APP_URL wskazuje '.$appDomain,
-            ),
-            default => null,
+            3 !== \count($parts) || '' === $this->domain || '' === $this->credentialId || !self::isPublicKey($this->publicKey) => new TranslatableMessage('OWNER_SECURITY_KEY in .env is malformed. Read the Security Key again (bin/read-security-key.ps1) and paste the whole line.'),
+            '' !== $appUrl && !self::browserAllowsKey($scheme, $appDomain) => new TranslatableMessage('The Security Key does not work with APP_URL %url%: an https:// address with a domain is required.', ['%url%' => $appUrl]),
+            $this->domain === $appDomain => null,
+            '' === $appUrl => new TranslatableMessage('The Security Key was read for the domain %domain%, but with an empty APP_URL only %expected% works. Read the Security Key again for the right address (bin/read-security-key.ps1).', ['%domain%' => $this->domain, '%expected%' => $appDomain]),
+            default => new TranslatableMessage('The Security Key was read for the domain %domain%, but APP_URL points to %expected%. Read the Security Key again for the right address (bin/read-security-key.ps1).', ['%domain%' => $this->domain, '%expected%' => $appDomain]),
         };
     }
 
@@ -66,7 +64,7 @@ final class SecurityKey
     }
 
     /**
-     * Przy pustym APP_URL nie znamy portu (HTTP_PORT), więc na localhost pasuje każdy.
+     * With an empty APP_URL we do not know the port (HTTP_PORT), so any port on localhost matches.
      */
     public function allowedOriginFor(string $origin): string
     {
@@ -95,7 +93,7 @@ final class SecurityKey
 
             return ES256::ID === $key->alg() && Ec2Key::CURVE_P256 === $key->curveId() && $key->isOnCurve();
         } catch (\Exception) {
-            // Biblioteki zgłaszają uszkodzone dane wieloma klasami wyjątków; każda znaczy to samo.
+            // The libraries report damaged data with many exception classes; each means the same.
             return false;
         }
     }

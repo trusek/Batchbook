@@ -17,20 +17,21 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Hasło sprawdza App\Owner\OwnerAuthenticator jeszcze przed kontrolerem; tu trafia tylko nieudana próba albo
- * wysłanie bez hasha na serwerze.
+ * App\Owner\OwnerAuthenticator checks the password before the controller runs; only a failed attempt or a
+ * submission without a hash on the server gets here.
  */
 final class LoginController extends AbstractController
 {
-    /** Jest na liście bezstanowych tokenów w config/packages/csrf.yaml i w security.firewalls.main.logout. */
+    /** It is on the list of stateless tokens in config/packages/csrf.yaml and in security.firewalls.main.logout. */
     public const LOGOUT_TOKEN_ID = 'logout';
     public const LOGOUT_TOKEN_FIELD = '_csrf_token';
     public const ROUTE = 'login';
 
-    #[Route('/logowanie', name: self::ROUTE, methods: ['GET', 'POST'])]
-    public function logIn(Request $request, SecurityKey $securityKey, LoginMethods $loginMethods, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock): Response
+    #[Route('/login', name: self::ROUTE, methods: ['GET', 'POST'])]
+    public function logIn(Request $request, SecurityKey $securityKey, LoginMethods $loginMethods, AuthenticationUtils $authentication, OwnerLoginRateLimiter $limiter, ClockInterface $clock, TranslatorInterface $translator): Response
     {
         if ($this->isGranted(OwnerAuthenticator::ROLE)) {
             return new RedirectResponse(LoginTarget::from($request), Response::HTTP_SEE_OTHER);
@@ -39,19 +40,20 @@ final class LoginController extends AbstractController
         $form = $this->createForm(LoginFormType::class);
         $form->handleRequest($request);
 
-        // Każde wysłanie, które dotrze do renderowania, jest odrzucone; Turbo pokazuje taką odpowiedź tylko ze statusem błędu.
+        // Every submission that gets as far as rendering is rejected; Turbo shows such a response only with
+        // an error status.
         $response = new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
         $error = $authentication->getLastAuthenticationError();
-        // Piąta nieudana próba już zaczyna blokadę, więc jej odpowiedź też o niej mówi.
+        // The fifth failed attempt already starts the block, so its response mentions it too.
         $blockedUntil = null !== $error ? $limiter->blockedUntil($request) : null;
 
         if (null !== $blockedUntil) {
             $response->setStatusCode(Response::HTTP_TOO_MANY_REQUESTS);
             $response->headers->set('Retry-After', (string) max(0, $blockedUntil->getTimestamp() - $clock->now()->getTimestamp()));
         } elseif ($error instanceof BadCredentialsException) {
-            $form->get('password')->addError(new FormError('Nieprawidłowe hasło.'));
+            $form->get('password')->addError(new FormError($translator->trans('Incorrect password.')));
         } elseif ($form->isSubmitted() && $loginMethods->onlySecurityKeyConfigured()) {
-            $form->get('password')->addError(new FormError('Logowanie hasłem jest wyłączone. Zaloguj się Kluczem.'));
+            $form->get('password')->addError(new FormError($translator->trans('Password login is disabled. Log in with the Security Key.')));
         }
 
         return $this->render('login/show.html.twig', [
@@ -63,9 +65,9 @@ final class LoginController extends AbstractController
         ], $response);
     }
 
-    #[Route('/wylogowanie', name: 'logout', methods: ['POST'])]
+    #[Route('/logout', name: 'logout', methods: ['POST'])]
     public function logOut(): never
     {
-        throw new \LogicException('Wylogowanie obsługuje security.firewalls.main.logout, zanim żądanie dotrze do kontrolera.');
+        throw new \LogicException('security.firewalls.main.logout handles logging out before the request reaches the controller.');
     }
 }

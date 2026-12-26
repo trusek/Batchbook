@@ -1,18 +1,18 @@
 import { Controller } from '@hotwired/stimulus';
 
 /*
- * „Zaloguj Kluczem” (templates/login/show.html.twig). Przeglądarka pozwala użyć Klucza tylko w bezpiecznym kontekście
- * i pod domeną, dla której go odczytano; pod innym adresem zamiast przycisku jest informacja, gdzie Klucz działa.
+ * "Log in with Security Key" (templates/login/show.html.twig). The browser allows a Security Key only in a secure context
+ * and on the domain it was read for; at any other address the button gives way to a note saying where the key works.
  *
  * <div data-controller="security-key" data-security-key-url-value="…" data-security-key-domain-value="…">
- *     <button data-security-key-target="button" data-action="security-key#logIn" hidden>Zaloguj Kluczem</button>
+ *     <button data-security-key-target="button" data-action="security-key#logIn" hidden>Log in with Security Key</button>
  *     <p data-security-key-target="unavailable" hidden>…</p>
  *     <p data-security-key-target="message" role="alert"></p>
  * </div>
  */
 export default class extends Controller {
     static targets = ['button', 'unavailable', 'message'];
-    static values = { url: String, domain: String };
+    static values = { url: String, domain: String, rejected: String, cancelled: String, unreachable: String };
 
     connect() {
         const available = window.isSecureContext && 'credentials' in navigator && location.hostname === this.domainValue;
@@ -29,12 +29,12 @@ export default class extends Controller {
                 location.assign(target);
                 return;
             }
-            this.messageTarget.textContent = 'Klucz odrzucony. Spróbuj ponownie albo zaloguj się hasłem.';
+            this.messageTarget.textContent = this.rejectedValue;
         } catch (error) {
             this.messageTarget.textContent = error instanceof DOMException
-                // Przeglądarka celowo nie rozróżnia tych przypadków (NotAllowedError).
-                ? 'Nie zalogowano: anulowano, minął czas albo to inny Klucz. Spróbuj ponownie albo zaloguj się hasłem.'
-                : 'Nie udało się połączyć z aplikacją. Spróbuj ponownie.';
+                // The browser deliberately does not distinguish these cases (NotAllowedError).
+                ? this.cancelledValue
+                : this.unreachableValue;
         }
         this.buttonTarget.disabled = false;
     }
@@ -55,14 +55,14 @@ export default class extends Controller {
                 rpId,
                 userVerification,
                 timeout,
-                // Bez tego przeglądarka proponuje też telefon i Windows Hello.
+                // Without this the browser also offers a phone and Windows Hello.
                 hints: ['security-key'],
                 allowCredentials: [{ type: 'public-key', id: decode(credentialId), transports: ['usb'] }],
             },
         });
     }
 
-    /** @returns {Promise<string|null>} adres powrotu; null, gdy aplikacja odrzuciła odpowiedź */
+    /** @returns {Promise<string|null>} return address; null when the application rejected the answer */
     async #send({ rawId, response: { clientDataJSON, authenticatorData, signature } }) {
         const response = await fetch(this.urlValue, {
             method: 'POST',

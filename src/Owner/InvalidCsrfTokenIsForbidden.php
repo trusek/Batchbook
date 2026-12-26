@@ -8,20 +8,21 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 
 /**
- * #[IsCsrfTokenValid] rzuca InvalidCsrfTokenException, czyli wyjątek uwierzytelniania. Zapora traktuje go jak brak
- * logowania: przekierowuje zalogowanego Właściciela na stronę logowania, zamiast odmówić. Zły token to odmowa (403).
+ * #[IsCsrfTokenValid] throws InvalidCsrfTokenException, which is an authentication exception. The firewall treats
+ * it as a missing login: it redirects a logged-in Owner to the login page instead of refusing. A bad token means
+ * refusal (403).
  */
 final class InvalidCsrfTokenIsForbidden
 {
     /**
-     * Przed ExceptionListener zapory (priorytet 1). Bez poprzedniego wyjątku, bo zapora szuka
-     * wyjątku uwierzytelniania także w łańcuchu poprzednich.
+     * Before the firewall's ExceptionListener (priority 1). Without a previous exception, because the firewall
+     * also looks for an authentication exception in the chain of previous ones.
      */
     #[AsEventListener(priority: 2)]
     public function __invoke(ExceptionEvent $event): void
     {
         if ($event->getThrowable() instanceof InvalidCsrfTokenException) {
-            $event->setThrowable(new AccessDeniedHttpException('Nieprawidłowy token CSRF.'));
+            $event->setThrowable(new AccessDeniedHttpException('Invalid CSRF token.'));
         }
     }
 }

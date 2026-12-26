@@ -3,32 +3,32 @@
 namespace App\Tests;
 
 /**
- * Pasek boczny z nastawami: na każdej stronie, daty względne liczone dniami kalendarzowymi z zegara,
- * pełna data w atrybutach datetime i title.
+ * The sidebar with batches: on every page, relative dates counted in calendar days from the clock,
+ * the full date in the datetime and title attributes.
  */
 final class SidebarTest extends AppWebTestCase
 {
     public function testShowsTypeAndRelativeDatesWithFullDatesInTimeElements(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-02-19');
-        $this->addBatch('Piwo na święta', 'beer', '2026-03-18');
-        $this->addBatch('Miód bez daty', 'wine', '');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('zlano znad osadu', '2026-03-14');
-        $this->addEntry('sprawdzić Blg', '2026-03-19');
-        $this->addEntry('zlać ponownie', '2026-03-25');
-        $this->openBatch('Piwo na święta');
-        $this->addEntry('kupić słód', '2026-03-12');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-02-19');
+        $this->addBatch('Christmas beer', 'beer', '2026-03-18');
+        $this->addBatch('Mead without a date', 'wine', '');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('racked off the lees', '2026-03-14');
+        $this->addEntry('check Blg', '2026-03-19');
+        $this->addEntry('rack again', '2026-03-25');
+        $this->openBatch('Christmas beer');
+        $this->addEntry('buy malt', '2026-03-12');
 
         $page = $this->client->request('GET', '/');
 
         self::assertSame([
-            'Piwo na święta' => ['type' => 'Piwo', 'start' => 'start za 3 dni', 'last' => '3 dni temu', 'plan' => ''],
-            'Miód bez daty' => ['type' => 'Wino', 'start' => 'bez daty startu', 'last' => 'brak wpisów', 'plan' => ''],
-            'Wino z aronii' => ['type' => 'Wino', 'start' => 'dzień 25', 'last' => 'wczoraj', 'plan' => 'plan za 4 dni'],
+            'Christmas beer' => ['type' => 'Beer', 'start' => 'starts in 3 days', 'last' => '3 days ago', 'plan' => ''],
+            'Mead without a date' => ['type' => 'Wine', 'start' => 'no start date', 'last' => 'no entries', 'plan' => ''],
+            'Chokeberry wine' => ['type' => 'Wine', 'start' => 'day 25', 'last' => 'yesterday', 'plan' => 'plan in 4 days'],
         ], $this->sidebar($page));
 
-        $wine = $this->sidebarItem($page, 'Wino z aronii');
+        $wine = $this->sidebarItem($page, 'Chokeberry wine');
         self::assertSame('2026-02-19', $wine->filter('time[data-batch-start-date]')->attr('datetime'));
         self::assertSame('19.02.2026', $wine->filter('time[data-batch-start-date]')->attr('title'));
         self::assertSame('2026-03-14', $wine->filter('time[data-batch-last-entry-at]')->attr('datetime'));
@@ -40,78 +40,78 @@ final class SidebarTest extends AppWebTestCase
     public function testRelativeDatesCountCalendarDays(): void
     {
         $this->setNow('2026-03-15 00:05');
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-15');
-        $this->addBatch('Piwo', 'beer', '2026-03-16');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('wczoraj', '2026-03-14');
-        $this->addEntry('jutro', '2026-03-16');
-        $this->openBatch('Piwo');
-        $this->addEntry('dziś', '2026-03-15');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-15');
+        $this->addBatch('Beer', 'beer', '2026-03-16');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('yesterday', '2026-03-14');
+        $this->addEntry('tomorrow', '2026-03-16');
+        $this->openBatch('Beer');
+        $this->addEntry('today', '2026-03-15');
 
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
 
-        self::assertSame(['type' => 'Wino', 'start' => 'dzień 1', 'last' => 'wczoraj', 'plan' => 'plan jutro'], $sidebar['Wino z aronii']);
-        self::assertSame(['type' => 'Piwo', 'start' => 'start jutro', 'last' => 'dziś', 'plan' => ''], $sidebar['Piwo']);
+        self::assertSame(['type' => 'Wine', 'start' => 'day 1', 'last' => 'yesterday', 'plan' => 'plan tomorrow'], $sidebar['Chokeberry wine']);
+        self::assertSame(['type' => 'Beer', 'start' => 'starts tomorrow', 'last' => 'today', 'plan' => ''], $sidebar['Beer']);
     }
 
     public function testNextPlanSkipsDeletedEntries(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('odwołany plan', '2026-03-16');
-        $this->addEntry('właściwy plan', '2026-03-20');
-        $this->deleteEntry('odwołany plan');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('called-off plan', '2026-03-16');
+        $this->addEntry('right plan', '2026-03-20');
+        $this->deleteEntry('called-off plan');
 
         $sidebar = $this->sidebar($this->client->request('GET', '/'));
 
-        self::assertSame('plan za 5 dni', $sidebar['Wino z aronii']['plan']);
+        self::assertSame('plan in 5 days', $sidebar['Chokeberry wine']['plan']);
     }
 
     public function testEntriesOfDeletedBatchAppearNeitherInSidebarNorOnDashboard(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->addBatch('Pomyłka', 'beer', '2026-03-10');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->openBatch('Pomyłka');
-        $this->addEntry('wpis pomyłki', '2026-03-14');
-        $this->addEntry('plan pomyłki', '2026-03-16');
-        $this->deleteBatch('Pomyłka');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->addBatch('Mistake', 'beer', '2026-03-10');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->openBatch('Mistake');
+        $this->addEntry('entry of the mistake', '2026-03-14');
+        $this->addEntry('plan of the mistake', '2026-03-16');
+        $this->deleteBatch('Mistake');
 
         $dashboard = $this->client->request('GET', '/');
         $sidebar = $this->sidebar($dashboard);
 
-        self::assertSame(['Wino z aronii'], array_keys($sidebar));
-        self::assertSame('', $sidebar['Wino z aronii']['plan']);
-        self::assertStringNotContainsString('pomyłki', $dashboard->filter('main')->text());
+        self::assertSame(['Chokeberry wine'], array_keys($sidebar));
+        self::assertSame('', $sidebar['Chokeberry wine']['plan']);
+        self::assertStringNotContainsString('mistake', $dashboard->filter('main')->text());
     }
 
     public function testIsOnEveryPageAndMarksCurrentBatch(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->addBatch('Piwo pszeniczne', 'beer');
+        $this->addBatch('Chokeberry wine');
+        $this->addBatch('Wheat beer', 'beer');
 
-        foreach (['/', '/nastawy/nowy'] as $url) {
+        foreach (['/', '/batches/new'] as $url) {
             $page = $this->client->request('GET', $url);
-            self::assertSame(['Piwo pszeniczne', 'Wino z aronii'], array_column($this->batchRows($page), 0), $url);
+            self::assertSame(['Wheat beer', 'Chokeberry wine'], array_column($this->batchRows($page), 0), $url);
         }
 
-        $page = $this->openBatch('Wino z aronii');
+        $page = $this->openBatch('Chokeberry wine');
         self::assertCount(2, $page->filter('[data-batch]'));
-        self::assertSame('page', $this->sidebarItem($page, 'Wino z aronii')->filter('a')->attr('aria-current'));
-        self::assertNull($this->sidebarItem($page, 'Piwo pszeniczne')->filter('a')->attr('aria-current'));
+        self::assertSame('page', $this->sidebarItem($page, 'Chokeberry wine')->filter('a')->attr('aria-current'));
+        self::assertNull($this->sidebarItem($page, 'Wheat beer')->filter('a')->attr('aria-current'));
 
-        $edit = $this->client->clickLink('Edytuj nastaw');
+        $edit = $this->client->clickLink('Edit batch');
         self::assertCount(2, $edit->filter('[data-batch]'));
-        self::assertSame('page', $this->sidebarItem($edit, 'Wino z aronii')->filter('a')->attr('aria-current'));
+        self::assertSame('page', $this->sidebarItem($edit, 'Chokeberry wine')->filter('a')->attr('aria-current'));
     }
 
     public function testSidebarOffersNewBatchLink(): void
     {
         $page = $this->client->request('GET', '/');
 
-        $this->client->click($page->filter('aside')->selectLink('Nowy nastaw')->link());
+        $this->client->click($page->filter('aside')->selectLink('New batch')->link());
 
-        self::assertSelectorTextContains('h1', 'Nowy nastaw');
+        self::assertSelectorTextContains('h1', 'New batch');
     }
 }

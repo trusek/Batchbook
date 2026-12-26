@@ -18,16 +18,17 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
 /**
- * Kilka tras pokazuje stronę nastawu w różnych stanach, a szablon zależy od formularzy, ich nazw i statusów.
- * Ta wiedza jest tylko tutaj, żeby kontrolery nie składały strony każdy po swojemu.
- * Zmiany wpisu też są tutaj, bo każda kończy się na stronie nastawu (albo na pulpicie, z którego ją kliknięto).
+ * Several routes show the batch page in different states, and the template depends on the forms, their names and
+ * statuses. That knowledge lives only here, so controllers do not each assemble the page their own way.
+ * Entry changes are here too, because each of them ends on the batch page (or on the dashboard it was clicked
+ * from).
  */
 final class BatchPage
 {
     private const TEMPLATE = 'batch/show.html.twig';
     private const NOT_FOUND_TEMPLATE = 'batch/not_found.html.twig';
 
-    // Osobna nazwa (entry_edit[...]), żeby pola nie kolidowały z szybkim wpisem na tej samej stronie.
+    // A separate name (entry_edit[...]), so the fields do not collide with the quick entry on the same page.
     private const EDIT_FORM_NAME = 'entry_edit';
 
     public function __construct(
@@ -73,8 +74,8 @@ final class BatchPage
     }
 
     /**
-     * Odpowiedzią jest cała strona nastawu, nie sam formularz: Turbo wycina z niej ramkę wpisu ("entry-<id>"),
-     * a bez JS działa jak zwykła strona.
+     * The response is the whole batch page, not just the form: Turbo cuts the entry frame ("entry-<id>") out
+     * of it, and without JS it works as an ordinary page.
      */
     public function editEntry(int $entryId, Request $request): Response
     {
@@ -121,7 +122,7 @@ final class BatchPage
     }
 
     /**
-     * Brak wpisu też kończy się tą stroną: wpis bez nastawu nie ma własnej strony.
+     * A missing entry ends on this page too: an entry without a batch has no page of its own.
      */
     public function notFound(): Response
     {
@@ -185,7 +186,7 @@ final class BatchPage
             $parameters['edit_form'] = $editForm->createView();
         }
 
-        // Turbo pokazuje odpowiedź na wysłany formularz tylko ze statusem błędu.
+        // Turbo shows the response to a submitted form only with an error status.
         $rejected = self::isRejected($entryForm) || (null !== $editForm && self::isRejected($editForm));
 
         return new Response(

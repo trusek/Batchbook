@@ -15,12 +15,12 @@ use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Przypomnienie na Discorda (GLOSSARY). Uruchamia je raz dziennie cron na serwerze (README: „Przypomnienia”),
- * z wyjściem dopisywanym do ~/batchbook/reminders.log, dlatego każdy komunikat zaczyna się od dnia.
+ * The Discord Reminder (GLOSSARY). Cron on the server runs it once a day (README: "Reminders") with the output
+ * appended to ~/batchbook/reminders.log, so every message starts with the day.
  */
 #[AsCommand(
     name: 'app:reminders:send',
-    description: 'Wysyła na Discorda przypomnienie o Planach zaległych, za 3 dni i jutro.',
+    description: 'Sends a Discord reminder of Plans that are overdue, in 3 days and tomorrow.',
 )]
 final class SendRemindersCommand extends Command
 {
@@ -35,8 +35,8 @@ final class SendRemindersCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addOption('date', null, InputOption::VALUE_REQUIRED, 'Licz tak, jakby dziś był ten dzień (RRRR-MM-DD); domyślnie dziś.')
-            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Wypisz treść przypomnienia zamiast ją wysyłać.');
+            ->addOption('date', null, InputOption::VALUE_REQUIRED, 'Calculate as if today were this day (YYYY-MM-DD); today by default.')
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Print the reminder instead of sending it.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -46,7 +46,7 @@ final class SendRemindersCommand extends Command
         $date = $input->getOption('date');
         $today = \is_string($date) ? Calendar::parseDay($date) : $this->calendar->today();
         if (null === $today) {
-            $errors->writeln(sprintf('Nieprawidłowa data „%s”, podaj RRRR-MM-DD.', $date));
+            $errors->writeln(sprintf('Invalid date "%s", use YYYY-MM-DD.', $date));
 
             return Command::INVALID;
         }
@@ -55,11 +55,11 @@ final class SendRemindersCommand extends Command
         $delivery = $this->discord->deliver(MessageKind::Reminder, $this->reminder->compose($today), (bool) $input->getOption('dry-run'));
 
         match ($delivery->outcome) {
-            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: brak wpisów do przypomnienia.', $day)),
+            DeliveryOutcome::NothingToSend => $output->writeln(sprintf('%s: nothing to remind about.', $day)),
             DeliveryOutcome::DryRun => $output->writeln((string) $delivery->content, OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: przypomnienia wyłączone. %s', $day, $delivery->reason)),
-            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: nie wysłano przypomnienia. %s', $day, $delivery->reason), OutputInterface::OUTPUT_RAW),
-            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: wysłano przypomnienie.', $day)),
+            DeliveryOutcome::Disabled => $output->writeln(sprintf('%s: reminders disabled. %s', $day, $delivery->reason)),
+            DeliveryOutcome::Failed => $errors->writeln(sprintf('%s: reminder not sent. %s', $day, $delivery->reason), OutputInterface::OUTPUT_RAW),
+            DeliveryOutcome::Sent => $output->writeln(sprintf('%s: reminder sent.', $day)),
         };
 
         return DeliveryOutcome::Failed === $delivery->outcome ? Command::FAILURE : Command::SUCCESS;

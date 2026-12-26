@@ -1,34 +1,36 @@
-# Dziennik nastawów
+# Batch journal
 
-Domowy dziennik produkcji wina i piwa. Symfony 7.4 + Doctrine (SQLite), Twig, Symfony UX Turbo/Stimulus, Pico.css przez AssetMapper (bez Node'a), jeden kontener FrankenPHP.
+A home journal of wine and beer making. Symfony 7.4 + Doctrine (SQLite), Twig, Symfony UX Turbo/Stimulus, Pico.css through AssetMapper (no Node), a single FrankenPHP container.
 
-Szybki start (wystarczy Docker z Docker Compose): `docker compose up --build`, aplikacja jest pod <http://localhost:8080>.
+Quick start (Docker with Docker Compose is enough): `docker compose up --build`, the application is at <http://localhost:8080>.
 
 ## Development
 
-- [Uruchomienie](docs/uruchomienie.md): wymagania, środowisko `dev`, polecenia w kontenerze.
-- [Dane demo](docs/dane-demo.md): aplikacja z przykładowymi nastawami w osobnym projekcie Compose.
-- [Testy](docs/testy.md): uruchamianie i zasady testów.
-- [Sprawdzenia przed commitem](docs/sprawdzenia.md): `composer check`, reguły projektu, hook pre-commit.
+- [Running](docs/running.md): requirements, the `dev` environment, commands in the container.
+- [Demo data](docs/demo-data.md): the application with sample batches in a separate Compose project.
+- [Tests](docs/tests.md): running the tests and their rules.
+- [Pre-commit checks](docs/checks.md): `composer check`, project rules, the pre-commit hook.
 
-## Funkcje i konfiguracja
+## Features and configuration
 
-- [Logowanie](docs/logowanie.md): Gość i Właściciel, ustawianie hasła i Klucza, limit prób.
-- [Zgłaszanie uwag](docs/zglaszanie-uwag.md): issue z aplikacji, token GitHuba.
-- [Przypomnienia](docs/przypomnienia.md): codzienna wiadomość o Planach na Discordzie.
-- [Stan usług](docs/stan-uslug.md): co jest sprawdzane i kiedy przychodzi ostrzeżenie.
-- [Logi](docs/logi.md): co trafia do logu, format i rotacja.
+The interface is in English, with a language switch (English/Polish) in the sidebar; the browser remembers the choice for a year. `APP_LOCALE` (`en` or `pl`, `en` when empty) sets the default language.
 
-## Serwer
+- [Login](docs/login.md): Guest and Owner, setting the password and the Security Key, the attempt limit.
+- [Feedback](docs/feedback.md): issues created from the application, the GitHub token.
+- [Reminders](docs/reminders.md): a daily Discord message about Plans.
+- [Service Health](docs/service-health.md): what is checked and when a warning is sent.
+- [Logs](docs/logs.md): what goes into the log, its format and rotation.
 
-- [Wdrożenie na serwer domowy](docs/wdrozenie.md): `bin/deploy.ps1`, obrazy, [Dziennik wdrożeń](docs/wdrozenie.md#dziennik-wdrożeń).
-- [Wydania](docs/wydania.md): wydanie nowej Wersji i powrót do poprzedniej.
-- [Dostęp z internetu](docs/dostep-z-internetu.md): Tailscale Funnel.
-- [Kopie zapasowe bazy](docs/kopie-zapasowe.md): kopie na pendrivie i odtworzenie bazy.
+## Server
 
-## Pozostałe
+- [Deploying to the home server](docs/deployment.md): `bin/deploy.ps1`, images, the [Deployment log](docs/deployment.md#deployment-log).
+- [Releases](docs/releases.md): releasing a new Version and returning to the previous one.
+- [Internet access](docs/internet-access.md): Tailscale Funnel.
+- [Database backups](docs/backups.md): backups on a USB drive and restoring the database.
 
-- [`GLOSSARY.md`](GLOSSARY.md): słownictwo domeny.
-- [`CHANGELOG.md`](CHANGELOG.md): co zmieniła która Wersja.
-- [`CODING_STANDARDS.md`](CODING_STANDARDS.md): standardy kodu.
-- [`docs/adr/`](docs/adr/): decyzje architektoniczne.
+## Other
+
+- [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary.
+- [`CHANGELOG.md`](CHANGELOG.md): what each Version changed.
+- [`CODING_STANDARDS.md`](CODING_STANDARDS.md): coding standards.
+- [`docs/adr/`](docs/adr/): architecture decisions.

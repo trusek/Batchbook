@@ -24,7 +24,8 @@ class BatchRepository extends ServiceEntityRepository
     }
 
     /**
-     * Formularz wpisuje dane do encji przed walidacją, więc po odrzuceniu strona pokazałaby je jako zapisane.
+     * The form writes its data into the entity before validation, so after a rejection the page would show it
+     * as saved.
      */
     public function discardChanges(Batch $batch): void
     {
@@ -32,7 +33,8 @@ class BatchRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nieusunięty nastaw (warunek dodaje SoftDeleteFilter). Nie find(): ten zwraca nastaw z mapy tożsamości z pominięciem filtra.
+     * A batch that is not deleted (SoftDeleteFilter adds the condition). Not find(): it returns a batch from
+     * the identity map, bypassing the filter.
      */
     public function findVisible(int $id): ?Batch
     {
@@ -40,11 +42,11 @@ class BatchRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nieusunięte nastawy od najnowszych: po dacie rozpoczęcia (liczonej jako początek dnia w Polsce),
-     * a gdy jej brak, po dacie utworzenia. Przy równej dacie sortowania wyżej nastaw utworzony później.
+     * Batches that are not deleted, newest first: by start date (taken as the start of the day in Poland), or
+     * by creation date when there is none. With equal sort dates, the batch created later comes first.
      *
-     * Sortowanie w PHP na obiektach dat, bo w bazie data rozpoczęcia (DATE) i data utworzenia
-     * (DATETIME) mają różne formaty i nie porównują się wprost.
+     * Sorted in PHP on date objects, because the start date (DATE) and the creation date (DATETIME) have
+     * different formats in the database and do not compare directly.
      *
      * @return list<Batch>
      */

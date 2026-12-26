@@ -8,15 +8,15 @@ use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
 /**
- * Miękkie usuwanie: każde zapytanie Doctrine'a (DQL, findBy, count, ładowanie relacji) pomija
- * usunięte nastawy, usunięte wpisy i wpisy usuniętych nastawów. Włączony domyślnie
- * (config/packages/doctrine.yaml), więc repozytoria nie dopisują warunków `deletedAt IS NULL`.
+ * Soft delete: every Doctrine query (DQL, findBy, count, loading relations) skips deleted batches, deleted entries
+ * and entries of deleted batches. Enabled by default (config/packages/doctrine.yaml), so repositories do not add
+ * `deletedAt IS NULL` conditions.
  *
- * Wpis usuniętego nastawu nie ma własnego znacznika, dlatego warunek wpisu sprawdza też jego nastaw.
+ * An entry of a deleted batch has no marker of its own, so the entry condition also checks its batch.
  */
 final class SoftDeleteFilter extends SQLFilter
 {
-    /** Filtr nie ma dostępu do metadanych Batch, więc nazwa musi zgadzać się z jego mapowaniem. */
+    /** The filter has no access to the metadata of Batch, so the name must match its mapping. */
     private const BATCH_TABLE = 'batch';
 
     public function addFilterConstraint(ClassMetadata $targetEntity, string $targetTableAlias): string

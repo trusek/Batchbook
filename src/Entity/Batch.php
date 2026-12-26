@@ -16,12 +16,12 @@ class Batch
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
-    #[Assert\NotBlank(message: 'Podaj nazwę nastawu.', normalizer: 'trim')]
-    #[Assert\Length(max: 255, maxMessage: 'Nazwa może mieć najwyżej {{ limit }} znaków.')]
+    #[Assert\NotBlank(message: 'Enter the batch name.', normalizer: 'trim')]
+    #[Assert\Length(max: 255, maxMessage: 'The name can have at most {{ limit }} characters.')]
     private ?string $name = null;
 
     #[ORM\Column(length: 20, enumType: BatchType::class)]
-    #[Assert\NotNull(message: 'Wybierz typ nastawu.')]
+    #[Assert\NotNull(message: 'Choose the batch type.')]
     private ?BatchType $type = null;
 
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
@@ -97,7 +97,8 @@ class Batch
     }
 
     /**
-     * Miękkie usunięcie: nastaw znika z aplikacji razem z wpisami (wpisy nie dostają własnego znacznika).
+     * Soft delete: the batch disappears from the application together with its entries (the entries get no
+     * marker of their own).
      */
     public function markDeleted(\DateTimeImmutable $deletedAt): void
     {

@@ -1,6 +1,10 @@
 # Coding standards
 
-Judgement calls for review. Mechanical rules live in `composer check` (README: „Sprawdzenia przed commitem”), not here.
+Judgement calls for review. Mechanical rules live in `composer check` (README: "Pre-commit checks"), not here.
+
+## Language
+
+Everything in the repo is in English: code, comments, docs, tests and script messages. Write every UI text in English in the code or template and add its Polish translation to `translations/*.pl.yaml` in the same change. Logs and command output are in English only.
 
 ## Comments
 

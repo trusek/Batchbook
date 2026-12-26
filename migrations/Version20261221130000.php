@@ -10,15 +10,15 @@ use Doctrine\Migrations\AbstractMigration;
 use Symfony\Component\Clock\Clock;
 
 /**
- * Status wpisu (#92). Istniejące wpisy dostają go z daty, tak jak dotąd aplikacja odróżniała plan od dziennika,
- * więc po wdrożeniu nic się nie zmienia w tym, co widać. Także usunięte, żeby kolumna nie musiała dopuszczać NULL.
- * „Dziś” z zegara aplikacji, żeby test mógł go zamrozić.
+ * Entry status (#92). Existing entries get it from the date, the way the app has told a plan from the journal so far,
+ * so nothing visible changes after the deployment. Deleted ones too, so that the column does not have to allow NULL.
+ * "Today" comes from the app's clock, so that a test can freeze it.
  */
 final class Version20261221130000 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Status wpisu: zrobiony do dziś włącznie, później zaplanowany';
+        return 'Entry status: done up to and including today, planned later';
     }
 
     public function up(Schema $schema): void

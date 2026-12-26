@@ -10,10 +10,10 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Testy funkcji aplikacji (przestrzeń App\Tests) idą przez HTTP: nie sięgają do repozytoriów ani bezpośrednio do bazy.
- * Czysty kod bez zależności (np. Calendar) może mieć własne testy jednostkowe.
+ * Tests of app features (the App\Tests namespace) go through HTTP: they do not reach into repositories or directly into the database.
+ * Pure code without dependencies (e.g. Calendar) may have its own unit tests.
  *
- * Łapie każde odwołanie do zakazanej klasy: import (use), ::class, typ, new.
+ * Catches every reference to a forbidden class: import (use), ::class, type, new.
  *
  * @implements Rule<FileNode>
  */
@@ -53,7 +53,7 @@ final class HttpOnlyTestsRule implements Rule
             foreach ($names as $name) {
                 $class = $name->toString();
                 if ($this->isForbidden($class)) {
-                    $errors[] = RuleErrorBuilder::message(sprintf('Testy tylko przez HTTP: nie używaj %s.', $class))
+                    $errors[] = RuleErrorBuilder::message(sprintf('Tests go through HTTP only: do not use %s.', $class))
                         ->identifier('app.httpOnlyTests')
                         ->line($name->getStartLine())
                         ->build();

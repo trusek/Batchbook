@@ -9,8 +9,8 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * Funkcje dialogu „Zgłoś uwagę” (templates/feedback/_dialog.html.twig), żeby kontrolery
- * nie musiały przekazywać formularza do każdego widoku.
+ * Functions for the "Report feedback" dialog (templates/feedback/_dialog.html.twig), so controllers do not have to
+ * pass the form to every view.
  */
 final class FeedbackExtension extends AbstractExtension
 {

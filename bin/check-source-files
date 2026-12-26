@@ -1,8 +1,8 @@
 #!/usr/bin/env php
 <?php
 
-// Sprawdzenia plików, których nie łapią lintery (BOM, format date() w Twigu).
-// Uruchamiane przez `composer check`. Reguły: tools/SourceFiles/SourceFileChecker.php.
+// Checks of files that linters do not catch (BOM, date() format in Twig).
+// Run by `composer check`. Rules: tools/SourceFiles/SourceFileChecker.php.
 
 use App\Tools\SourceFiles\SourceFileChecker;
 
@@ -15,7 +15,7 @@ foreach ($violations as $violation) {
 }
 
 if ([] !== $violations) {
-    fwrite(STDERR, sprintf('check-source-files: %d naruszeń.%s', count($violations), PHP_EOL));
+    fwrite(STDERR, sprintf('check-source-files: %d violation(s).%s', count($violations), PHP_EOL));
     exit(1);
 }
 

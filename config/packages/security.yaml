@@ -1,4 +1,5 @@
-# Logowanie Właściciela hasłem albo Kluczem (ADR 0003): jeden użytkownik ze zmiennych środowiskowych, bez kont i bez nazwy do wpisania.
+# The Owner's login with a password or a Security Key (ADR 0003): one user from environment variables, no accounts and
+# no name to enter.
 security:
     password_hashers:
         App\Owner\Owner: auto
@@ -12,8 +13,9 @@ security:
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
         main:
-            # Aplikacja nie używa sesji (CSRF też jest bezstanowy, csrf.yaml): Właściciela przez 90 dni niesie samo podpisane
-            # ciasteczko remember-me (ADR 0003), więc zapora nie zakłada sesji ani nie daje Gościowi ciasteczka sesji.
+            # The application uses no session (CSRF is stateless too, csrf.yaml): for 90 days only the
+            # signed remember-me cookie carries the Owner (ADR 0003), so the firewall neither starts a
+            # session nor gives a Guest a session cookie.
             stateless: true
             provider: owner
             custom_authenticators:
@@ -23,9 +25,11 @@ security:
             remember_me:
                 secret: '%kernel.secret%'
                 name: !php/const App\Owner\OwnerAuthenticator::REMEMBER_ME_COOKIE
-                # 90 dni liczone od ostatniej wizyty: każde rozpoznanie ciasteczka wystawia nowe.
+                # 90 days from the last visit: every time the cookie is recognised, a new one is
+                # issued.
                 lifetime: 7776000
-                # Nowy hash hasła albo zmiana Klucza unieważnia podpis, więc wylogowuje wszystkie urządzenia.
+                # A new password hash or a changed Security Key invalidates the signature, so it logs
+                # out all devices.
                 signature_properties: [password, securityKey]
             login_throttling:
                 limiter: App\Owner\OwnerLoginRateLimiter

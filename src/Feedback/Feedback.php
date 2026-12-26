@@ -6,23 +6,24 @@ use App\Health\CheckResult;
 use App\Health\ServiceCheck;
 use App\Kernel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Zgłaszanie uwag do aplikacji jako issue w GitHubie (ADR 0001).
- * Bez danych nastawów, bo repozytorium jest publiczne.
+ * Reports feedback on the application as an issue on GitHub (ADR 0001).
+ * Without any batch data, because the repository is public.
  *
- * Klient `github.client` (config/packages/framework.yaml) ma adres API, nagłówki GitHuba i limit czasu;
- * w testach zastępuje go udawane API (tests/Fake/GitHubApi.php).
+ * The `github.client` client (config/packages/framework.yaml) has the API address, GitHub headers and timeout; in
+ * tests a fake API replaces it (tests/Fake/GitHubApi.php).
  */
 final class Feedback implements ServiceCheck
 {
     public const REPOSITORY = 'trusek/Batchbook';
     public const LABEL = 'needs-triage';
 
-    /** Token GitHuba, który wygaśnie w ciągu tylu dni, trzeba już wymienić. */
+    /** A GitHub token that expires within this many days already needs replacing. */
     public const TOKEN_EXPIRY_WARNING_DAYS = 14;
 
     public function __construct(
@@ -39,10 +40,10 @@ final class Feedback implements ServiceCheck
     }
 
     /**
-     * Sprawdza token bez zakładania issue: odczyt repozytorium REPOSITORY.
-     * Uprawnień tokena nie sprawdza: repozytorium jest publiczne,
-     * więc odczyt udaje się każdym ważnym tokenem, a zapisu issue nie da się sprawdzić bez zapisu.
-     * 403/404 (np. repozytorium zmienione na prywatne) to brak uprawnień.
+     * Checks the token without creating an issue: reads the REPOSITORY repository.
+     * It does not check the token's permissions: the repository is public, so any valid token can read it, and
+     * writing issues cannot be checked without writing one.
+     * 403/404 (e.g. the repository was made private) means no permission.
      */
     public function check(\DateTimeImmutable $now): CheckResult
     {
@@ -64,18 +65,18 @@ final class Feedback implements ServiceCheck
         }
 
         if (null === $expiresAt) {
-            return CheckResult::working('Token działa.');
+            return CheckResult::working(new TranslatableMessage('The token works.'));
         }
         $expires = $expiresAt->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->format('d.m.Y');
         if ($expiresAt < $now->modify(sprintf('+%d days', self::TOKEN_EXPIRY_WARNING_DAYS))) {
-            return CheckResult::failing(sprintf('Token wygasa %s. Wygeneruj nowy token i podmień GITHUB_TOKEN w .env (instrukcja w README).', $expires));
+            return CheckResult::failing(new TranslatableMessage('The token expires on %date%. Generate a new token and replace GITHUB_TOKEN in .env (instructions in README).', ['%date%' => $expires]));
         }
 
-        return CheckResult::working(sprintf('Token działa, wygasa %s.', $expires));
+        return CheckResult::working(new TranslatableMessage('The token works and expires on %date%.', ['%date%' => $expires]));
     }
 
     /**
-     * Data wygaśnięcia z nagłówka GitHuba, np. „2026-04-22 06:31:31 UTC”; null dla tokenów bez daty.
+     * The expiry date from GitHub's header, e.g. "2026-04-22 06:31:31 UTC"; null for tokens without one.
      *
      * @param array<string, list<string>> $headers
      */
@@ -97,7 +98,7 @@ final class Feedback implements ServiceCheck
             return FeedbackResult::failed(FeedbackFailure::NotConfigured);
         }
 
-        $footer = sprintf('Zgłoszono z: `%s`', $pagePath);
+        $footer = sprintf('Reported from: `%s`', $pagePath);
         $description = trim($description);
 
         try {
@@ -124,8 +125,8 @@ final class Feedback implements ServiceCheck
     }
 
     /**
-     * 403 z wyczerpanym limitem zapytań
-     * (x-ratelimit-remaining: 0) to chwilowa niedostępność, nie brak uprawnień.
+     * 403 with the request limit used up (x-ratelimit-remaining: 0) means temporary unavailability, not a
+     * missing permission.
      */
     private static function failureFor(ResponseInterface $response): FeedbackFailure
     {

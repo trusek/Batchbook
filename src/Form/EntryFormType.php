@@ -12,14 +12,16 @@ use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Używany jako szybki wpis na stronie nastawu
- * (nazwa domyślna: entry[...]) i jako edycja wpisu w miejscu (nazwa entry_edit[...]).
- * Opcja focus_note daje autofocus w notatce; na stronie ma go tylko jeden formularz.
- * Opcja with_status dodaje pole Status, które ma tylko edycja: przy dodawaniu status wynika z daty.
+ * Used as the quick entry on the batch page (default name: entry[...]) and for editing an entry in place (name
+ * entry_edit[...]).
+ * The focus_note option puts autofocus on the note; only one form on a page has it.
+ * The with_status option adds the Status field, which only editing has: when adding, the status follows from the
+ * date.
  *
  * @extends AbstractType<Entry>
  */
@@ -33,17 +35,17 @@ final class EntryFormType extends AbstractType
     {
         $builder
             ->add('occurredAt', DateType::class, [
-                'label' => 'Data',
+                'label' => new TranslatableMessage('Date'),
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
-                'invalid_message' => 'Podaj poprawną datę.',
+                'invalid_message' => 'Enter a valid date.',
             ]);
 
         if ($options['with_status']) {
             $builder->add('status', EnumType::class, [
-                'label' => 'Status wpisu',
+                'label' => new TranslatableMessage('Entry status'),
                 'class' => EntryStatus::class,
-                'choice_label' => static fn (EntryStatus $status): string => $status->label(),
+                'choice_label' => static fn (EntryStatus $status): TranslatableMessage => $status->label(),
                 'placeholder' => false,
                 'constraints' => [new Callback($this->rejectDoneInFuture(...))],
             ]);
@@ -51,20 +53,22 @@ final class EntryFormType extends AbstractType
 
         $builder
             ->add('note', TextareaType::class, [
-                'label' => 'Notatka',
+                'label' => new TranslatableMessage('Note'),
                 'attr' => ['rows' => 4, 'autofocus' => $options['focus_note']],
             ]);
     }
 
     /**
-     * Przy polu Status, bo komunikat podpowiada zmianę statusu. Wpis ma już wtedy dane z formularza.
+     * On the Status field, because the message suggests changing the status. The entry already has the form
+     * data by then.
      */
     private function rejectDoneInFuture(mixed $status, ExecutionContextInterface $context): void
     {
         $root = $context->getRoot();
         $entry = $root instanceof FormInterface ? $root->getData() : null;
         if ($entry instanceof Entry && $entry->isDoneInFuture($this->calendar)) {
-            $context->addViolation('Wpis zrobiony nie może mieć daty późniejszej niż dziś. Jeśli to plan, zmień status na zaplanowany.');
+            // The object is only for the tool that finds texts to translate; it does not see a plain string here.
+            $context->addViolation(new TranslatableMessage('A done entry cannot be dated later than today. If it is a plan, change the status to planned.', domain: 'validators'));
         }
     }
 

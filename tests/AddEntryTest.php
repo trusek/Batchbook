@@ -6,22 +6,22 @@ final class AddEntryTest extends AppWebTestCase
 {
     public function testEntryWithTodaysDateAppearsInJournal(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-15');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-15');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('dodano 3 g pożywki');
+        $crawler = $this->addEntry('added 3 g of nutrient');
 
         self::assertSame([
-            ['15.03.2026', 'dodano 3 g pożywki'],
+            ['15.03.2026', 'added 3 g of nutrient'],
         ], $this->journal($crawler));
     }
 
     public function testFormAsksOnlyForDateDefaultingToTodayWithFocusOnNote(): void
     {
         $this->setNow('2026-03-18 09:41:37');
-        $this->addBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
 
-        $crawler = $this->openBatch('Wino z aronii');
+        $crawler = $this->openBatch('Chokeberry wine');
 
         self::assertSame('2026-03-18', $crawler->filter('[name="entry[occurredAt]"]')->attr('value'));
         self::assertSame('date', $crawler->filter('[name="entry[occurredAt]"]')->attr('type'));
@@ -30,99 +30,99 @@ final class AddEntryTest extends AppWebTestCase
     }
 
     /**
-     * Na telefonie notatka z jednym wierszem nie mieści dłuższego wpisu (#74).
+     * On a phone, a note with one row does not fit a longer entry (#74).
      */
     public function testNoteFieldShowsAtLeastFourRows(): void
     {
-        $this->addBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
 
-        $crawler = $this->openBatch('Wino z aronii');
+        $crawler = $this->openBatch('Chokeberry wine');
 
         self::assertGreaterThanOrEqual(4, (int) $crawler->filter('textarea[name="entry[note]"]')->attr('rows'));
     }
 
     public function testEntrySavedWithDateOnlyLandsInJournalWithThatDate(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('dodano cukier', '2026-03-08');
+        $crawler = $this->addEntry('added sugar', '2026-03-08');
 
-        self::assertSame([['08.03.2026', 'dodano cukier']], $this->journal($crawler));
+        self::assertSame([['08.03.2026', 'added sugar']], $this->journal($crawler));
         self::assertSame('2026-03-08', $crawler->filter('[data-entry-occurred-at]')->attr('datetime'));
     }
 
     public function testBackdatedEntryLandsInChronologicalPlace(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->addEntry('zlano znad osadu');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->addEntry('racked off the lees');
 
-        $crawler = $this->addEntry('dodano cukier', '2026-03-08');
+        $crawler = $this->addEntry('added sugar', '2026-03-08');
 
         self::assertSame([
-            ['15.03.2026', 'zlano znad osadu'],
-            ['08.03.2026', 'dodano cukier'],
-            ['01.03.2026', 'nastawiono'],
+            ['15.03.2026', 'racked off the lees'],
+            ['08.03.2026', 'added sugar'],
+            ['01.03.2026', 'started'],
         ], $this->journal($crawler));
     }
 
     public function testEntriesOfTheSameDayShowLaterAddedFirst(): void
     {
-        $this->addBatch('Piwo pszeniczne', 'beer');
-        $this->openBatch('Piwo pszeniczne');
-        $this->addEntry('pierwszy', '2026-03-10');
+        $this->addBatch('Wheat beer', 'beer');
+        $this->openBatch('Wheat beer');
+        $this->addEntry('first', '2026-03-10');
         $this->setNow('2026-03-15 12:05');
-        $this->addEntry('drugi', '2026-03-10');
+        $this->addEntry('second', '2026-03-10');
 
-        $crawler = $this->addEntry('trzeci', '2026-03-10');
+        $crawler = $this->addEntry('third', '2026-03-10');
 
-        self::assertSame(['trzeci', 'drugi', 'pierwszy'], array_column($this->journal($crawler), 1));
+        self::assertSame(['third', 'second', 'first'], array_column($this->journal($crawler), 1));
     }
 
     public function testBatchWithoutStartDateAcceptsEntries(): void
     {
-        $this->addBatch('Piwo bez daty', 'beer', '');
-        $this->openBatch('Piwo bez daty');
+        $this->addBatch('Beer without a date', 'beer', '');
+        $this->openBatch('Beer without a date');
 
-        $crawler = $this->addEntry('zadano drożdże', '2026-03-14');
+        $crawler = $this->addEntry('pitched yeast', '2026-03-14');
 
-        self::assertSame([['14.03.2026', 'zadano drożdże']], $this->journal($crawler));
+        self::assertSame([['14.03.2026', 'pitched yeast']], $this->journal($crawler));
     }
 
     public function testBlankNoteIsRejectedWithErrorAtField(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
         $crawler = $this->addEntry("  \n ");
 
         self::assertResponseStatusCodeSame(422);
         $noteRow = $crawler->filter('#entry_note')->ancestors()->first();
-        self::assertStringContainsString('Wpisz notatkę.', $noteRow->text());
-        self::assertSame([], $this->journal($this->openBatch('Wino z aronii')));
+        self::assertStringContainsString('Enter a note.', $noteRow->text());
+        self::assertSame([], $this->journal($this->openBatch('Chokeberry wine')));
     }
 
     public function testMissingDateIsRejected(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry('bez daty', '');
+        $crawler = $this->addEntry('without a date', '');
 
         self::assertResponseStatusCodeSame(422);
         $dateRow = $crawler->filter('#entry_occurredAt')->ancestors()->first();
-        self::assertStringContainsString('Podaj datę wpisu.', $dateRow->text());
+        self::assertStringContainsString('Enter the entry date.', $dateRow->text());
     }
 
     public function testNoteKeepsLineBreaks(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
 
-        $crawler = $this->addEntry("zlano do balonu\nBlg 6");
+        $crawler = $this->addEntry("racked into a demijohn\nBlg 6");
 
-        self::assertMatchesRegularExpression('#zlano do balonu<br\s*/?>\s*Blg 6#', $crawler->filter('[data-entry-note]')->html());
+        self::assertMatchesRegularExpression('#racked into a demijohn<br\s*/?>\s*Blg 6#', $crawler->filter('[data-entry-note]')->html());
     }
 }

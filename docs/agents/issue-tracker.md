@@ -9,12 +9,12 @@ Issues and specs live in GitHub Issues of `trusek/Batchbook`. Use the `gh` CLI f
 - **Triage state**: a label from `triage-labels.md`.
 - **Comments and conversation history**: issue comments (`gh issue comment <n> --body-file <file>`).
 - **Branch**: one per ticket, from fresh `origin/main`, named `<kind>/<n>-<slug>`: `feature/12-soft-delete-filter`, `adr/37-feedback-github`, `retro/12-ci`, `deploy/29-home-server`, `docs/9-dev-environment`. Before starting, check that the branch you're on is not an already merged one (`gh pr list --head <branch> --state all`).
-- **Changelog**: a PR with a notable change adds it to "Unreleased" in `CHANGELOG.md`, by the rules at the top of that file. Exception: until version 1.0 is released, leave „Initial release” alone.
+- **Changelog**: a PR with a notable change adds it to "Unreleased" in `CHANGELOG.md`, by the rules at the top of that file. Exception: until version 1.0 is released, leave "Initial release" alone.
 - **Closing**: the PR that implements a ticket says `Closes #N` in its body; merging it into `main` closes the ticket. Close by hand (`gh issue close <n> --comment "<commit or reason>"`) only for work that lands without a PR.
 
 ## When a skill says "publish to the issue tracker"
 
-`gh issue create --title "<title>" --body-file <file> --label <label>`. Write the body to a file first; Polish text and Markdown survive that way.
+`gh issue create --title "<title>" --body-file <file> --label <label>`. Write the body to a file first; Markdown and non-ASCII characters survive that way.
 
 ## When a skill says "fetch the relevant ticket"
 

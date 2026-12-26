@@ -8,8 +8,8 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * Funkcja `sidebar_batches()` dla paska bocznego w templates/_sidebar.html.twig,
- * żeby kontrolery nie musiały przekazywać listy nastawów do każdego widoku.
+ * The `sidebar_batches()` function for the sidebar in templates/_sidebar.html.twig, so controllers do not have to
+ * pass the batch list to every view.
  */
 final class SidebarExtension extends AbstractExtension
 {

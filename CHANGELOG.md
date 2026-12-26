@@ -2,14 +2,25 @@
 
 All notable changes to the application are documented in this file.
 
-The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/). A **Version** (*Wersja* in [`GLOSSARY.md`](GLOSSARY.md)) is numbered MAJOR.MINOR; the project does not follow semantic versioning, the Owner decides how significant the changes are.
+The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/). A **Version** ([`GLOSSARY.md`](GLOSSARY.md)) is numbered MAJOR.MINOR; the project does not follow semantic versioning, the Owner decides how significant the changes are.
 
 - Sections, in this order, skipping empty ones: Added, Changed, Deprecated, Removed, Fixed, Security.
-- A change goes into "Unreleased" together with its code, in the same PR. On release, "Unreleased" becomes the entry of the new Version ([workflow](docs/wydania.md#wydanie-nowej-wersji)).
-- Write for people: in English, including UI names, using the English code names from the glossary where it gives them (Batch, Entry, Reminder), with a link to the issue or PR. Skip changes that do not matter for using or deploying the application (tests, refactoring).
+- A change goes into "Unreleased" together with its code, in the same PR. On release, "Unreleased" becomes the entry of the new Version ([workflow](docs/releases.md#releasing-a-new-version)).
+- Write for people: in English, including UI names, using the terms from the glossary (Batch, Entry, Reminder), with a link to the issue or PR. Skip changes that do not matter for using or deploying the application (tests, refactoring).
 - An item that changes the database names its migration (`VersionYYYYMMDDHHMMSS`): the decision about the database when returning to a previous Version depends on it.
 
 ## [Unreleased]
+
+### Added
+
+- The interface is in English, with a language switch (English/Polish) in the sidebar. The browser remembers the choice for a year.
+- `APP_LOCALE` in `app.env` sets the default language of the interface and the language of Discord messages. Empty means English (`en`); set `pl` to keep Polish.
+
+### Changed
+
+- Page addresses are in English, and the old ones redirect to them. The Discord click address is now `/discord/clicks`; the old `/discord/klikniecia` keeps working, so the Discord developer portal needs no change.
+- Logs, command output and new issues created from Report feedback are in English.
+- Deploying this change logs out all devices once, because the login cookie was renamed.
 
 ### Fixed
 

@@ -1,17 +1,17 @@
-# Aplikacja z danymi demo (#14): osobny projekt Compose "<katalog>-demo" (np. wino2-demo) z wlasnym,
-# wyrzucalnym wolumenem bazy, wiec baza dev (projekt "<katalog>") zostaje nietknieta, a demo
-# kazdej kopii roboczej (np. worktree agenta) jest osobne.
+# App with demo data (#14): a separate Compose project "<directory>-demo" (e.g. wino2-demo) with its own,
+# disposable database volume, so the dev database (project "<directory>") stays untouched and the demo
+# of every working copy (e.g. an agent's worktree) is separate.
 #
-# Uzycie (PowerShell, przy uruchomionym Docker Desktop):
-#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1            # start na wolnym porcie + dane demo
-#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1 -Port 8090 # start na podanym porcie
-#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1 -Down      # zatrzymanie i usuniecie wolumenu
+# Usage (PowerShell, with Docker Desktop running):
+#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1            # start on a free port + demo data
+#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1 -Port 8090 # start on the given port
+#   powershell -ExecutionPolicy Bypass -File bin\demo.ps1 -Down      # stop and remove the volume
 #
-# Kazde uruchomienie wypelnia baze od nowa (app:seed-demo --force): daty demo
-# liczone sa od biezacej chwili, wiec plany i aktywnosc zawsze sa aktualne.
+# Every run fills the database from scratch (app:seed-demo --force): demo dates
+# are counted from the current moment, so plans and activity are always up to date.
 #
-# Uwaga: komunikaty sa bez polskich znakow, bo PowerShell 5.1 czyta plik
-# bez BOM jako ANSI.
+# Note: this file is ASCII only, because PowerShell 5.1 reads a file
+# without a BOM as ANSI.
 
 param(
     [int]$Port = 0,
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 $Project = (Split-Path $Root -Leaf).ToLower() + '-demo'
 
-# PowerShell 5.1 nie przerywa skryptu, gdy program zewnetrzny zwroci blad.
+# PowerShell 5.1 does not stop the script when an external program returns an error.
 function Invoke-Native {
     param([string]$Exe, [string[]]$Arguments)
     & $Exe @Arguments
@@ -56,8 +56,8 @@ try {
 
     Invoke-Native docker @('compose', '-p', $Project, 'up', '-d', '--build')
 
-    # Entrypoint wykonuje migracje przed startem serwera, wiec odpowiedz HTTP
-    # oznacza gotowy schemat bazy. Pierwsze zadanie w dev buduje cache.
+    # The entrypoint runs the migrations before the server starts, so an HTTP response
+    # means the database schema is ready. The first request in dev builds the cache.
     Write-Host "Waiting for $Url ..."
     $deadline = (Get-Date).AddMinutes(3)
     while ($true) {

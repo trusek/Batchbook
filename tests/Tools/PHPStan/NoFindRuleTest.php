@@ -11,7 +11,7 @@ use PHPStan\Testing\RuleTestCase;
  */
 final class NoFindRuleTest extends RuleTestCase
 {
-    private const MESSAGE = 'find() bierze encję z mapy tożsamości z pominięciem SoftDeleteFilter: użyj findOneBy([\'id\' => …]) (docs/adr/0002-miekkie-usuwanie-przez-filtr-doctrine.md).';
+    private const MESSAGE = 'find() takes the entity from the identity map, bypassing SoftDeleteFilter: use findOneBy([\'id\' => ...]) (docs/adr/0002-soft-delete-via-doctrine-filter.md).';
 
     protected function getRule(): Rule
     {

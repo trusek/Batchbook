@@ -9,50 +9,50 @@ final class DeleteEntryTest extends AppWebTestCase
     use EntryEditing;
 
     /**
-     * Scenariusz 5 (Poprawka): gdy edytuję lub usunę wpis, wtedy dziennik się aktualizuje, a usunięty wpis znika.
+     * Scenario 5 (Correction): when I edit or delete an entry, the journal updates and the deleted entry disappears.
      */
     public function testEditingAndDeletingEntriesUpdatesJournal(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->addEntry('pomyłka', '2026-03-10');
-        $this->addEntry('dodano cukier', '2026-03-14');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->addEntry('mistake', '2026-03-10');
+        $this->addEntry('added sugar', '2026-03-14');
 
-        $this->editEntry('dodano cukier', ['entry_edit[occurredAt]' => '2026-03-05']);
-        $this->deleteEntry('pomyłka');
+        $this->editEntry('added sugar', ['entry_edit[occurredAt]' => '2026-03-05']);
+        $this->deleteEntry('mistake');
 
         self::assertResponseRedirects(null, 303);
         self::assertSame([
-            ['05.03.2026', 'dodano cukier'],
-            ['01.03.2026', 'nastawiono'],
+            ['05.03.2026', 'added sugar'],
+            ['01.03.2026', 'started'],
         ], $this->journal($this->client->followRedirect()));
     }
 
     public function testDeleteIsOfferedOnlyInEntryEditNextToSaveAndCancel(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $page = $this->addEntry('pomyłka');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $page = $this->addEntry('mistake');
 
-        self::assertCount(0, $page->filter('main form[action$="/usun"]'), 'Wiersz dziennika nie ma przycisku usuwania.');
+        self::assertCount(0, $page->filter('main form[action$="/delete"]'), 'A journal row has no delete button.');
 
-        $edit = $this->openEntryEdit('pomyłka');
-        $frameId = $this->entryWithNote($page, 'pomyłka')->closest('turbo-frame')?->attr('id');
+        $edit = $this->openEntryEdit('mistake');
+        $frameId = $this->entryWithNote($page, 'mistake')->closest('turbo-frame')?->attr('id');
         $frame = $edit->filter(sprintf('turbo-frame[id="%s"]', $frameId));
 
-        self::assertCount(1, $frame->selectButton('Usuń wpis'));
-        self::assertCount(1, $frame->selectButton('Zapisz'));
-        self::assertCount(1, $frame->selectLink('Anuluj'));
+        self::assertCount(1, $frame->selectButton('Delete entry'));
+        self::assertCount(1, $frame->selectButton('Save'));
+        self::assertCount(1, $frame->selectLink('Cancel'));
     }
 
     public function testDeleteButtonAsksForConfirmationAndRefreshesJournal(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $page = $this->addEntry('pomyłka');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $page = $this->addEntry('mistake');
 
-        $form = $this->entryDeleteForm('pomyłka');
+        $form = $this->entryDeleteForm('mistake');
 
         self::assertSame('post', strtolower($form->getMethod()));
         $formNode = $form->getFormNode();
@@ -63,60 +63,60 @@ final class DeleteEntryTest extends AppWebTestCase
 
     public function testDeletedEntryDoesNotCountTowardLastEntryDate(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->addBatch('Miód z lipy', 'wine', '2026-02-01');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->addEntry('pomyłka', '2026-03-14');
-        $this->openBatch('Miód z lipy');
-        $this->addEntry('jedyny wpis, pomyłka', '2026-03-02');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->addBatch('Linden mead', 'wine', '2026-02-01');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->addEntry('mistake', '2026-03-14');
+        $this->openBatch('Linden mead');
+        $this->addEntry('only entry, a mistake', '2026-03-02');
 
-        $this->deleteEntry('jedyny wpis, pomyłka');
-        $this->openBatch('Wino z aronii');
-        $this->deleteEntry('pomyłka');
+        $this->deleteEntry('only entry, a mistake');
+        $this->openBatch('Chokeberry wine');
+        $this->deleteEntry('mistake');
 
         $list = $this->client->request('GET', '/');
-        self::assertSame(['Wino z aronii' => '01.03.2026', 'Miód z lipy' => ''], $this->lastEntryDates($list));
+        self::assertSame(['Chokeberry wine' => '01.03.2026', 'Linden mead' => ''], $this->lastEntryDates($list));
     }
 
     public function testDeleteWithoutValidCsrfTokenIsRejected(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('ważny wpis');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('important entry');
 
-        $this->deleteEntry('ważny wpis', ['_csrf_token' => 'zly-token']);
+        $this->deleteEntry('important entry', ['_csrf_token' => 'bad-token']);
 
         self::assertResponseStatusCodeSame(403);
-        self::assertSame(['ważny wpis'], array_column($this->journal($this->openBatch('Wino z aronii')), 1));
+        self::assertSame(['important entry'], array_column($this->journal($this->openBatch('Chokeberry wine')), 1));
     }
 
     public function testDeleteRequestWithoutTokenIsRejected(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('ważny wpis');
-        $deleteUrl = $this->entryDeleteForm('ważny wpis')->getUri();
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('important entry');
+        $deleteUrl = $this->entryDeleteForm('important entry')->getUri();
 
         $this->client->request('POST', $deleteUrl);
 
         self::assertResponseStatusCodeSame(403);
-        self::assertSame(['ważny wpis'], array_column($this->journal($this->openBatch('Wino z aronii')), 1));
+        self::assertSame(['important entry'], array_column($this->journal($this->openBatch('Chokeberry wine')), 1));
     }
 
     public function testEditingOrDeletingDeletedEntryShowsBatchNotFoundPage(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $page = $this->addEntry('pomyłka');
-        $editUrl = $this->entryWithNote($page, 'pomyłka')->selectLink('Edytuj wpis')->link()->getUri();
-        $deleteForm = $this->entryDeleteForm('pomyłka');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $page = $this->addEntry('mistake');
+        $editUrl = $this->entryWithNote($page, 'mistake')->selectLink('Edit entry')->link()->getUri();
+        $deleteForm = $this->entryDeleteForm('mistake');
 
         $this->client->submit($deleteForm);
 
         $this->client->request('GET', $editUrl);
         $this->assertBatchNotFoundPage();
-        $this->client->request('POST', $editUrl, ['entry_edit' => ['note' => 'poprawka']]);
+        $this->client->request('POST', $editUrl, ['entry_edit' => ['note' => 'correction']]);
         $this->assertBatchNotFoundPage();
         $this->client->submit($deleteForm);
         $this->assertBatchNotFoundPage();
@@ -124,12 +124,12 @@ final class DeleteEntryTest extends AppWebTestCase
 
     public function testDeletingEntryOfDeletedBatchShowsBatchNotFoundPage(): void
     {
-        $this->addBatch('Pomyłka');
-        $this->openBatch('Pomyłka');
-        $this->addEntry('wpis');
-        $deleteForm = $this->entryDeleteForm('wpis');
+        $this->addBatch('Mistake');
+        $this->openBatch('Mistake');
+        $this->addEntry('entry');
+        $deleteForm = $this->entryDeleteForm('entry');
 
-        $this->deleteBatch('Pomyłka');
+        $this->deleteBatch('Mistake');
 
         $this->client->submit($deleteForm);
         $this->assertBatchNotFoundPage();
@@ -137,6 +137,6 @@ final class DeleteEntryTest extends AppWebTestCase
 
     private function entryDeleteForm(string $note): Form
     {
-        return $this->openEntryEdit($note)->selectButton('Usuń wpis')->form();
+        return $this->openEntryEdit($note)->selectButton('Delete entry')->form();
     }
 }

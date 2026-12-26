@@ -3,10 +3,10 @@
 namespace App\Tools\SourceFiles;
 
 /**
- * Sprawdza pliki źródłowe projektu pod kątem błędów, których nie łapią lintery.
+ * Checks the project's source files for errors that linters do not catch.
  *
- * - BOM na początku plików *.php, *.twig, *.yaml/*.yml (PHP z BOM nie działa).
- * - Twig: litera poprzedzona pojedynczym backslashem w formacie date(), np. date('Y-m-d\TH:i').
+ * - BOM at the start of *.php, *.twig, *.yaml/*.yml files (PHP with a BOM does not work).
+ * - Twig: a letter preceded by a single backslash in a date() format, e.g. date('Y-m-d\TH:i').
  */
 final class SourceFileChecker
 {
@@ -14,11 +14,11 @@ final class SourceFileChecker
 
     private const EXTENSIONS = ['php', 'twig', 'yaml', 'yml'];
 
-    /** Katalogi z kodem spoza projektu albo generowanym. */
+    /** Directories with code from outside the project or generated code. */
     private const SKIPPED_DIRECTORIES = ['.git', 'vendor', 'var', 'node_modules'];
 
     /**
-     * @return list<string> naruszenia „ścieżka: opis”, posortowane po ścieżce
+     * @return list<string> violations as "path: description", sorted by path
      */
     public function check(string $root): array
     {
@@ -30,12 +30,12 @@ final class SourceFileChecker
             $contents = (string) file_get_contents($path);
 
             if (str_starts_with($contents, self::BOM)) {
-                $violations[] = sprintf('%s: BOM na początku pliku.', $relativePath);
+                $violations[] = sprintf('%s: BOM at the start of the file.', $relativePath);
             }
 
             if (str_ends_with($relativePath, '.twig')) {
                 foreach ($this->twigDateEscapes($contents) as [$line, $letter]) {
-                    $violations[] = sprintf('%s:%d: w formacie date() pojedynczy backslash znika; pisz \\\\%s zamiast \\%3$s.', $relativePath, $line, $letter);
+                    $violations[] = sprintf('%s:%d: a single backslash in a date() format disappears; write \\\\%s instead of \\%3$s.', $relativePath, $line, $letter);
                 }
             }
         }
@@ -44,10 +44,10 @@ final class SourceFileChecker
     }
 
     /**
-     * Twig zjada pojedynczy backslash w literale, więc date('Y-m-d\TH:i')
-     * wypisuje strefę zamiast litery T. Escape w formacie wymaga \\.
+     * Twig swallows a single backslash in a literal, so date('Y-m-d\TH:i')
+     * prints the time zone instead of the letter T. An escape in the format needs \\.
      *
-     * @return list<array{int, string}> [numer linii, litera po backslashu]
+     * @return list<array{int, string}> [line number, letter after the backslash]
      */
     private function twigDateEscapes(string $contents): array
     {
@@ -60,7 +60,7 @@ final class SourceFileChecker
 
         $escapes = [];
         foreach ($matches as $match) {
-            // Pary „\x” od lewej: „\\” to escape backslasha, „\T” to escape zjedzony przez Twiga.
+            // "\x" pairs from the left: "\\" is an escaped backslash, "\T" is an escape swallowed by Twig.
             preg_match_all('/\\\\(.)/s', $match[2][0], $pairs);
             foreach ($pairs[1] as $escaped) {
                 if (ctype_alpha($escaped)) {
@@ -73,7 +73,7 @@ final class SourceFileChecker
     }
 
     /**
-     * @return iterable<string, string> pełna ścieżka => ścieżka względem $root
+     * @return iterable<string, string> full path => path relative to $root
      */
     private function files(string $root): iterable
     {

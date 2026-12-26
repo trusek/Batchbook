@@ -11,8 +11,8 @@ use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\ObjectType;
 
 /**
- * Miękkie usuwanie pilnuje SoftDeleteFilter, a find() go omija: gdy encja jest już w mapie tożsamości,
- * wraca bez zapytania, więc także usunięta. Zakazuje find() na repozytoriach i menedżerze encji.
+ * Soft delete is guarded by SoftDeleteFilter, and find() bypasses it: when the entity is already in the identity map,
+ * it is returned without a query, so also a deleted one. Forbids find() on repositories and the entity manager.
  *
  * @implements Rule<Node\Expr\MethodCall>
  */
@@ -35,7 +35,7 @@ final class NoFindRule implements Rule
         foreach (self::RECEIVERS as $class) {
             if ((new ObjectType($class))->isSuperTypeOf($receiver)->yes()) {
                 return [
-                    RuleErrorBuilder::message('find() bierze encję z mapy tożsamości z pominięciem SoftDeleteFilter: użyj findOneBy([\'id\' => …]) (docs/adr/0002-miekkie-usuwanie-przez-filtr-doctrine.md).')
+                    RuleErrorBuilder::message('find() takes the entity from the identity map, bypassing SoftDeleteFilter: use findOneBy([\'id\' => ...]) (docs/adr/0002-soft-delete-via-doctrine-filter.md).')
                         ->identifier('app.noFind')
                         ->build(),
                 ];

@@ -5,8 +5,8 @@ namespace App\Tests\Fake;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Wszystkie żądania HTTP aplikacji w środowisku test (framework.http_client.mock_response_factory).
- * Żądanie do innego hosta kończy test błędem, więc żaden test nie łączy się z prawdziwą usługą.
+ * All HTTP requests of the application in the test environment (framework.http_client.mock_response_factory).
+ * A request to any other host fails the test, so no test connects to a real service.
  */
 final class ExternalHttp
 {
@@ -22,7 +22,7 @@ final class ExternalHttp
             DiscordWebhook::HOST => str_starts_with((string) parse_url($url, \PHP_URL_PATH), DiscordBotApi::PATH_PREFIX)
                 ? (new DiscordBotApi())($method, $url, $options)
                 : (new DiscordWebhook())($method, $url, $options),
-            default => throw new \LogicException(sprintf('Test wysłał żądanie do nieznanego hosta: %s %s', $method, $url)),
+            default => throw new \LogicException(sprintf('The test sent a request to an unknown host: %s %s', $method, $url)),
         };
     }
 }

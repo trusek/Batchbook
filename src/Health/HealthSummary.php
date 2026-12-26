@@ -2,9 +2,11 @@
 
 namespace App\Health;
 
+use Symfony\Contracts\Translation\TranslatorInterface;
+
 final readonly class HealthSummary
 {
-    /** Wynik starszy niż tyle godzin jest nieaktualny: codzienne sprawdzenie (cron) nie działa. */
+    /** A result older than this many hours is out of date: the daily check (cron) does not work. */
     public const MAX_AGE_HOURS = 48;
 
     /**
@@ -46,38 +48,41 @@ final readonly class HealthSummary
     }
 
     /**
-     * @return list<ServiceStatus> usługi, które nie działają, w kolejności Service::cases()
+     * @return list<ServiceStatus> services that do not work, in the order of Service::cases()
      */
     public function failing(): array
     {
         return array_values(array_filter($this->statuses, static fn (ServiceStatus $s): bool => !$s->working));
     }
 
+    /**
+     * In English, for the command output.
+     */
     public function failingLabels(): string
     {
-        return implode(', ', array_map(static fn (ServiceStatus $s): string => $s->service->label(), $this->failing()));
+        return implode(', ', array_map(static fn (ServiceStatus $s): string => $s->service->label()->getMessage(), $this->failing()));
     }
 
-    public function message(?string $detailsUrl): ?string
+    public function message(?string $detailsUrl, TranslatorInterface $translator): ?string
     {
         $failing = $this->failing();
         if ([] === $failing) {
             return null;
         }
 
-        $lines = [sprintf('**Stan usług: nie działa %d z %d**', \count($failing), \count($this->statuses))];
+        $lines = [sprintf('**%s**', $translator->trans('Service health: %failing% of %all% not working', ['%failing%' => \count($failing), '%all%' => \count($this->statuses)]))];
         foreach ($failing as $status) {
-            $lines[] = sprintf('• %s: %s', $status->service->label(), $status->detail);
+            $lines[] = sprintf('• %s: %s', $status->service->label()->trans($translator), $status->describe($translator));
         }
         if (null !== $detailsUrl) {
-            $lines[] = 'Szczegóły: '.$detailsUrl;
+            $lines[] = $translator->trans('Details: %url%', ['%url%' => $detailsUrl]);
         }
 
         return implode("\n", $lines);
     }
 
     /**
-     * Pulpit pokazuje komunikat o stanie usług, gdy nie wszystkie wiadomo, że działają.
+     * The dashboard shows a Service Health notice unless all services are known to work.
      */
     public function needsNotice(): bool
     {

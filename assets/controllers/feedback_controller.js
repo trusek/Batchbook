@@ -1,15 +1,15 @@
 import { Controller } from '@hotwired/stimulus';
 
 /*
- * Dialog „Zgłoś uwagę” (templates/feedback/_dialog.html.twig).
- * Esc i powrót fokusu do przycisku obsługuje sam <dialog>.
+ * The "Report feedback" dialog (templates/feedback/_dialog.html.twig).
+ * <dialog> itself handles Esc and returning focus to the button.
  *
- * Gdy odpowiedź podmieni zawartość ramki, fokus przechodzi na pierwsze błędne pole albo na komunikat
- * ([data-feedback-focus]); inaczej zostałby na <body>. Po zamknięciu dialogu z wynikiem (założone issue)
- * kontroler usuwa komunikat i odkrywa pusty formularz wysłany razem z nim, żeby zgłosić kolejną uwagę.
+ * When a response replaces the content of the frame, focus moves to the first invalid field or to the message
+ * ([data-feedback-focus]); otherwise it would stay on <body>. After the dialog is closed with a result (issue created),
+ * the controller removes the message and reveals the empty form sent along with it, for reporting more feedback.
  *
  * <div data-controller="feedback">
- *     <button data-action="feedback#open">Zgłoś uwagę</button>
+ *     <button data-action="feedback#open">Report feedback</button>
  *     <dialog data-feedback-target="dialog" data-action="close->feedback#reset">
  *         <turbo-frame data-feedback-target="frame" data-action="turbo:frame-render->feedback#focusOutcome">…</turbo-frame>
  *     </dialog>
@@ -19,7 +19,8 @@ export default class extends Controller {
     static targets = ['dialog', 'frame'];
 
     connect() {
-        // Strona z odpowiedzią na zgłoszenie (bez ramki Turbo) ma dialog otwarty atrybutem open: pokaż go jako modalny.
+        // The page with the response to a report (no Turbo frame) has the dialog opened by the open
+        // attribute: show it as modal.
         if (this.dialogTarget.open) {
             this.dialogTarget.close();
             this.dialogTarget.showModal();

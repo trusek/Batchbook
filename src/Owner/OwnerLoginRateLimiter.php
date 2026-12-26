@@ -10,9 +10,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
- * Limit prób logowania z jednego IP (ADR 0003, framework.rate_limiter.owner_login), dla security.firewalls.main.login_throttling.
- * Domyślny limiter Symfony liczy też po nazwie użytkownika i ma luźniejszy limit na samo IP, a tu nazwy nie ma.
- * Za Tailscale Funnel IP klienta pochodzi z X-Forwarded-For (framework.trusted_proxies).
+ * The limit of login attempts from one IP (ADR 0003, framework.rate_limiter.owner_login), for
+ * security.firewalls.main.login_throttling.
+ * Symfony's default limiter also counts by username and has a looser limit for the IP alone, and there is no
+ * username here.
+ * Behind Tailscale Funnel the client's IP comes from X-Forwarded-For (framework.trusted_proxies).
  */
 final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
 {
@@ -24,9 +26,9 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
     }
 
     /**
-     * RateLimiter podaje koniec okna w UTC, a Właściciel i log widzą czas lokalny.
+     * RateLimiter gives the end of the window in UTC, while the Owner and the log see local time.
      *
-     * @return \DateTimeImmutable|null koniec okna, do którego logowanie z IP żądania jest zablokowane; null, gdy nie jest
+     * @return \DateTimeImmutable|null end of the window until which login from the IP of the request is blocked; null when it is not
      */
     public function blockedUntil(Request $request): ?\DateTimeImmutable
     {
@@ -36,7 +38,7 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
     }
 
     /**
-     * Nieudane próby w bieżącym oknie, licząc tę, która właśnie się nie udała.
+     * Failed attempts in the current window, counting the one that has just failed.
      */
     public function failures(Request $request): int
     {
@@ -46,8 +48,9 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
     }
 
     /**
-     * login_throttling obejmuje każdy authenticator zapory, także remember-me. Limit dotyczy tylko formularza logowania:
-     * inaczej czyjeś nieudane próby z tego samego IP (np. cała sieć domowa) wylogowałyby zapamiętanego Właściciela.
+     * login_throttling covers every authenticator of the firewall, including remember-me. The limit concerns
+     * only the login form: otherwise someone's failed attempts from the same IP (e.g. the whole home network)
+     * would log out a remembered Owner.
      */
     protected function getLimiters(Request $request): array
     {
@@ -55,7 +58,7 @@ final class OwnerLoginRateLimiter extends AbstractRequestRateLimiter
             return [];
         }
 
-        // Bez REMOTE_ADDR (tylko poza serwerem HTTP) takie próby dzielą jeden licznik.
+        // Without REMOTE_ADDR (only outside an HTTP server) such attempts share one counter.
         return [$this->limiterFactory->create($request->getClientIp() ?? '')];
     }
 }

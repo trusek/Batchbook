@@ -1,54 +1,54 @@
-# Dziennik nastawów
+# Batch journal
 
-Domowy dziennik produkcji wina i piwa: co, kiedy i z czym zostało nastawione oraz co się z tym później działo.
+A home journal of wine and beer making: what was started, when and with what, and what happened to it later.
 
-## Język
+## Terms
 
-**Nastaw** (kod: `Batch`):
-Jedna partia napoju w produkcji, od nastawienia do końca. Ma nazwę, typ, opcjonalną datę rozpoczęcia i opis.
-_Unikaj_: partia, warka, batch (w UI)
+**Batch** (Polish UI: *nastaw*):
+One lot of a drink in production, from the day it is started to the end. It has a name, a type, an optional start date and a description.
+_Avoid_: lot, brew, run
 
-**Typ nastawu** (kod: `BatchType`):
-Rodzaj napoju w nastawie: wino albo piwo. Miód pitny, cydr i podobne zapisujemy jako wino.
-_Unikaj_: kategoria, rodzaj
+**Batch type** (code: `BatchType`; Polish UI: *typ*):
+The kind of drink in the batch: wine or beer. Mead, cider and the like are recorded as wine.
+_Avoid_: category, kind
 
-**Wpis** (kod: `Entry`):
-Notatka z datą należąca do nastawu, w jednym ze statusów: **zaplanowany**, **zrobiony** albo **anulowany**. Wpis dodany z dzisiejszą lub wcześniejszą datą od razu jest zrobiony, a z późniejszą jest **Planem**.
-„Dziś” to zawsze dzień kalendarzowy w Polsce, niezależnie od tego, gdzie jest Właściciel, Gość czy serwer.
-_Unikaj_: notatka, log, wpis przyszły
+**Entry** (Polish UI: *wpis*):
+A dated note belonging to a batch, in one of the statuses: **planned**, **done** or **cancelled**. An entry added with today's or an earlier date is done straight away; one with a later date is a **Plan**.
+"Today" is always the calendar day in Poland, no matter where the Owner, the Guest or the server is.
+_Avoid_: note, log, future entry
 
-**Plan**:
-**Wpis** w statusie zaplanowany: czynność, którą Właściciel zamierza wykonać w danym dniu. Przestaje być planem dopiero, gdy Właściciel oznaczy go jako zrobiony (data zmienia się wtedy na dzień oznaczenia) albo anulowany; sam upływ czasu niczego nie zmienia.
-_Unikaj_: krok, zadanie, todo
+**Plan** (Polish UI: *plan*):
+An **Entry** in the planned status: something the Owner intends to do on a given day. It stops being a plan only when the Owner marks it as done (its date then changes to the day of marking) or cancelled; the mere passage of time changes nothing.
+_Avoid_: step, task, todo
 
-**Plan zaległy**:
-**Plan**, którego data już minęła, a który nie został ani zrobiony, ani anulowany.
-_Unikaj_: przeterminowany, spóźniony
+**Overdue Plan** (Polish UI: *zaległy*):
+A **Plan** whose date has already passed and which has been neither done nor cancelled.
+_Avoid_: expired, late
 
-**Dziennik**:
-Wszystkie wpisy nastawu ułożone chronologicznie, łącznie z anulowanymi.
-_Unikaj_: historia, timeline
+**Journal** (Polish UI: *dziennik*):
+All entries of a batch in chronological order, including the cancelled ones.
+_Avoid_: history, timeline
 
-**Przypomnienie** (kod: `Reminder`):
-Poranna wiadomość na Discordzie z listą **Planów**, do których dnia zostały 3 dni albo 1 dzień kalendarzowy, oraz wszystkich **Planów zaległych**. Najwyżej jedna dziennie; gdy nie ma takich planów, nie powstaje. Samo niczego we wpisach nie zmienia, ale Właściciel może z niego oznaczyć **Plan** jako zrobiony albo anulowany.
-_Unikaj_: powiadomienie, alert, notyfikacja
+**Reminder** (Polish UI: *przypomnienie*):
+A morning Discord message listing the **Plans** whose day is 3 calendar days or 1 calendar day away, and all **Overdue Plans**. At most one a day; when there are no such plans, it is not created. It changes nothing in the entries by itself, but the Owner can use it to mark a **Plan** as done or cancelled.
+_Avoid_: notification, alert, notice
 
-**Stan usług** (kod: `ServiceHealth`):
-Wynik sprawdzenia usług, od których zależy aplikacja: kopii zapasowych bazy, zgłaszania uwag (token GitHuba), Discorda i logowania (hash hasła i **Klucz** Właściciela). Każda usługa działa albo nie, z opisem, co poprawić. Widzi go tylko Właściciel: jako kropkę w pasku bocznym, komunikat na pulpicie (gdy nie wszystko działa) i stronę stanu usług; o problemach pisze raz dziennie na Discorda.
-_Unikaj_: health check, monitoring (w UI)
+**Service Health** (Polish UI: *stan usług*):
+The result of checking the services the application depends on: database backups, feedback (the GitHub token), Discord and login (the password hash and the Owner's **Security Key**). Each service either works or does not, with a description of what to fix. Only the Owner sees it: as a dot in the sidebar, a message on the dashboard (when not everything works) and the Service Health page; problems are also reported on Discord once a day.
+_Avoid_: health check, monitoring (in the UI)
 
-**Wersja**:
-Numer wydania aplikacji (np. 1.0), nadawany tagiem przy wydaniu; ponowne wdrożenie go nie zmienia. Widzi go tylko Właściciel, na stronie stanu usług.
-_Unikaj_: release, build
+**Version** (Polish UI: *wersja*):
+The release number of the application (e.g. 1.0), given by a tag at release; deploying again does not change it. Only the Owner sees it, on the Service Health page.
+_Avoid_: release, build
 
-**Właściciel**:
-Osoba, która prowadzi dziennik, jedyna z prawem zapisu. Po zalogowaniu hasłem albo **Kluczem** zakłada, zmienia i usuwa nastawy i wpisy, zgłasza uwagi i widzi stan usług. Na Discordzie rozpoznawany po swoim koncie, może tam tylko oznaczać **Plany** z **Przypomnienia** jako zrobione albo anulowane.
-_Unikaj_: admin, administrator, użytkownik, konto
+**Owner** (Polish UI: *Właściciel*):
+The person who keeps the journal, the only one allowed to write. After logging in with a password or a **Security Key** they create, edit and delete batches and entries, report feedback and see Service Health. On Discord they are recognised by their account and can only mark **Plans** from a **Reminder** as done or cancelled.
+_Avoid_: admin, administrator, user, account
 
-**Klucz**:
-Fizyczne urządzenie na USB (np. YubiKey), którym Właściciel loguje się przez dotknięcie, zamiast wpisywać hasło. Hasło i Klucz działają niezależnie: każde z nich samo wystarcza do zalogowania.
-_Unikaj_: U2F, passkey, token, drugi składnik
+**Security Key** (Polish UI: *Klucz*):
+A physical USB device (e.g. a YubiKey) with which the Owner logs in by touching it instead of typing the password. The password and the Security Key work independently: either one is enough to log in.
+_Avoid_: U2F, passkey, token, second factor
 
-**Gość**:
-Każdy, kto ogląda dziennik bez logowania. Widzi nastawy i ich wpisy, ale niczego nie zmienia.
-_Unikaj_: anonim, użytkownik niezalogowany
+**Guest** (Polish: *Gość*):
+Anyone who views the journal without logging in. They see batches and their entries but change nothing.
+_Avoid_: anonymous, unauthenticated user

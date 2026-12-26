@@ -8,14 +8,14 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Wpis ma samą datę (#73). Kolumna zostaje DATETIME z północą, bo occurred_at zapisywano jako czas ścienny
- * Europe/Warsaw, więc data z tekstu kolumny to już data w strefie aplikacji.
+ * An entry has only a date (#73). The column stays DATETIME with midnight, because occurred_at was saved as
+ * Europe/Warsaw wall time, so the date in the column's text is already the date in the app's time zone.
  */
 final class Version20261221120000 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Wpis bez godziny: occurred_at ucięte do północy';
+        return 'Entry without a time: occurred_at truncated to midnight';
     }
 
     public function up(Schema $schema): void
@@ -25,6 +25,6 @@ final class Version20261221120000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        // Godzina przepadła; po cofnięciu wpisy zostają o północy, co stary kod też obsługuje.
+        // The time is lost; after rolling back, entries stay at midnight, which the old code handles too.
     }
 }

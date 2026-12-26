@@ -4,15 +4,16 @@ namespace App\Health;
 
 use App\Kernel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /**
- * Stan kopii zapasowych bazy z pliku stanu, który bin/backup-db.sh zapisuje po każdym przebiegu
- * do kontenera aplikacji (na wolumen bazy). Plik ma linie `klucz=wartość`:
- *   result=ok|error, at=RRRR-MM-DDTGG:MM:SS+ZZZZ (czas przebiegu), message=… (to samo co w backup.log).
+ * The state of database backups from the status file that bin/backup-db.sh writes after every run into the
+ * application container (on the database volume). The file has `key=value` lines:
+ *   result=ok|error, at=YYYY-MM-DDTHH:MM:SS+ZZZZ (time of the run), message=... (the same as in backup.log).
  *
- * Kopia działa, gdy ostatni przebieg się udał i był najwyżej MAX_AGE_HOURS temu: cron robi kopię co dobę o 3:00,
- * a sprawdza o 7:05, więc już jedna pominięta kopia (28 h) jest zgłaszana.
- * Starszy przebieg albo brak pliku znaczy, że cron kopii nie działa.
+ * The backup works when the last run succeeded and was at most MAX_AGE_HOURS ago: cron makes a backup every day at
+ * 3:00 and checks at 7:05, so even one skipped backup (28 h) is reported.
+ * An older run or a missing file means the backup cron does not work.
  */
 final class BackupCheck implements ServiceCheck
 {
@@ -27,28 +28,28 @@ final class BackupCheck implements ServiceCheck
     public function check(\DateTimeImmutable $now): CheckResult
     {
         if (!is_file($this->statusFile)) {
-            return CheckResult::failing('Brak informacji o kopiach: skrypt kopii jeszcze nie zapisał stanu. Sprawdź crona i ~/batchbook/backup.log na serwerze (README: „Kopie zapasowe bazy”).');
+            return CheckResult::failing(new TranslatableMessage('No information about backups: the backup script has not written its status yet. Check cron and ~/batchbook/backup.log on the server (README: "Database backups").'));
         }
 
         $status = $this->read();
         $at = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:sO', $status['at'] ?? '');
         $result = $status['result'] ?? '';
         if (false === $at || !\in_array($result, ['ok', 'error'], true)) {
-            return CheckResult::failing('Plik stanu kopii jest nieczytelny. Uruchom kopię ręcznie (sh batchbook/backup-db.sh) i sprawdź ~/batchbook/backup.log.');
+            return CheckResult::failing(new TranslatableMessage('The backup status file is unreadable. Run the backup by hand (sh batchbook/backup-db.sh) and check ~/batchbook/backup.log.'));
         }
 
         $when = $at->setTimezone(new \DateTimeZone(Kernel::TIMEZONE))->format('d.m.Y H:i');
         $message = $status['message'] ?? '';
 
         if ('error' === $result) {
-            return CheckResult::failing(sprintf('Ostatnia kopia (%s) nieudana: %s', $when, $message));
+            return CheckResult::failing(new TranslatableMessage('The last backup (%when%) failed: %message%', ['%when%' => $when, '%message%' => $message]));
         }
 
         if ($now->getTimestamp() - $at->getTimestamp() > self::MAX_AGE_HOURS * 3600) {
-            return CheckResult::failing(sprintf('Ostatnia kopia była %s, ponad dobę temu: cron kopii nie działa. Sprawdź crontab -l i ~/batchbook/backup.log na serwerze.', $when));
+            return CheckResult::failing(new TranslatableMessage('The last backup was on %when%, more than a day ago: the backup cron does not work. Check crontab -l and ~/batchbook/backup.log on the server.', ['%when%' => $when]));
         }
 
-        return CheckResult::working(sprintf('Ostatnia kopia %s: %s', $when, $message));
+        return CheckResult::working(new TranslatableMessage('Last backup %when%: %message%', ['%when%' => $when, '%message%' => $message]));
     }
 
     /**

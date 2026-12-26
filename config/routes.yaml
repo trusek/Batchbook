@@ -10,8 +10,43 @@
 controllers:
     resource: routing.controllers
 
+# Polish addresses from before the interface was translated: they are in bookmarks and in Discord messages already sent.
+legacy_batch_new:
+    path: /nastawy/nowy
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    defaults: { route: batch_new, permanent: true }
+legacy_batch_show:
+    path: /nastawy/{id}
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    requirements: { id: '\d+' }
+    defaults: { route: batch_show, permanent: true }
+legacy_batch_edit:
+    path: /nastawy/{id}/edycja
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    requirements: { id: '\d+' }
+    defaults: { route: batch_edit, permanent: true }
+legacy_entry_edit:
+    path: /wpisy/{id}/edycja
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    requirements: { id: '\d+' }
+    defaults: { route: entry_edit, permanent: true }
+legacy_health:
+    path: /stan-uslug
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    defaults: { route: health, permanent: true }
+legacy_login:
+    path: /logowanie
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    methods: GET
+    defaults: { route: login, permanent: true }
+
 when@test:
-    # Błąd aplikacji na żądanie dla testu logu (tests/LogTest.php).
+    # An application error on request, for the log test (tests/LogTest.php).
     test_failing_page:
-        path: /test/blad-aplikacji
+        path: /test/application-error
         controller: App\Tests\Fake\FailingController

@@ -5,10 +5,10 @@ namespace App\Tests\Fake;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Udawany webhook Discorda w środowisku test: ExternalHttp kieruje tu żądania do HOST,
- * więc żaden test nie wysyła prawdziwej wiadomości.
+ * Fake Discord webhook in the test environment: ExternalHttp routes requests to HOST here,
+ * so no test sends a real message.
  *
- * Domyślna odpowiedź to 204, jak w prawdziwym webhooku.
+ * The default response is 204, as from the real webhook.
  */
 final class DiscordWebhook
 {

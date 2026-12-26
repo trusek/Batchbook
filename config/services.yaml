@@ -7,9 +7,11 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
-    # Plik stanu kopii zapasowych, który bin/backup-db.sh zapisuje do kontenera (na wolumen bazy); czyta go App\Health\BackupCheck.
+    # The backup status file that bin/backup-db.sh writes into the container (on the database volume);
+    # App\Health\BackupCheck reads it.
     app.backup_status_file: '%kernel.project_dir%/var/data/backup-status'
-    # Plik stanu usług (App\Health\ServiceStatusFile): poza bazą, żeby codzienne sprawdzenie nie zmieniało bazy i nie robiło nowej kopii.
+    # The service status file (App\Health\ServiceStatusFile): outside the database, so the daily check does not
+    # change the database and cause a new backup.
     app.service_status_file: '%kernel.project_dir%/var/data/service-status.json'
 
 services:
@@ -28,14 +30,15 @@ services:
 
 when@test:
     parameters:
-        # Testy zapisują go same (AppWebTestCase::backupRan()), osobno od pliku bazy dev.
+        # Tests write it themselves (AppWebTestCase::backupRan()), separately from the dev database file.
         app.backup_status_file: '%kernel.project_dir%/var/data/test-backup-status'
-        # Usuwany przed i po każdym teście (AppWebTestCase), bo nie cofa go transakcja bazy.
+        # Deleted before and after every test (AppWebTestCase), because the database transaction does not roll
+        # it back.
         app.service_status_file: '%kernel.project_dir%/var/data/test-service-status.json'
     services:
-        # Udawane usługi zewnętrzne (framework.http_client.mock_response_factory).
+        # Fake external services (framework.http_client.mock_response_factory).
         App\Tests\Fake\ExternalHttp: ~
-        # Ciasteczka klienta testowego liczą ważność od zamrożonego zegara, nie od prawdziwego czasu.
+        # The test client's cookies count their expiry from the frozen clock, not from real time.
         test.client.cookiejar:
             class: App\Tests\Fake\MockedClockCookieJar
             shared: false

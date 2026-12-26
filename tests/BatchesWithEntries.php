@@ -3,18 +3,18 @@
 namespace App\Tests;
 
 /**
- * Nastaw od razu z wpisami albo Planami.
+ * A batch created together with its entries or Plans.
  *
  * @phpstan-require-extends AppWebTestCase
  */
 trait BatchesWithEntries
 {
     /**
-     * Zegar cofnięty na czas dodawania, bo z datą do dziś włącznie powstałby od razu zrobiony wpis, a nie Plan.
+     * The clock is moved back while adding, because a date up to and including today would create a done entry, not a Plan.
      *
-     * @param array<string, string>|list<array{string, string}> $plans jak w addBatchWithEntries, daty od 02.03.2026
+     * @param array<string, string>|list<array{string, string}> $plans as in addBatchWithEntries, dates from 02.03.2026
      *
-     * @return string ścieżka strony nastawu, np. /nastawy/7
+     * @return string path of the batch page, e.g. /batches/7
      */
     private function addPlans(string $batch, array $plans): string
     {
@@ -26,10 +26,10 @@ trait BatchesWithEntries
     }
 
     /**
-     * @param array<string, string>|list<array{string, string}> $entries data wpisu (rrrr-mm-dd) => notatka
-     *                                                                     albo lista par [data, notatka]
+     * @param array<string, string>|list<array{string, string}> $entries entry date (yyyy-mm-dd) => note
+     *                                                                     or a list of [date, note] pairs
      *
-     * @return string ścieżka strony nastawu, np. /nastawy/7
+     * @return string path of the batch page, e.g. /batches/7
      */
     private function addBatchWithEntries(string $name, array $entries): string
     {

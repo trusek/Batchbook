@@ -1,27 +1,31 @@
 {#
-    Pasek boczny: lista nastawów (kolejność listy nastawów, bez usuniętych) na każdej stronie.
-    Kropka typu jest ozdobna (aria-hidden), bo typ jest też napisany słowem (WCAG 1.4.1).
+    Sidebar: the batch list (in batch list order, without deleted ones) on every page.
+    The type dot is decorative (aria-hidden), because the type is also written as a word (WCAG 1.4.1).
 
-    Kropkę stanu usług, „Nowy nastaw”, „Zgłoś uwagę” i „Wyloguj” widzi tylko Właściciel, Gość dostaje tylko „Zaloguj”.
-    „Zgłoś uwagę” otwiera dialog (feedback/_dialog.html.twig), widoczny dla Właściciela zawsze, także bez konfiguracji.
+    Only the Owner sees the Service Health dot, "New batch", "Report feedback" and "Log out"; a Guest gets only "Log
+    in".
+    Everyone can switch the language.
+    "Report feedback" opens a dialog (feedback/_dialog.html.twig), always visible to the Owner, even when not
+    configured.
 
-    Parametry: current (opcjonalnie: nastaw otwartej strony, oznaczony aria-current),
-    feedback (opcjonalnie: stan dialogu po wysłaniu zgłoszenia, z FeedbackController).
+    Parameters: current (optional: the batch of the open page, marked with aria-current),
+    feedback (optional: the state of the dialog after sending a report, from FeedbackController).
 #}
 <aside class="sidebar">
     {% set owner = is_granted('ROLE_OWNER') %}
     <div class="brand-row">
-        <a class="brand" href="{{ path('dashboard') }}">Dziennik nastawów</a>
+        <a class="brand" href="{{ path('dashboard') }}">{{ 'Batch journal'|trans }}</a>
         {% if owner %}
             {% set health = service_health().level %}
+            {% set health_label = 'Service health: %state%'|trans({'%state%': health.label}) %}
             <a class="health-dot health-{{ health.value }}" href="{{ path('health') }}" data-health-dot="{{ health.value }}"
-               aria-label="Stan usług: {{ health.label }}" title="Stan usług: {{ health.label }}"></a>
+               aria-label="{{ health_label }}" title="{{ health_label }}"></a>
         {% endif %}
     </div>
     {% if owner %}
-        <a class="new-batch" href="{{ path('batch_new') }}">+ Nowy nastaw</a>
+        <a class="new-batch" href="{{ path('batch_new') }}">+ {{ 'New batch'|trans }}</a>
     {% endif %}
-    <nav aria-label="Nastawy">
+    <nav aria-label="{{ 'Batches'|trans }}">
         <ul>
             {% for item in sidebar_batches() %}
                 {% set b = item.batch %}
@@ -31,45 +35,54 @@
                         <span>
                             <span data-batch-name>{{ b.name }}</span>
                             <small>
-                                <span data-batch-type>{{ b.type.label }}</span>
+                                <span data-batch-type>{{ b.type.label|trans }}</span>
                                 ·
                                 {% if b.startDate %}
                                     <time data-batch-start-date datetime="{{ b.startDate|date('Y-m-d') }}" title="{{ b.startDate|date('d.m.Y') }}">{{ b.startDate|batch_day }}</time>
                                 {% else %}
-                                    <span data-batch-start-date>bez daty startu</span>
+                                    <span data-batch-start-date>{{ 'no start date'|trans }}</span>
                                 {% endif %}
                                 ·
                                 {% if item.lastEntryAt %}
                                     <time data-batch-last-entry-at datetime="{{ item.lastEntryAt|date('Y-m-d') }}" title="{{ item.lastEntryAt|date('d.m.Y') }}">{{ item.lastEntryAt|relative_day }}</time>
                                 {% else %}
-                                    <span data-batch-last-entry-at>brak wpisów</span>
+                                    <span data-batch-last-entry-at>{{ 'no entries'|trans }}</span>
                                 {% endif %}
                                 {% if item.nextPlanAt %}
                                     · <time class="plan-text{{ item.nextPlanOverdue ? ' is-overdue' }}" data-batch-next-plan{% if item.nextPlanOverdue %} data-overdue{% endif %}
-                                            datetime="{{ item.nextPlanAt|date('Y-m-d') }}" title="{{ item.nextPlanAt|date('d.m.Y') }}">plan {{ item.nextPlanAt|relative_day }}</time>
+                                            datetime="{{ item.nextPlanAt|date('Y-m-d') }}" title="{{ item.nextPlanAt|date('d.m.Y') }}">{{ 'plan %when%'|trans({'%when%': item.nextPlanAt|relative_day}) }}</time>
                                 {% endif %}
                             </small>
                         </span>
                     </a>
                 </li>
             {% else %}
-                <li><small>Brak nastawów</small></li>
+                <li><small>{{ 'No batches'|trans }}</small></li>
             {% endfor %}
         </ul>
     </nav>
     {% if owner %}
         <div class="sidebar-footer" data-controller="feedback">
-            <button type="button" class="secondary outline" aria-haspopup="dialog" aria-controls="feedback-dialog" data-action="feedback#open">Zgłoś uwagę</button>
+            <button type="button" class="secondary outline" aria-haspopup="dialog" aria-controls="feedback-dialog" data-action="feedback#open">{{ 'Report feedback'|trans }}</button>
             {{ include('feedback/_dialog.html.twig', {state: feedback ?? null}, with_context = false) }}
             <form method="post" action="{{ path('logout') }}" class="logout">
                 <input type="hidden" name="{{ constant('App\\Controller\\LoginController::LOGOUT_TOKEN_FIELD') }}"
                        value="{{ csrf_token(constant('App\\Controller\\LoginController::LOGOUT_TOKEN_ID')) }}" data-controller="csrf-protection">
-                <button type="submit" class="secondary outline">Wyloguj</button>
+                <button type="submit" class="secondary outline">{{ 'Log out'|trans }}</button>
             </form>
         </div>
     {% else %}
         <div class="sidebar-footer">
-            <a class="login-link" href="{{ path('login', {powrot: app.request.requestUri}) }}">Zaloguj</a>
+            <a class="login-link" href="{{ path('login', {(constant('App\\Owner\\LoginTarget::PARAMETER')): app.request.requestUri}) }}">{{ 'Log in'|trans }}</a>
         </div>
     {% endif %}
+    {# A page shown in response to a submitted form has no address to return to. #}
+    {% set return_to = app.request.isMethodSafe ? app.request.requestUri : path('dashboard') %}
+    <div class="language-switch">
+        {% for language in enum_cases('App\\Locale\\Language')|filter(l => l.value != app.locale) %}
+            <form method="post" action="{{ path('language', {language: language.value, (constant('App\\Owner\\LoginTarget::PARAMETER')): return_to}) }}">
+                <button type="submit" class="secondary outline" lang="{{ language.value }}" data-language="{{ language.value }}">{{ language.nativeName }}</button>
+            </form>
+        {% endfor %}
+    </div>
 </aside>

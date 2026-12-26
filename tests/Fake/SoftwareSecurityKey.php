@@ -10,7 +10,7 @@ use CBOR\UnsignedIntegerObject;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 
 /**
- * Programowy klucz bezpieczeństwa: podpisuje wyzwania własną parą kluczy P-256, tak jak Klucz przez przeglądarkę.
+ * A software security key: signs challenges with its own P-256 key pair, as the Security Key does through the browser.
  */
 final class SoftwareSecurityKey
 {
@@ -18,7 +18,7 @@ final class SoftwareSecurityKey
 
     private readonly \OpenSSLAsymmetricKey $privateKey;
 
-    public function __construct(private readonly string $credentialId = 'klucz-wlasciciela')
+    public function __construct(private readonly string $credentialId = 'owner-key')
     {
         $key = openssl_pkey_new(['private_key_type' => \OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         \assert(false !== $key);
@@ -26,7 +26,7 @@ final class SoftwareSecurityKey
     }
 
     /**
-     * Wartość OWNER_SECURITY_KEY, taka jak z bin/read-security-key.ps1.
+     * The OWNER_SECURITY_KEY value, as from bin/read-security-key.ps1.
      */
     public function configuration(string $domain): string
     {

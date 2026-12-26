@@ -1,10 +1,10 @@
 {#
-    Parametry: entry (Plan), from (opcjonalnie: 'dashboard', żeby po akcji wrócić na pulpit),
-    frame (opcjonalnie: id ramki Turbo do odświeżenia, np. "journal": Zrobione przenosi wpis na dzisiejszą datę).
+    Parameters: entry (a Plan), from (optional: 'dashboard', to return to the dashboard after the action),
+    frame (optional: id of the Turbo frame to refresh, e.g. "journal": Done moves the entry to today's date).
 #}
 {% if is_granted('ROLE_OWNER') and entry.plan %}
     <div class="plan-actions">
-        {% for action in [{route: 'entry_done', label: 'Zrobione'}, {route: 'entry_cancel', label: 'Anuluj'}] %}
+        {% for action in [{route: 'entry_done', label: 'Done'|trans}, {route: 'entry_cancel', label: 'Cancel'|trans}] %}
             <form method="post" action="{{ path(action.route, {id: entry.id}) }}"
                   {%- if frame is defined %} data-turbo-frame="{{ frame }}"{% endif %}>
                 <input type="hidden" name="{{ constant('App\\Controller\\PlanToken::FIELD') }}"

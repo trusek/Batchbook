@@ -1,6 +1,6 @@
 {#
-    Parametry: action (URL), message (treść pytania), label (tekst przycisku, domyślnie "Usuń"),
-    frame (opcjonalnie: id ramki Turbo, którą ma odświeżyć odpowiedź, np. "journal").
+    Parameters: action (URL), message (the question), label (button text), frame (optional: id of the Turbo frame
+    the response should refresh, e.g. "journal").
 #}
 <form method="post" action="{{ action }}"
       data-controller="confirm"
@@ -9,5 +9,5 @@
       {%- if frame is defined %} data-turbo-frame="{{ frame }}"{% endif %}>
     <input type="hidden" name="{{ constant('App\\Controller\\DeleteToken::FIELD') }}"
            value="{{ csrf_token(constant('App\\Controller\\DeleteToken::ID')) }}" data-controller="csrf-protection">
-    <button type="submit" class="secondary">{{ label|default('Usuń') }}</button>
+    <button type="submit" class="secondary">{{ label }}</button>
 </form>

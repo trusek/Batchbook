@@ -1,44 +1,49 @@
 {% extends 'base.html.twig' %}
 
 {#
-    Logowanie Właściciela hasłem albo Kluczem (ADR 0003). Gość trafia tu też z wysłanego formularza w ramce Turbo
-    (np. „journal”), a ta strona nie ma ramek: bez tej meta Turbo wpisałby w ramkę „Content missing”.
+    The Owner's login with a password or a Security Key (ADR 0003). A Guest also gets here from a form submitted in
+    a Turbo frame (e.g. "journal"), and this page has no frames: without this meta tag Turbo would put "Content
+    missing" into the frame.
 
-    Parametry: form (LoginFormType), configured (czy działa hasło albo Klucz), blockedUntil (koniec blokady hasła albo null),
-    securityKey (App\Owner\SecurityKey albo null, gdy Klucz nie działa), target (strona powrotu po zalogowaniu).
+    Parameters: form (LoginFormType), configured (whether the password or the Security Key works), blockedUntil (end
+    of the password block or null), securityKey (App\Owner\SecurityKey, or null when the Security Key does not
+    work), target (page to return to after logging in).
 #}
 {% block head %}<meta name="turbo-visit-control" content="reload">{% endblock %}
 
-{% block title %}Logowanie{% endblock %}
+{% block title %}{{ 'Login'|trans }}{% endblock %}
 
 {% block body %}
     <div class="login-form">
-        <h1>Logowanie</h1>
-        <p class="muted">Dziennik czyta każdy. Zmieniać go może tylko Właściciel po zalogowaniu.</p>
+        <h1>{{ 'Login'|trans }}</h1>
+        <p class="muted">{{ 'Anyone can read the journal. Only the Owner can change it, after logging in.'|trans }}</p>
         {% if not configured %}
-            <p class="feedback-error" data-login-not-configured>Logowanie nie jest skonfigurowane: na serwerze nie ma działającego hasha hasła ani Klucza. Aplikacja działa tylko do odczytu.</p>
+            <p class="feedback-error" data-login-not-configured>{{ 'Login is not configured: the server has no working password hash or Security Key. The application is read-only.'|trans }}</p>
         {% endif %}
         {% if blockedUntil %}
-            <p class="feedback-error" data-login-blocked>Za dużo nieudanych prób logowania. Spróbuj ponownie po {{ blockedUntil|date('H:i') }}.</p>
+            <p class="feedback-error" data-login-blocked>{{ 'Too many failed login attempts. Try again after %time%.'|trans({'%time%': blockedUntil|date('H:i')}) }}</p>
         {% endif %}
         {{ form_start(form) }}
             {{ form_row(form.password) }}
             {{ form_rest(form) }}
             <div class="form-actions">
-                <button type="submit">Zaloguj</button>
-                <a href="{{ path('dashboard') }}">Anuluj</a>
+                <button type="submit">{{ 'Log in'|trans }}</button>
+                <a href="{{ path('dashboard') }}">{{ 'Cancel'|trans }}</a>
             </div>
         {{ form_end(form) }}
         {% if securityKey %}
             <div class="login-key" data-controller="security-key"
                  data-security-key-url-value="{{ path('login_security_key', {(constant('App\\Owner\\LoginTarget::PARAMETER')): target}) }}"
-                 data-security-key-domain-value="{{ securityKey.domain }}">
-                <button type="button" class="secondary" data-security-key-target="button" data-action="security-key#logIn" hidden>Zaloguj Kluczem</button>
+                 data-security-key-domain-value="{{ securityKey.domain }}"
+                 data-security-key-rejected-value="{{ 'Security Key rejected. Try again or log in with the password.'|trans }}"
+                 data-security-key-cancelled-value="{{ 'Not logged in: cancelled, timed out or a different Security Key. Try again or log in with the password.'|trans }}"
+                 data-security-key-unreachable-value="{{ 'Could not connect to the application. Try again.'|trans }}">
+                <button type="button" class="secondary" data-security-key-target="button" data-action="security-key#logIn" hidden>{{ 'Log in with Security Key'|trans }}</button>
                 <p class="muted" data-security-key-target="unavailable" hidden>
                     {% if securityKey.appUrl %}
-                        Logowanie Kluczem działa tylko pod adresem <a href="{{ securityKey.appUrl }}">{{ securityKey.appUrl }}</a>.
+                        {{ 'Security Key login works only at'|trans }} <a href="{{ securityKey.appUrl }}">{{ securityKey.appUrl }}</a>.
                     {% else %}
-                        Logowanie Kluczem działa tylko pod adresem localhost.
+                        {{ 'Security Key login works only at'|trans }} localhost.
                     {% endif %}
                 </p>
                 <p class="feedback-error" data-security-key-target="message" role="alert"></p>

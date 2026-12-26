@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Ekran startowy (pulpit). Lista nastawów jest w pasku bocznym (templates/_sidebar.html.twig).
+ * The start screen (dashboard). The batch list is in the sidebar (templates/_sidebar.html.twig).
  */
 final class DashboardController extends AbstractController
 {

@@ -17,11 +17,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class FeedbackController extends AbstractController
 {
     /**
-     * Wysyłka formularza „Zgłoś uwagę” z dialogu w pasku bocznym. Formularz jest w ramce Turbo "feedback",
-     * więc odpowiedź podmienia tylko zawartość dialogu; bez JS to strona z otwartym dialogiem.
+     * Submission of the "Report feedback" form from the sidebar dialog. The form is in the Turbo frame
+     * "feedback", so the response replaces only the dialog content; without JS it is a page with the dialog
+     * open.
      */
     #[IsGranted(OwnerAuthenticator::ROLE)]
-    #[Route('/uwagi', name: 'feedback_report', methods: ['POST'])]
+    #[Route('/feedback', name: 'feedback_report', methods: ['POST'])]
     public function report(Request $request, FeedbackFormFactory $forms, Feedback $feedback): Response
     {
         $form = $forms->create();
@@ -45,8 +46,8 @@ final class FeedbackController extends AbstractController
     }
 
     /**
-     * Status ustawiany ręcznie: render() sam ustawia 422 tylko dla formularza przekazanego wprost
-     * (jak w BatchController), a tu poprawny formularz też kończy się błędem, 502 (GitHub) albo 503 (brak konfiguracji).
+     * The status is set by hand: render() itself sets 422 only for a form passed directly (as in
+     * BatchController), and here a valid form also ends in an error, 502 (GitHub) or 503 (no configuration).
      *
      * @param FormInterface<array{title: ?string, description: ?string, path: ?string}> $form
      */

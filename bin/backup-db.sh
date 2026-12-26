@@ -1,19 +1,19 @@
 #!/bin/sh
-# Kopia bazy z działającego kontenera na pendrive (#33). Uruchamiana na serwerze
-# bez argumentów: codziennie z crona i przez bin/deploy.ps1 przed migracjami.
+# Copies the database from the running container to the USB drive (#33). Runs on the server
+# without arguments: daily from cron and from bin/deploy.ps1 before migrations.
 #
-# Spójna kopia przez VACUUM INTO w kontenerze, potem docker cp. Zapisuje
-# app-RRRRMMDD-GGMMSS.db tylko wtedy, gdy treść różni się od najnowszej kopii,
-# i nigdy nie kasuje starych. Pisze tylko do katalogu ze znacznikiem
-# .batchbook-backup (pendrive zamontowany, #41). Każdy przebieg dopisuje jedną
-# linię do logu i zapisuje plik stanu w kontenerze aplikacji
-# (/app/var/data/backup-status na wolumenie bazy), który czyta strona „Stan
-# usług” (#42). Kod wyjścia: 0 = zapisano albo bez zmian, 1 = błąd.
+# A consistent copy via VACUUM INTO in the container, then docker cp. Saves
+# app-YYYYMMDD-HHMMSS.db only when the content differs from the latest copy,
+# and never deletes old ones. Writes only to a directory with the marker
+# .batchbook-backup (USB drive mounted, #41). Every run appends one
+# line to the log and saves a status file in the app container
+# (/app/var/data/backup-status on the database volume), read by the "Service
+# health" page (#42). Exit code: 0 = saved or no changes, 1 = error.
 #
-# Zmienne do testów (tests/backup/backup-db.test.sh), na serwerze domyślne:
-#   BATCHBOOK_CONTAINER   kontener aplikacji
-#   BATCHBOOK_BACKUP_DIR  katalog kopii
-#   BATCHBOOK_BACKUP_LOG  plik logu
+# Variables for tests (tests/backup/backup-db.test.sh), defaults on the server:
+#   BATCHBOOK_CONTAINER   app container
+#   BATCHBOOK_BACKUP_DIR  directory of the copies
+#   BATCHBOOK_BACKUP_LOG  log file
 
 set -u
 
@@ -24,17 +24,17 @@ marker=.batchbook-backup
 inner=/tmp/batchbook-backup.db
 tmp=$dir/.app-new.db.tmp
 
-# Linia z czasem do logu i bez czasu na wyjście. Cron kieruje wyjście do tego
-# samego logu (żeby było widać błędy spoza skryptu), więc wtedy jej nie dublujemy.
+# Line with a timestamp to the log and without it to the output. Cron redirects the output to the
+# same log (so that errors from outside the script are visible), so then we do not duplicate it.
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$log_file"
     [ /dev/stdout -ef "$log_file" ] || echo "$1"
 }
 
-# Plik stanu dla aplikacji: result=ok|error, at=czas przebiegu, message=to samo
-# co w logu. Zapis przez docker exec, bo aplikacja nie widzi plików hosta; gdy
-# kontener nie działa, stanu nie da się zapisać, ale wtedy aplikacja też nie działa.
-# Atomowo (tmp + mv), żeby aplikacja nie przeczytała połowy pliku.
+# Status file for the app: result=ok|error, at=time of the run, message=the same
+# as in the log. Written via docker exec, because the app cannot see the host's files; when
+# the container is not running, the status cannot be saved, but then the app does not work either.
+# Atomically (tmp + mv), so that the app does not read half of the file.
 status() {
     printf 'result=%s\nat=%s\nmessage=%s\n' "$1" "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$2" \
         | docker exec -i "$container" sh -c 'cat > /app/var/data/backup-status.tmp && mv /app/var/data/backup-status.tmp /app/var/data/backup-status' \
@@ -42,7 +42,7 @@ status() {
 }
 
 fail() {
-    log "błąd: $1" >&2
+    log "error: $1" >&2
     status error "$1"
     exit 1
 }
@@ -53,25 +53,25 @@ succeed() {
     exit 0
 }
 
-# Wyjście polecenia w jednej linii do logu.
+# Output of a command as one line for the log.
 one_line() { tr '\n' ' ' | cut -c 1-300; }
 
 if [ ! -f "$dir/$marker" ]; then
-    fail "brak znacznika $dir/$marker (pendrive niezamontowany?)"
+    fail "no marker $dir/$marker (USB drive not mounted?)"
 fi
 
-# Cron i wdrożenie mogą trafić na siebie: drugi przebieg czeka na pierwszy.
-# Blokada na znaczniku, więc stałe nazwy plików tymczasowych nie kolidują.
-# Bez -w, bo BusyBox (kontener testu) go nie ma.
+# Cron and a deployment may collide: the second run waits for the first.
+# The lock is on the marker, so the fixed names of temporary files do not clash.
+# Without -w, because BusyBox (the test container) does not have it.
 exec 9< "$dir/$marker"
-flock 9 || fail "blokada $dir/$marker"
+flock 9 || fail "cannot lock $dir/$marker"
 
 trap 'rm -f "$tmp"; docker exec "$container" rm -f "$inner" > /dev/null 2>&1' EXIT
 trap 'exit 1' HUP INT TERM
 
 docker exec "$container" rm -f "$inner" > /dev/null 2>&1
 if ! out=$(docker exec "$container" php bin/console dbal:run-sql "VACUUM INTO '$inner'" 2>&1); then
-    fail "VACUUM INTO w kontenerze $container: $(echo "$out" | one_line)"
+    fail "VACUUM INTO in container $container: $(echo "$out" | one_line)"
 fi
 if ! out=$(docker cp "$container:$inner" "$tmp" 2>&1); then
     fail "docker cp: $(echo "$out" | one_line)"
@@ -79,14 +79,14 @@ fi
 
 latest=$(ls "$dir" | grep '^app-[0-9]\{8\}-[0-9]\{6\}\.db$' | sort | tail -n 1)
 if [ -n "$latest" ] && cmp -s "$tmp" "$dir/$latest"; then
-    succeed "bez zmian (najnowsza kopia $latest)"
+    succeed "no changes (latest copy $latest)"
 fi
 
 name=app-$(date '+%Y%m%d-%H%M%S').db
 if [ -e "$dir/$name" ]; then
-    fail "kopia $name już istnieje"
+    fail "copy $name already exists"
 fi
 if ! out=$(mv "$tmp" "$dir/$name" 2>&1); then
-    fail "zapis $dir/$name: $(echo "$out" | one_line)"
+    fail "cannot write $dir/$name: $(echo "$out" | one_line)"
 fi
-succeed "zapisano $name"
+succeed "saved $name"

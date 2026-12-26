@@ -2,25 +2,27 @@
 
 namespace App\Health;
 
+use Symfony\Component\Translation\TranslatableMessage;
+
 /**
- * Usługa wokół aplikacji (GLOSSARY: „Stan usług”), w kolejności wyświetlania.
+ * A service around the application (GLOSSARY: "Service Health"), in display order.
  */
 enum Service: string
 {
-    /** Kopie zapasowe bazy na pendrivie (bin/backup-db.sh z crona). */
+    /** Database backups on a USB drive (bin/backup-db.sh run by cron). */
     case Backups = 'backups';
     case Feedback = 'feedback';
     case Discord = 'discord';
-    /** Hasło i Klucz Właściciela (App\Owner\LoginMethods). */
+    /** The Owner's password and Security Key (App\Owner\LoginMethods). */
     case Login = 'login';
 
-    public function label(): string
+    public function label(): TranslatableMessage
     {
         return match ($this) {
-            self::Backups => 'Kopie zapasowe bazy',
-            self::Feedback => 'Zgłaszanie uwag (GitHub)',
-            self::Discord => 'Discord (przypomnienia)',
-            self::Login => 'Logowanie',
+            self::Backups => new TranslatableMessage('Database backups'),
+            self::Feedback => new TranslatableMessage('Feedback (GitHub)'),
+            self::Discord => new TranslatableMessage('Discord (reminders)'),
+            self::Login => new TranslatableMessage('Login'),
         };
     }
 }

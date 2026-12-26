@@ -11,7 +11,7 @@ final class Version20261119202505 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Tabela nastawów (batch)';
+        return 'Batch table';
     }
 
     public function up(Schema $schema): void

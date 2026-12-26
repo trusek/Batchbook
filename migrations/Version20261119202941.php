@@ -11,7 +11,7 @@ final class Version20261119202941 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Tabela wpisów (entry)';
+        return 'Entry table';
     }
 
     public function up(Schema $schema): void

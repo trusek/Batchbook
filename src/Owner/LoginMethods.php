@@ -4,10 +4,11 @@ namespace App\Owner;
 
 use App\Health\CheckResult;
 use App\Health\ServiceCheck;
+use Symfony\Component\Translation\TranslatableMessage;
 
 /**
- * Sposoby logowania Właściciela: hasło i Klucz, każdy z nich sam wystarcza. Uszkodzoną wartość zgłaszamy także wtedy,
- * gdy drugi sposób działa: inaczej Właściciel dowiedziałby się o niej dopiero, gdy będzie jej potrzebował.
+ * The ways the Owner can log in: password and Security Key, each sufficient on its own. A malformed value is
+ * reported even when the other method works: otherwise the Owner would find out about it only when they need it.
  */
 final class LoginMethods implements ServiceCheck
 {
@@ -32,24 +33,26 @@ final class LoginMethods implements ServiceCheck
         $problems = [];
         $nobodyLogsIn = !$this->anyConfigured();
         if ($this->password->isDamaged()) {
-            $problems[] = sprintf(
-                'OWNER_PASSWORD_HASH w .env nie jest hashem hasła: %s. Wpisz hash w apostrofach, bo znaki $ bez nich znikają (instrukcja w README).',
-                $nobodyLogsIn ? 'nikt się nie zaloguje' : 'zalogujesz się tylko Kluczem',
-            );
+            $problems[] = $nobodyLogsIn
+                ? new TranslatableMessage('OWNER_PASSWORD_HASH in .env is not a password hash: nobody can log in. Enter the hash in single quotes, because without them its $ signs disappear (instructions in README).')
+                : new TranslatableMessage('OWNER_PASSWORD_HASH in .env is not a password hash: you can log in only with the Security Key. Enter the hash in single quotes, because without them its $ signs disappear (instructions in README).');
         }
         if (null !== $this->securityKey->problem) {
             $alreadySaid = [] !== $problems;
-            $problems[] = $this->securityKey->problem.($nobodyLogsIn && !$alreadySaid ? ' Do tego czasu nikt się nie zaloguje.' : '');
+            $problems[] = $this->securityKey->problem;
+            if ($nobodyLogsIn && !$alreadySaid) {
+                $problems[] = new TranslatableMessage('Until then nobody can log in.');
+            }
         }
         if ([] !== $problems) {
-            return CheckResult::failing(implode(' ', $problems));
+            return CheckResult::failing(...$problems);
         }
 
         return match (true) {
-            $this->password->isConfigured() && $this->securityKey->isConfigured() => CheckResult::working('Hasło i Klucz Właściciela są ustawione.'),
-            $this->password->isConfigured() => CheckResult::working('Hasło Właściciela jest ustawione.'),
-            $this->securityKey->isConfigured() => CheckResult::working('Klucz Właściciela jest ustawiony, bez hasła.'),
-            default => CheckResult::failing('Brak OWNER_PASSWORD_HASH w .env: nikt się nie zaloguje, aplikacja działa tylko do odczytu. Ustaw hash hasła albo Klucz (instrukcja w README).'),
+            $this->password->isConfigured() && $this->securityKey->isConfigured() => CheckResult::working(new TranslatableMessage('The Owner\'s password and Security Key are set.')),
+            $this->password->isConfigured() => CheckResult::working(new TranslatableMessage('The Owner\'s password is set.')),
+            $this->securityKey->isConfigured() => CheckResult::working(new TranslatableMessage('The Owner\'s Security Key is set, without a password.')),
+            default => CheckResult::failing(new TranslatableMessage('OWNER_PASSWORD_HASH is missing in .env: nobody can log in and the application is read-only. Set a password hash or a Security Key (instructions in README).')),
         };
     }
 }

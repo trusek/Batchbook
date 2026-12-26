@@ -1,10 +1,10 @@
 <?php
 
-// Tylko mechaniczna część zasady o komentarzach (CODING_STANDARDS.md); stylu kodu nie wymusza.
+// Only the mechanical part of the comments rule (CODING_STANDARDS.md); it does not enforce code style.
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
     ->exclude(['var', 'tests/Tools/PHPStan/data'])
-    // Pliki zarządzane przez Symfony (Flex, generowany reference.php): ręczne zmiany nadpisze framework.
+    // Files managed by Symfony (Flex, the generated reference.php): the framework will overwrite manual changes.
     ->notPath([
         'config/bundles.php',
         'config/reference.php',

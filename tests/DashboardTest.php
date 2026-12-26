@@ -5,7 +5,7 @@ namespace App\Tests;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
- * Pulpit (ekran startowy): najbliższe plany i ostatnia aktywność ze wszystkich nastawów.
+ * Dashboard (start screen): upcoming plans and recent activity from all batches.
  */
 final class DashboardTest extends AppWebTestCase
 {
@@ -13,105 +13,105 @@ final class DashboardTest extends AppWebTestCase
 
     public function testShowsUpcomingPlansAscendingAndRecentActivityDescendingAcrossBatches(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->addBatch('Piwo pszeniczne', 'beer', '2026-03-12');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->addEntry('sprawdzić Blg', '2026-03-18');
-        $this->addEntry('dodać pożywkę', '2026-03-16');
-        $this->openBatch('Piwo pszeniczne');
-        $this->addEntry('zadano drożdże', '2026-03-15');
-        $this->addEntry('zlać do butelek', '2026-03-20');
-        $this->addEntry('zacieranie', '2026-03-12');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->addBatch('Wheat beer', 'beer', '2026-03-12');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->addEntry('check Blg', '2026-03-18');
+        $this->addEntry('add nutrient', '2026-03-16');
+        $this->openBatch('Wheat beer');
+        $this->addEntry('pitched yeast', '2026-03-15');
+        $this->addEntry('rack into bottles', '2026-03-20');
+        $this->addEntry('mashing', '2026-03-12');
 
         $dashboard = $this->client->request('GET', '/');
 
         self::assertSame([
-            ['16.03.2026', 'Wino z aronii', 'dodać pożywkę'],
-            ['18.03.2026', 'Wino z aronii', 'sprawdzić Blg'],
-            ['20.03.2026', 'Piwo pszeniczne', 'zlać do butelek'],
-        ], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSame('2026-03-16', $this->feedEntries($dashboard, 'Najbliższe plany')->filter('time')->attr('datetime'));
+            ['16.03.2026', 'Chokeberry wine', 'add nutrient'],
+            ['18.03.2026', 'Chokeberry wine', 'check Blg'],
+            ['20.03.2026', 'Wheat beer', 'rack into bottles'],
+        ], $this->feed($dashboard, 'Upcoming plans'));
+        self::assertSame('2026-03-16', $this->feedEntries($dashboard, 'Upcoming plans')->filter('time')->attr('datetime'));
         self::assertSame([
-            ['15.03.2026', 'Piwo pszeniczne', 'zadano drożdże'],
-            ['12.03.2026', 'Piwo pszeniczne', 'zacieranie'],
-            ['01.03.2026', 'Wino z aronii', 'nastawiono'],
-        ], $this->feed($dashboard, 'Ostatnia aktywność'));
+            ['15.03.2026', 'Wheat beer', 'pitched yeast'],
+            ['12.03.2026', 'Wheat beer', 'mashing'],
+            ['01.03.2026', 'Chokeberry wine', 'started'],
+        ], $this->feed($dashboard, 'Recent activity'));
     }
 
     public function testSkipsDeletedEntriesAndEntriesOfDeletedBatches(): void
     {
-        $this->addBatch('Wino z aronii', 'wine', '2026-03-01');
-        $this->addBatch('Pomyłka', 'beer', '2026-03-10');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono', '2026-03-01');
-        $this->addEntry('zły wpis', '2026-03-14');
-        $this->addEntry('zły plan', '2026-03-17');
-        $this->deleteEntry('zły wpis');
-        $this->openBatch('Wino z aronii');
-        $this->deleteEntry('zły plan');
-        $this->openBatch('Pomyłka');
-        $this->addEntry('wpis pomyłki', '2026-03-13');
-        $this->addEntry('plan pomyłki', '2026-03-19');
-        $this->deleteBatch('Pomyłka');
+        $this->addBatch('Chokeberry wine', 'wine', '2026-03-01');
+        $this->addBatch('Mistake', 'beer', '2026-03-10');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-01');
+        $this->addEntry('wrong entry', '2026-03-14');
+        $this->addEntry('wrong plan', '2026-03-17');
+        $this->deleteEntry('wrong entry');
+        $this->openBatch('Chokeberry wine');
+        $this->deleteEntry('wrong plan');
+        $this->openBatch('Mistake');
+        $this->addEntry('entry of the mistake', '2026-03-13');
+        $this->addEntry('plan of the mistake', '2026-03-19');
+        $this->deleteBatch('Mistake');
 
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame([], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSelectorTextContains('main', 'Nic nie zaplanowano.');
-        self::assertSame([['01.03.2026', 'Wino z aronii', 'nastawiono']], $this->feed($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([], $this->feed($dashboard, 'Upcoming plans'));
+        self::assertSelectorTextContains('main', 'Nothing planned.');
+        self::assertSame([['01.03.2026', 'Chokeberry wine', 'started']], $this->feed($dashboard, 'Recent activity'));
     }
 
     public function testPlanStaysPlanOnItsDay(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('sprawdzić Blg', '2026-03-18');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('check Blg', '2026-03-18');
 
         $this->setNow('2026-03-18 00:00');
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame([['18.03.2026', 'Wino z aronii', 'sprawdzić Blg']], $this->feed($dashboard, 'Najbliższe plany'));
-        self::assertSame([], $this->feed($dashboard, 'Ostatnia aktywność'));
+        self::assertSame([['18.03.2026', 'Chokeberry wine', 'check Blg']], $this->feed($dashboard, 'Upcoming plans'));
+        self::assertSame([], $this->feed($dashboard, 'Recent activity'));
     }
 
     public function testMarksPlansButNotTodaysEntry(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawione', '2026-03-15');
-        $this->addEntry('sprawdzić Blg', '2026-03-16');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started', '2026-03-15');
+        $this->addEntry('check Blg', '2026-03-16');
 
         $dashboard = $this->client->request('GET', '/');
 
-        self::assertSame(['sprawdzić Blg' => true], $this->planFlags($dashboard, 'Najbliższe plany'));
-        self::assertSame(['nastawione' => false], $this->planFlags($dashboard, 'Ostatnia aktywność'));
+        self::assertSame(['check Blg' => true], $this->planFlags($dashboard, 'Upcoming plans'));
+        self::assertSame(['started' => false], $this->planFlags($dashboard, 'Recent activity'));
     }
 
     public function testBatchNameLeadsToBatchPage(): void
     {
-        $this->addBatch('Wino z aronii');
-        $this->openBatch('Wino z aronii');
-        $this->addEntry('nastawiono');
+        $this->addBatch('Chokeberry wine');
+        $this->openBatch('Chokeberry wine');
+        $this->addEntry('started');
 
         $dashboard = $this->client->request('GET', '/');
-        $this->client->click($this->feedEntries($dashboard, 'Ostatnia aktywność')->selectLink('Wino z aronii')->link());
+        $this->client->click($this->feedEntries($dashboard, 'Recent activity')->selectLink('Chokeberry wine')->link());
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Wino z aronii');
+        self::assertSelectorTextContains('h1', 'Chokeberry wine');
     }
 
     public function testEmptyDashboardInvitesToAddFirstBatch(): void
     {
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSelectorTextContains('main', 'Nie ma jeszcze żadnych nastawów');
-        $this->client->click($crawler->filter('main')->selectLink('Dodaj nastaw')->link());
-        self::assertSelectorTextContains('h1', 'Nowy nastaw');
+        self::assertSelectorTextContains('main', 'There are no batches yet');
+        $this->client->click($crawler->filter('main')->selectLink('Add a batch')->link());
+        self::assertSelectorTextContains('h1', 'New batch');
     }
 
     /**
-     * @return list<array{string, string, string}> czas wpisu, nazwa nastawu, notatka
+     * @return list<array{string, string, string}> entry time, batch name, note
      */
     private function feed(Crawler $dashboard, string $heading): array
     {
@@ -123,7 +123,7 @@ final class DashboardTest extends AppWebTestCase
     }
 
     /**
-     * @return array<string, bool> notatka => czy wpis jest wyróżniony jak plan
+     * @return array<string, bool> note => whether the entry is highlighted as a plan
      */
     private function planFlags(Crawler $dashboard, string $heading): array
     {

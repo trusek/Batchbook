@@ -5,6 +5,8 @@ namespace App\Tests\Time;
 use App\Time\Calendar;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Translation\IdentityTranslator;
+use Symfony\Component\Translation\TranslatableMessage;
 
 final class CalendarTest extends TestCase
 {
@@ -58,36 +60,41 @@ final class CalendarTest extends TestCase
     {
         $calendar = self::calendarAt('2026-03-15 12:00 Europe/Warsaw');
 
-        self::assertSame('dziś', $calendar->describeDay(self::polishDay('2026-03-15')));
-        self::assertSame('wczoraj', $calendar->describeDay(self::polishDay('2026-03-14')));
-        self::assertSame('jutro', $calendar->describeDay(self::polishDay('2026-03-16')));
-        self::assertSame('3 dni temu', $calendar->describeDay(self::polishDay('2026-03-12')));
-        self::assertSame('za 3 dni', $calendar->describeDay(self::polishDay('2026-03-18')));
+        self::assertSame('today', self::inEnglish($calendar->describeDay(self::polishDay('2026-03-15'))));
+        self::assertSame('yesterday', self::inEnglish($calendar->describeDay(self::polishDay('2026-03-14'))));
+        self::assertSame('tomorrow', self::inEnglish($calendar->describeDay(self::polishDay('2026-03-16'))));
+        self::assertSame('3 days ago', self::inEnglish($calendar->describeDay(self::polishDay('2026-03-12'))));
+        self::assertSame('in 3 days', self::inEnglish($calendar->describeDay(self::polishDay('2026-03-18'))));
     }
 
     public function testDescriptionDoesNotJumpAcrossDaylightSavingChange(): void
     {
-        self::assertSame('jutro', self::calendarAt('2026-03-28 23:30 Europe/Warsaw')->describeDay(self::polishDay('2026-03-29')));
-        self::assertSame('za 2 dni', self::calendarAt('2026-03-28 23:30 Europe/Warsaw')->describeDay(self::polishDay('2026-03-30')));
-        self::assertSame('wczoraj', self::calendarAt('2026-10-26 00:30 Europe/Warsaw')->describeDay(self::polishDay('2026-10-25')));
+        self::assertSame('tomorrow', self::inEnglish(self::calendarAt('2026-03-28 23:30 Europe/Warsaw')->describeDay(self::polishDay('2026-03-29'))));
+        self::assertSame('in 2 days', self::inEnglish(self::calendarAt('2026-03-28 23:30 Europe/Warsaw')->describeDay(self::polishDay('2026-03-30'))));
+        self::assertSame('yesterday', self::inEnglish(self::calendarAt('2026-10-26 00:30 Europe/Warsaw')->describeDay(self::polishDay('2026-10-25'))));
     }
 
     public function testCheckTimeInUtcJustAfterPolishMidnightIsToday(): void
     {
-        // 23:30 UTC zimą to już 00:30 następnego dnia w Polsce.
+        // 23:30 UTC in winter is already 00:30 of the next day in Poland.
         $calendar = self::calendarAt('2026-12-22 06:00 Europe/Warsaw');
 
-        self::assertSame('dziś', $calendar->describeDay(new \DateTimeImmutable('2026-12-21 23:30', new \DateTimeZone('UTC'))));
+        self::assertSame('today', self::inEnglish($calendar->describeDay(new \DateTimeImmutable('2026-12-21 23:30', new \DateTimeZone('UTC')))));
     }
 
     public function testDescribesBatchDayCountingStartDayAsDayOne(): void
     {
         $calendar = self::calendarAt('2026-03-15 12:00 Europe/Warsaw');
 
-        self::assertSame('dzień 1', $calendar->describeBatchDay(self::polishDay('2026-03-15')));
-        self::assertSame('dzień 25', $calendar->describeBatchDay(self::polishDay('2026-02-19')));
-        self::assertSame('start jutro', $calendar->describeBatchDay(self::polishDay('2026-03-16')));
-        self::assertSame('start za 3 dni', $calendar->describeBatchDay(self::polishDay('2026-03-18')));
+        self::assertSame('day 1', self::inEnglish($calendar->describeBatchDay(self::polishDay('2026-03-15'))));
+        self::assertSame('day 25', self::inEnglish($calendar->describeBatchDay(self::polishDay('2026-02-19'))));
+        self::assertSame('starts tomorrow', self::inEnglish($calendar->describeBatchDay(self::polishDay('2026-03-16'))));
+        self::assertSame('starts in 3 days', self::inEnglish($calendar->describeBatchDay(self::polishDay('2026-03-18'))));
+    }
+
+    private static function inEnglish(TranslatableMessage $message): string
+    {
+        return $message->trans(new IdentityTranslator());
     }
 
     private static function polishDay(string $date): \DateTimeImmutable

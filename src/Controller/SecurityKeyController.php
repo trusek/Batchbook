@@ -12,19 +12,19 @@ use Symfony\Component\Routing\Attribute\Route;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 /**
- * Wyzwanie dla assets/controllers/security_key_controller.js. Odpowiedź Klucza (POST) sprawdza
- * App\Owner\SecurityKeyAuthenticator, zanim żądanie tu dotrze; dociera tylko bez skonfigurowanego Klucza.
+ * The challenge for assets/controllers/security_key_controller.js. App\Owner\SecurityKeyAuthenticator checks the
+ * key's answer (POST) before the request gets here; it gets here only when no Security Key is configured.
  */
 final class SecurityKeyController
 {
     public const ROUTE = 'login_security_key';
     private const TIMEOUT_MS = 60_000;
 
-    #[Route('/logowanie/klucz', name: self::ROUTE, methods: ['GET', 'POST'])]
+    #[Route('/login/security-key', name: self::ROUTE, methods: ['GET', 'POST'])]
     public function __invoke(Request $request, SecurityKey $securityKey, SecurityKeyChallenges $challenges): JsonResponse
     {
         if (!$securityKey->isConfigured() || !$request->isMethodSafe()) {
-            throw new NotFoundHttpException('Logowanie Kluczem nie jest skonfigurowane.');
+            throw new NotFoundHttpException('Security Key login is not configured.');
         }
 
         return new JsonResponse([
