@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Fixed
+
+- Logging out over the internet address (HTTPS) shows the dashboard as a Guest. Previously the Owner was logged out, but the page with the Owner's buttons stayed on the screen ([#131](https://github.com/trusek/Batchbook/issues/131)).
+
 ## [1.1] - 2026-12-22
 
 ### Added

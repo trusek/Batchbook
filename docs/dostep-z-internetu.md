@@ -14,4 +14,4 @@ Sprawdzenie: `ssh serwer "cd batchbook && docker compose exec tailscale tailscal
 
 W sieci domowej aplikacja jest dalej pod `http://192.168.1.12:8080`, także gdy nie ma internetu. To zwykły HTTP, więc hasło idzie tam bez szyfrowania; przyjmujemy to, bo sieć domowa jest zaufana (ADR 0003). Z zewnątrz ten port jest niewidoczny za NAT-em routera.
 
-Funnel podaje aplikacji adres klienta w nagłówku `X-Forwarded-For`. Aplikacja ufa mu tylko od `127.0.0.1`, czyli od Funnela we wspólnej sieci kontenerów (`framework.trusted_proxies`), więc [limit prób logowania](logowanie.md) liczy się osobno dla każdego klienta. Żądanie z sieci domowej przychodzi z adresu urządzenia i jego nagłówek jest ignorowany.
+Funnel podaje aplikacji adres klienta w nagłówku `X-Forwarded-For`, a protokół w `X-Forwarded-Proto`. Aplikacja ufa im tylko od `127.0.0.1`, czyli od Funnela we wspólnej sieci kontenerów (`framework.trusted_proxies`), więc [limit prób logowania](logowanie.md) liczy się osobno dla każdego klienta, a adresy bezwzględne (np. przekierowanie po wylogowaniu) mają `https://`. Żądanie z sieci domowej przychodzi z adresu urządzenia i jego nagłówki są ignorowane.

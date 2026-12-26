@@ -4,6 +4,7 @@ namespace App\Tests;
 
 use App\Kernel;
 use App\Owner\OwnerAuthenticator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -300,6 +301,48 @@ final class OwnerLoginTest extends AppWebTestCase
 
         $this->logIn();
         $this->assertOwnerControls($this->openBatch('Wino z aronii'));
+    }
+
+    /**
+     * Przeglądarka blokuje przekierowanie ze strony HTTPS na http:// (mixed content) i zostaje na stronie Właściciela (#131).
+     */
+    public function testLogOutThroughFunnelStaysOnHttps(): void
+    {
+        $this->client->request('GET', '/');
+        $this->client->setServerParameter('REMOTE_ADDR', '127.0.0.1');
+        $this->client->setServerParameter('HTTP_X_FORWARDED_PROTO', 'https');
+        // Klient testowy wysyła Referer z http://, a ochrona CSRF porównuje pochodzenie razem z protokołem.
+        $this->client->setServerParameter('HTTP_ORIGIN', 'https://localhost');
+
+        $this->client->submitForm('Wyloguj');
+
+        self::assertResponseStatusCodeSame(303);
+        self::assertResponseHeaderSame('Location', 'https://localhost/');
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[DataProvider('plainHttpRequests')]
+    public function testLogOutOverPlainHttpStaysOnHttp(array $server): void
+    {
+        $this->client->request('GET', '/');
+        $this->client->setServerParameters($server);
+
+        $this->client->submitForm('Wyloguj');
+
+        self::assertResponseStatusCodeSame(303);
+        self::assertResponseHeaderSame('Location', 'http://localhost/');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function plainHttpRequests(): iterable
+    {
+        yield 'zaufany adres bez nagłówka' => [['REMOTE_ADDR' => '127.0.0.1']];
+        yield 'sieć domowa' => [['REMOTE_ADDR' => '192.168.1.50']];
+        yield 'nagłówek z niezaufanego adresu' => [['REMOTE_ADDR' => '192.168.1.50', 'HTTP_X_FORWARDED_PROTO' => 'https']];
     }
 
     /**
